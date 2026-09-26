@@ -102,7 +102,7 @@ class HeroServiceKeys {
     ride: 'Passenger trips in their registered vehicle category.',
     parcel: 'Bike heroes also receive parcel jobs unless this is off.',
     heroBooking: 'Direct bookings where a customer hires the hero.',
-    foodOrder: 'Shop-menu, custom hotel and custom food orders.',
+    foodOrder: 'Shop-menu, custom hotel, custom food and meat orders.',
     groceryOrder: 'Shopping-list runs paid on delivery.',
     customOrder: 'Free-text requests to buy from any shop.',
     electronicsService: 'Repair and installation jobs.',
@@ -119,6 +119,7 @@ String? serviceKeyForRequestType(String requestType) {
     case 'catalog_food_order':
     case 'custom_hotel_order':
     case 'custom_food_order':
+    case 'meat_order':
       return HeroServiceKeys.foodOrder;
     case 'grocery_order':
       return HeroServiceKeys.groceryOrder;

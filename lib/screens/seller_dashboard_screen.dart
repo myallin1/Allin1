@@ -30,6 +30,7 @@ import 'seller_custom_hotel_builder_screen.dart';
 import 'seller_earnings_screen.dart';
 import 'seller_electronics_dashboard_screen.dart';
 import 'seller_grocery_dashboard_screen.dart';
+import 'seller_meat_menu_builder_screen.dart';
 import 'seller_home_kitchen_menu_screen.dart';
 import 'seller_mobile_dashboard_screen.dart';
 import 'seller_pending_screen.dart';
@@ -237,6 +238,19 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
           context,
           MaterialPageRoute<void>(
               builder: (_) => const SellerMobileDashboardScreen(),),
+        );
+        return;
+      }
+      // NEW (Sep 2026 — Meat ordering flow). A meat seller belongs on
+      // their own menu-builder root, same "vertical bypasses this
+      // Hotel-shaped screen entirely" pattern as grocery/electronics/
+      // mobile above — this screen's order/menu logic is food/hotel-
+      // specific and doesn't apply to them.
+      if (seller.businessVertical == 'meat') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute<void>(
+              builder: (_) => const SellerMeatMenuBuilderScreen(),),
         );
         return;
       }

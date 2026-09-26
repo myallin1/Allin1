@@ -75,6 +75,7 @@ import 'construction_screen.dart';
 import 'custom_food_order_screen.dart';
 import 'eseva_service_screen.dart';
 import 'grocery_order_screen.dart';
+import 'meat_shop_list_screen.dart';
 import 'guru_chat_screen.dart';
 import 'hero_booking_screen.dart';
 import 'hero_promo_screen.dart';
@@ -996,6 +997,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         break;
       case 'grocery':
         _navigate(const GroceryOrderScreen());
+        break;
+      case 'meat':
+        _navigate(const MeatShopListScreen());
         break;
       case 'njtech':
         _navigate(const NJTechStoreScreen());
@@ -2783,6 +2787,8 @@ class _HomeTab extends StatelessWidget {
           const SizedBox(height: 12),
           _buildGroceryMegaCard(context),
           const SizedBox(height: 12),
+          _buildMeatMegaCard(context),
+          const SizedBox(height: 12),
           _buildElectronicsMegaCard(context),
           const SizedBox(height: 12),
           _buildCarServiceMegaCard(context),
@@ -3586,6 +3592,174 @@ class _HomeTab extends StatelessWidget {
                               children: [
                             SvgPicture.string(FluentEmojiFlat.shopping_cart),
                             SvgPicture.string(FluentEmojiFlat.shopping_bags),
+                          ],),),
+                      hasThirdFrame: true,),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── MEAT MEGA CARD (Sep 2026 — Meat ordering flow) ────────────────
+  // Same "Slim Static Layout" shape as grocery/electronics above.
+  // Opens MeatShopListScreen (browse open meat shops -> live per-shop
+  // menu+cart), mirroring the custom_hotels per-seller-menu model
+  // rather than grocery's broadcast model — see
+  // lib/services/meat_shop_service.dart's header comment for why.
+  Widget _buildMeatMegaCard(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GestureDetector(
+            onTap: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                  builder: (_) => const MeatShopListScreen(),),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          _themedHeaderIcon(
+                              context,
+                              'meat',
+                              '1',
+                              SvgPicture.string(FluentEmojiFlat.cut_of_meat,
+                                  width: 20, height: 20,),),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(children: [
+                                TextSpan(
+                                  text: context
+                                      .watch<LocalizationService>()
+                                      .t('meat_mega_title'),
+                                  style: GoogleFonts.outfit(
+                                      color: kText,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,),
+                                ),
+                                TextSpan(
+                                  text:
+                                      ' - ${context.watch<LocalizationService>().t('meat_mega_subtitle')}',
+                                  style: GoogleFonts.outfit(
+                                      color: kMuted,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,),
+                                ),
+                              ],),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          GestureDetector(
+            key: const Key('dashboard_tile_meat'),
+            onTap: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                  builder: (_) => const MeatShopListScreen(),),
+            ),
+            child: Container(
+              width: double.infinity,
+              height: _rowHeight(context),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+                border:
+                    Border.all(color: kPink.withValues(alpha: 0.2), width: 1.5),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _themedSlot(
+                      context,
+                      'meat',
+                      1,
+                      const Duration(seconds: 3),
+                      ClipOval(
+                          child: AutoWidgetSlider(
+                              width: 34,
+                              height: 34,
+                              children: [
+                            SvgPicture.string(FluentEmojiFlat.cut_of_meat),
+                            SvgPicture.string(FluentEmojiFlat.meat_on_bone),
+                          ],),),),
+                  _themedSlot(
+                      context,
+                      'meat',
+                      2,
+                      const Duration(milliseconds: 3200),
+                      ClipOval(
+                          child: AutoWidgetSlider(
+                              width: 34,
+                              height: 34,
+                              duration: const Duration(milliseconds: 3200),
+                              children: [
+                            SvgPicture.string(FluentEmojiFlat.poultry_leg),
+                            SvgPicture.string(FluentEmojiFlat.bacon),
+                          ],),),),
+                  _themedSlot(
+                      context,
+                      'meat',
+                      3,
+                      const Duration(milliseconds: 2800),
+                      ClipOval(
+                          child: AutoWidgetSlider(
+                              width: 34,
+                              height: 34,
+                              duration: const Duration(milliseconds: 2800),
+                              children: [
+                            SvgPicture.string(FluentEmojiFlat.meat_on_bone),
+                            SvgPicture.string(FluentEmojiFlat.cut_of_meat),
+                          ],),),),
+                  _themedSlot(
+                      context,
+                      'meat',
+                      4,
+                      const Duration(milliseconds: 3500),
+                      ClipOval(
+                          child: AutoWidgetSlider(
+                              width: 34,
+                              height: 34,
+                              duration: const Duration(milliseconds: 3500),
+                              children: [
+                            SvgPicture.string(FluentEmojiFlat.bacon),
+                            SvgPicture.string(FluentEmojiFlat.poultry_leg),
+                          ],),),
+                      hasThirdFrame: true,),
+                  _themedSlot(
+                      context,
+                      'meat',
+                      5,
+                      const Duration(milliseconds: 3100),
+                      ClipOval(
+                          child: AutoWidgetSlider(
+                              width: 34,
+                              height: 34,
+                              duration: const Duration(milliseconds: 3100),
+                              children: [
+                            SvgPicture.string(FluentEmojiFlat.cut_of_meat),
+                            SvgPicture.string(FluentEmojiFlat.meat_on_bone),
                           ],),),
                       hasThirdFrame: true,),
                 ],

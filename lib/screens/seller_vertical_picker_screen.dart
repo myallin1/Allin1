@@ -21,6 +21,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'seller_electronics_onboarding_screen.dart';
 import 'seller_grocery_onboarding_screen.dart';
+import 'seller_meat_onboarding_screen.dart';
 import 'seller_mobile_onboarding_screen.dart';
 import 'seller_onboarding_screen.dart';
 
@@ -110,6 +111,24 @@ class SellerVerticalPickerScreen extends StatelessWidget {
                   context,
                   MaterialPageRoute<void>(
                     builder: (_) => const SellerElectronicsOnboardingScreen(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              // NEW (Sep 2026 — Meat ordering flow). Fully built like
+              // Mobile Shop above: a Meat Shop gets a real live menu
+              // (cuts, weight/price, photos) because customers pick a
+              // specific trusted shop rather than sending a broadcast
+              // request — mirrors the custom_hotels per-seller-menu
+              // model.
+              _VerticalTile(
+                emoji: '🥩',
+                title: 'Meat Shop',
+                subtitle: 'List your meat cuts with your own weight & price',
+                onTap: () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SellerMeatOnboardingScreen(),
                   ),
                 ),
               ),

@@ -15,6 +15,7 @@
 // precedent instead of forcing a risky refactor of working carousel code.
 import 'package:colorful_iconify_flutter/icons/fluent_emoji_flat.dart';
 
+
 class CategoryShortcut {
   const CategoryShortcut({required this.label, required this.icon});
 
@@ -63,6 +64,10 @@ const Map<String, CategoryShortcut> kCategoryShortcuts = {
   'grocery': CategoryShortcut(
     label: 'Grocery',
     icon: FluentEmojiFlat.shopping_cart,
+  ),
+  'meat': CategoryShortcut(
+    label: 'Meat',
+    icon: FluentEmojiFlat.cut_of_meat,
   ),
   'food': CategoryShortcut(
     label: 'Food',

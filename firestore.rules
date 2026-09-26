@@ -472,6 +472,47 @@ service cloud.firestore {
     }
 
     // ==============================================================
+    // MEAT SHOPS COLLECTION (Sep 2026 — Meat ordering flow)
+    // ==============================================================
+    // Mirrors CUSTOM HOTELS above exactly — same per-seller live-menu
+    // model, same ownership rules.
+    match /meat_shops/{sellerId} {
+      allow read: if isAuth();
+      allow write: if isSellerOwner(sellerId) || isAdminAny();
+
+      match /items/{itemId} {
+        allow read: if isAuth();
+        allow write: if isSellerOwner(sellerId) || isAdminAny();
+      }
+    }
+
+    // ==============================================================
+    // MEAT ORDERS COLLECTION (Sep 2026 — Meat ordering flow)
+    // ==============================================================
+    // Mirrors CUSTOM HOTEL ORDERS above exactly (see that block's
+    // comment for the full rationale) — written by
+    // MeatShopService.placeOrder / linkServiceRequest in
+    // lib/services/meat_shop_service.dart.
+    match /meat_orders/{orderId} {
+      allow create: if isRealUser()
+        && request.resource.data.customerId == request.auth.uid
+        || isAdminAny();
+
+      allow read: if isAdminAny()
+        || (isAuth() && resource.data.customerId == request.auth.uid)
+        || (isAuth() && resource.data.sellerId == request.auth.uid);
+
+      allow update: if isAdminAny()
+        || (isAuth() && resource.data.sellerId == request.auth.uid)
+        || (isAuth()
+            && resource.data.customerId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['serviceRequestId', 'updatedAt']));
+
+      allow delete: if isAdminAny();
+    }
+
+    // ==============================================================
     // SELLERS COLLECTION
     // ==============================================================
     // Customers:   read only

@@ -116,6 +116,8 @@ class LocalizationService extends ChangeNotifier {
       'food_mega_subtitle': 'Order from ANY shop in Erode!',
       'grocery_mega_title': 'Grocery Order',
       'grocery_mega_subtitle': 'Type your list or snap a photo',
+      'meat_mega_title': 'Meat Shop',
+      'meat_mega_subtitle': 'Order fresh cuts from a nearby shop',
       'electronics_mega_title': 'Electronic Services',
       'electronics_mega_subtitle': 'Mobile, Laptop, PC, CCTV, TV & AC',
       'mobiles_mega_title': 'Mobiles',
