@@ -2851,6 +2851,17 @@ class _HomeTab extends StatelessWidget {
                 icon: Icons.shopping_basket_rounded,
                 onTap: () => onTileTap('grocery'),
               ),
+              // NEW (Sep 2026 — Meat ordering flow). Same real-navigation
+              // contract as every slide here — onTap reuses the exact
+              // 'meat' tapId _tap() already handles, so this slide opens
+              // the same MeatShopListScreen the mega card below opens.
+              BannerTextSlide(
+                title: 'Fresh Meat, Delivered 🥩',
+                subtitle: 'Order cuts from a trusted local meat shop',
+                gradient: const [Color(0xFFCB2D3E), Color(0xFFEF473A)],
+                icon: Icons.set_meal_rounded,
+                onTap: () => onTileTap('meat'),
+              ),
               BannerTextSlide(
                 title: 'Book a Hero 🦸',
                 subtitle: 'On-demand help for any task, any time',
