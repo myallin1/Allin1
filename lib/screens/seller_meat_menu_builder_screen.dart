@@ -28,8 +28,9 @@ import 'package:image/image.dart' as img;
 import '../services/app_minimizer_service.dart';
 import '../services/auth_service.dart';
 import '../services/cloudinary_upload_service.dart';
+import '../services/food_seller_service.dart';
 import '../services/meat_shop_service.dart';
-import '../widgets/cached_cloud_image.dart';
+import '../widgets/meat_image.dart';
 
 const Color _bg = Color(0xFFF7FAF8);
 const Color _surface = Color(0xFFFFFFFF);
@@ -60,15 +61,35 @@ class _SellerMeatMenuBuilderScreenState extends State<SellerMeatMenuBuilderScree
     super.initState();
     final user = FirebaseAuth.instance.currentUser;
     _sellerId = user?.uid ?? '';
-    AuthService().resolveSellerPhone(_sellerId, user: user).then((phone) {
-      return _service.ensureShopDoc(
+    unawaited(_ensureShop(user));
+  }
+
+  // FIX: the shop name shown to customers used to be the Google account
+  // display name (e.g. the owner's personal name). It now comes from the
+  // name the seller typed at registration (sellers/{uid}.name).
+  Future<void> _ensureShop(User? user) async {
+    try {
+      final phone = await AuthService().resolveSellerPhone(_sellerId, user: user);
+      final seller = await FoodSellerService().getSeller(_sellerId);
+      final registeredName = seller?.name.trim() ?? '';
+      await _service.ensureShopDoc(
         sellerId: _sellerId,
-        shopName: user?.displayName ?? 'Meat Shop',
+        shopName: registeredName.isNotEmpty ? registeredName : (user?.displayName ?? 'Meat Shop'),
         sellerPhone: phone,
       );
-    }).whenComplete(() {
+    } finally {
       if (mounted) setState(() => _ensuring = false);
-    });
+    }
+  }
+
+  Future<void> _openShopProfileEditor(Map<String, dynamic> shopData) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => _ShopProfileSheet(sellerId: _sellerId, service: _service, shopData: shopData),
+    );
   }
 
   // Same "hard-close on back-press" bug class fixed in
@@ -151,7 +172,10 @@ class _SellerMeatMenuBuilderScreenState extends State<SellerMeatMenuBuilderScree
           StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: _service.shopStream(_sellerId),
             builder: (context, snap) {
-              final isOpen = snap.data?.data()?['isOpen'] as bool? ?? false;
+              final shopData = snap.data?.data() ?? const <String, dynamic>{};
+              final isOpen = shopData['isOpen'] as bool? ?? false;
+              final logoUrl = (shopData['logoUrl'] as String?)?.trim() ?? '';
+              final meatTypes = ((shopData['meatTypes'] as List?) ?? const []).whereType<String>().toList();
               return Container(
                 margin: const EdgeInsets.all(16),
                 padding: const EdgeInsets.all(16),
@@ -160,21 +184,56 @@ class _SellerMeatMenuBuilderScreenState extends State<SellerMeatMenuBuilderScree
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: isOpen ? _tealLight : _border),
                 ),
-                child: Row(
+                child: Column(
                   children: [
-                    Icon(isOpen ? Icons.storefront_rounded : Icons.storefront_outlined,
-                        color: isOpen ? _tealLight : _muted,),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        isOpen ? 'Your Meat Shop is OPEN — visible to customers' : 'Your Meat Shop is CLOSED',
-                        style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600, fontSize: 13),
-                      ),
+                    Row(
+                      children: [
+                        Icon(isOpen ? Icons.storefront_rounded : Icons.storefront_outlined,
+                            color: isOpen ? _tealLight : _muted,),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            isOpen ? 'Your Meat Shop is OPEN — visible to customers' : 'Your Meat Shop is CLOSED',
+                            style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600, fontSize: 13),
+                          ),
+                        ),
+                        Switch(
+                          value: isOpen,
+                          activeThumbColor: _tealLight,
+                          onChanged: (v) => _service.setShopOpen(sellerId: _sellerId, isOpen: v),
+                        ),
+                      ],
                     ),
-                    Switch(
-                      value: isOpen,
-                      activeThumbColor: _tealLight,
-                      onChanged: (v) => _service.setShopOpen(sellerId: _sellerId, isOpen: v),
+                    const Divider(height: 20),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _openShopProfileEditor(shopData),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: MeatImage(logoUrl, width: 48, height: 48, fallbackIcon: Icons.add_a_photo_outlined),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Shop photo & meat types',
+                                    style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 13),),
+                                const SizedBox(height: 2),
+                                Text(
+                                  meatTypes.isEmpty ? 'Tap to tell customers what you sell' : meatTypes.join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.edit_rounded, color: _teal, size: 18),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -241,13 +300,7 @@ class _ItemCard extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: item.photoUrl.isEmpty
-                ? Container(width: 56, height: 56, color: _bg, child: const Icon(Icons.set_meal_rounded, color: _muted))
-                : CachedCloudImage(
-                    CloudinaryUploadService.optimizedUrl(item.photoUrl, width: 112),
-                    width: 56,
-                    height: 56,
-                  ),
+            child: MeatImage(item.photoUrl, width: 56, height: 56),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -259,7 +312,10 @@ class _ItemCard extends StatelessWidget {
                   Text(item.name.isEmpty ? '(untitled)' : item.name,
                       style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 13.5),),
                   const SizedBox(height: 2),
-                  Text('₹${item.price.toStringAsFixed(0)} / ${item.unit}', style: GoogleFonts.outfit(color: _tealLight, fontSize: 12)),
+                  Text(
+                    '₹${item.price.toStringAsFixed(0)} / ${item.unit}${item.meatType.isNotEmpty ? '  ·  ${item.meatType}' : ''}',
+                    style: GoogleFonts.outfit(color: _tealLight, fontSize: 12),
+                  ),
                   if (item.description.isNotEmpty)
                     Text(item.description,
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.outfit(color: _muted, fontSize: 11),),
@@ -322,6 +378,8 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
   // more deliberate action).
   late final TextEditingController _photoUrlInput = TextEditingController(text: widget.existing?.photoUrl ?? '');
   late String _unit = widget.existing?.unit ?? kMeatUnits.first;
+  late String _meatType =
+      kMeatTypes.contains(widget.existing?.meatType) ? widget.existing!.meatType : kMeatTypes.first;
   bool _visible = true;
   String _photoUrl = '';
   Uint8List? _pickedBytes;
@@ -404,6 +462,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
           description: _desc.text.trim(),
           photoUrl: photoUrl,
           isVisible: _visible,
+          meatType: _meatType,
         ),
       );
       if (mounted) Navigator.pop(context);
@@ -435,24 +494,9 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                 if (_pickedBytes != null) {
                   preview = Image.memory(_pickedBytes!, width: double.infinity, height: 140, fit: BoxFit.cover);
                 } else if (pastedLink.isNotEmpty) {
-                  preview = Image.network(
-                    pastedLink,
-                    width: double.infinity,
-                    height: 140,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      width: double.infinity,
-                      height: 140,
-                      color: _card,
-                      child: const Center(child: Icon(Icons.broken_image_outlined, color: _muted, size: 32)),
-                    ),
-                  );
+                  preview = MeatImage(pastedLink, width: double.infinity, height: 140);
                 } else if (_photoUrl.isNotEmpty) {
-                  preview = CachedCloudImage(
-                    CloudinaryUploadService.optimizedUrl(_photoUrl, width: 800),
-                    width: double.infinity,
-                    height: 140,
-                  );
+                  preview = MeatImage(_photoUrl, width: double.infinity, height: 140);
                 } else {
                   preview = Container(
                     width: double.infinity,
@@ -488,10 +532,18 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               ),
             ),
             const SizedBox(height: 4),
+            DropdownButtonFormField<String>(
+              initialValue: _meatType,
+              decoration: const InputDecoration(labelText: 'Meat type', labelStyle: TextStyle(color: _muted)),
+              items: kMeatTypes
+                  .map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(color: _text))))
+                  .toList(),
+              onChanged: (v) => setState(() => _meatType = v ?? _meatType),
+            ),
             TextField(
               controller: _name,
               style: const TextStyle(color: _text),
-              decoration: const InputDecoration(labelText: 'Item Name (e.g. Chicken Curry Cut)', labelStyle: TextStyle(color: _muted)),
+              decoration: const InputDecoration(labelText: 'Item Name (e.g. Beef Curry Cut)', labelStyle: TextStyle(color: _muted)),
             ),
             Row(
               children: [
@@ -541,6 +593,112 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                   _saving ? (_uploadingPhoto ? 'Uploading photo...' : 'Saving...') : 'Save Item',
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                 ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Shop photo (pasted link — zero upload cost) + which meat types the
+// shop sells. Both show on the customer's shop list and shop page.
+class _ShopProfileSheet extends StatefulWidget {
+  const _ShopProfileSheet({required this.sellerId, required this.service, required this.shopData});
+  final String sellerId;
+  final MeatShopService service;
+  final Map<String, dynamic> shopData;
+
+  @override
+  State<_ShopProfileSheet> createState() => _ShopProfileSheetState();
+}
+
+class _ShopProfileSheetState extends State<_ShopProfileSheet> {
+  late final TextEditingController _logo =
+      TextEditingController(text: (widget.shopData['logoUrl'] as String?)?.trim() ?? '');
+  late final Set<String> _types =
+      ((widget.shopData['meatTypes'] as List?) ?? const []).whereType<String>().toSet();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _logo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await widget.service.setShopProfile(
+        sellerId: widget.sellerId,
+        logoUrl: _logo.text,
+        meatTypes: kMeatTypes.where(_types.contains).toList(),
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 16, right: 16, top: 16),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Shop photo & meat types',
+                style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 16),),
+            const SizedBox(height: 14),
+            AnimatedBuilder(
+              animation: _logo,
+              builder: (context, _) => ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: MeatImage(_logo.text, width: double.infinity, height: 140, fallbackIcon: Icons.storefront_rounded),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _logo,
+              style: const TextStyle(color: _text, fontSize: 13),
+              decoration: const InputDecoration(
+                labelText: 'Shop photo link (paste from Google Images etc.)',
+                labelStyle: TextStyle(color: _muted, fontSize: 12.5),
+                prefixIcon: Icon(Icons.link_rounded, color: _muted, size: 18),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('What meat do you sell?',
+                style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600, fontSize: 13),),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: kMeatTypes
+                  .map((t) => FilterChip(
+                        label: Text(t),
+                        selected: _types.contains(t),
+                        selectedColor: _tealLight.withValues(alpha: 0.3),
+                        checkmarkColor: _teal,
+                        onSelected: (on) => setState(() => on ? _types.add(t) : _types.remove(t)),
+                      ),)
+                  .toList(),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: _teal, padding: const EdgeInsets.symmetric(vertical: 14)),
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'Saving...' : 'Save',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),),
               ),
             ),
             const SizedBox(height: 16),

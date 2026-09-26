@@ -12,9 +12,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../services/cloudinary_upload_service.dart';
+
 import '../services/meat_shop_service.dart';
-import '../widgets/cached_cloud_image.dart';
+import '../widgets/meat_image.dart';
 import 'meat_shop_view_screen.dart';
 
 const Color _kBg = Color(0xFFFFFFFF);
@@ -128,6 +128,7 @@ class _MeatShopListScreenState extends State<MeatShopListScreen> {
                     final shopId = docs[i].id;
                     final shopName = (data['shopName'] as String?)?.trim() ?? 'Meat Shop';
                     final logoUrl = (data['logoUrl'] as String?)?.trim() ?? '';
+                    final meatTypes = ((data['meatTypes'] as List?) ?? const []).whereType<String>().toList();
                     return Material(
                       color: Colors.transparent,
                       child: InkWell(
@@ -150,20 +151,7 @@ class _MeatShopListScreenState extends State<MeatShopListScreen> {
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(14),
-                                child: logoUrl.isEmpty
-                                    ? Container(
-                                        width: 56,
-                                        height: 56,
-                                        decoration: const BoxDecoration(
-                                          gradient: LinearGradient(colors: [Color(0xFFCB2D3E), Color(0xFFEF473A)]),
-                                        ),
-                                        child: const Icon(Icons.set_meal_rounded, color: Colors.white, size: 26),
-                                      )
-                                    : CachedCloudImage(
-                                        CloudinaryUploadService.optimizedUrl(logoUrl, width: 112),
-                                        width: 56,
-                                        height: 56,
-                                      ),
+                                child: MeatImage(logoUrl, width: 64, height: 64, fallbackIcon: Icons.storefront_rounded),
                               ),
                               const SizedBox(width: 14),
                               Expanded(
@@ -171,8 +159,26 @@ class _MeatShopListScreenState extends State<MeatShopListScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(shopName, style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 14)),
-                                    const SizedBox(height: 2),
-                                    Text('Tap to view live menu', style: GoogleFonts.outfit(color: _kMuted, fontSize: 12)),
+                                    const SizedBox(height: 4),
+                                    if (meatTypes.isEmpty)
+                                      Text('Tap to view live menu', style: GoogleFonts.outfit(color: _kMuted, fontSize: 12))
+                                    else
+                                      Wrap(
+                                        spacing: 4,
+                                        runSpacing: 4,
+                                        children: meatTypes
+                                            .map((t) => Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFCB2D3E).withValues(alpha: 0.1),
+                                                    borderRadius: BorderRadius.circular(20),
+                                                  ),
+                                                  child: Text(t,
+                                                      style: GoogleFonts.outfit(
+                                                          color: const Color(0xFFCB2D3E), fontSize: 10.5, fontWeight: FontWeight.w700,),),
+                                                ),)
+                                            .toList(),
+                                      ),
                                   ],
                                 ),
                               ),

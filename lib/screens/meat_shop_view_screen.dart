@@ -25,10 +25,9 @@ import 'package:url_launcher/url_launcher.dart';
 // GUEST MODE (Aug 11 2026 precedent): requireRealAuth() guard on submit.
 import '../services/auth_prompt_service.dart';
 import '../services/auth_service.dart';
-import '../services/cloudinary_upload_service.dart';
 import '../services/meat_shop_service.dart';
 import '../services/service_request_service.dart';
-import '../widgets/cached_cloud_image.dart';
+import '../widgets/meat_image.dart';
 
 const Color _kBg = Color(0xFFFFFFFF);
 const Color _kText = Color(0xFF1A1A2E);
@@ -168,17 +167,36 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
               ),
             );
           }
-          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          final shopData = shopSnap.data?.data() ?? const <String, dynamic>{};
+          final logoUrl = (shopData['logoUrl'] as String?)?.trim() ?? '';
+          final meatTypes = ((shopData['meatTypes'] as List?) ?? const []).whereType<String>().toList();
+          return StreamBuilder<List<MeatShopItem>>(
             stream: _service.visibleItemsStream(widget.shopId),
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final docs = snap.data?.docs ?? const [];
-              final items = docs.map(MeatShopItem.fromDoc).toList();
-              if (items.isEmpty) {
+              if (snap.hasError) {
                 return Center(
-                  child: Text('No items available right now.', style: GoogleFonts.outfit(color: _kMuted, fontSize: 13)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('Could not load the menu. Please try again.\n${snap.error}',
+                        textAlign: TextAlign.center, style: GoogleFonts.outfit(color: _kMuted, fontSize: 12.5),),
+                  ),
+                );
+              }
+              final items = snap.data ?? const <MeatShopItem>[];
+              final header = _ShopHeader(shopName: widget.shopName, logoUrl: logoUrl, meatTypes: meatTypes);
+              if (items.isEmpty) {
+                return Column(
+                  children: [
+                    header,
+                    Expanded(
+                      child: Center(
+                        child: Text('No items available right now.', style: GoogleFonts.outfit(color: _kMuted, fontSize: 13)),
+                      ),
+                    ),
+                  ],
                 );
               }
               // An item removed from the live menu (deleted, or toggled
@@ -195,10 +213,11 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
               return Stack(
                 children: [
                   ListView.builder(
-                    padding: EdgeInsets.fromLTRB(16, 16, 16, cartCount > 0 ? 90 : 16),
-                    itemCount: items.length,
-                    itemBuilder: (context, i) {
-                      final item = items[i];
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, cartCount > 0 ? 90 : 16),
+                    itemCount: items.length + 1,
+                    itemBuilder: (context, index) {
+                      if (index == 0) return header;
+                      final item = items[index - 1];
                       final qty = _cart[item.id] ?? 0;
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
@@ -222,20 +241,7 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
                               ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(16),
-                                child: item.photoUrl.isEmpty
-                                    ? Container(
-                                        width: 80,
-                                        height: 80,
-                                        decoration: const BoxDecoration(
-                                          gradient: LinearGradient(colors: [_kPink, _kPinkDark]),
-                                        ),
-                                        child: const Icon(Icons.set_meal_rounded, color: Colors.white, size: 32),
-                                      )
-                                    : CachedCloudImage(
-                                        CloudinaryUploadService.optimizedUrl(item.photoUrl, width: 256),
-                                        width: 80,
-                                        height: 80,
-                                      ),
+                                child: MeatImage(item.photoUrl, width: 80, height: 80),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -243,6 +249,17 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  if (item.meatType.isNotEmpty)
+                                    Container(
+                                      margin: const EdgeInsets.only(bottom: 4),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFCB2D3E).withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(item.meatType,
+                                          style: GoogleFonts.outfit(color: const Color(0xFFCB2D3E), fontSize: 10.5, fontWeight: FontWeight.w700),),
+                                    ),
                                   Text(item.name, style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 14)),
                                   const SizedBox(height: 2),
                                   Text('₹${item.price.toStringAsFixed(0)} / ${item.unit}',
@@ -398,6 +415,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 'itemId': i.id,
                 'name': i.name,
                 'unit': i.unit,
+                'meatType': i.meatType,
                 'price': i.price,
                 'quantity': _qty[i.id] ?? 0,
               },)
@@ -539,6 +557,70 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             const SizedBox(height: 16),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// Shop banner at the top of the menu: the seller's shop photo and the
+// meat types they sell, so the customer knows what the shop stocks
+// before scrolling.
+class _ShopHeader extends StatelessWidget {
+  const _ShopHeader({required this.shopName, required this.logoUrl, required this.meatTypes});
+
+  final String shopName;
+  final String logoUrl;
+  final List<String> meatTypes;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(0, 8, 0, 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFCB2D3E), Color(0xFFEF473A)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: MeatImage(logoUrl, width: 72, height: 72, fallbackIcon: Icons.storefront_rounded),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(shopName, style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17)),
+                const SizedBox(height: 6),
+                if (meatTypes.isEmpty)
+                  Text('Fresh cuts, delivered',
+                      style: GoogleFonts.outfit(color: Colors.white.withValues(alpha: 0.9), fontSize: 12.5),)
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: meatTypes
+                        .map((t) => Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(t,
+                                  style: GoogleFonts.outfit(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),),
+                            ),)
+                        .toList(),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

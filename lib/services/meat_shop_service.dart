@@ -33,6 +33,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import './firestore_usage_tracking.dart';
 
+/// Meat categories a shop can sell / an item can belong to. Shown to the
+/// customer as chips so they know at a glance what a shop stocks.
+const List<String> kMeatTypes = ['Chicken', 'Mutton', 'Beef', 'Fish', 'Pork', 'Prawn', 'Egg', 'Other'];
+
 class MeatShopItem {
   const MeatShopItem({
     required this.id,
@@ -42,6 +46,8 @@ class MeatShopItem {
     required this.description,
     required this.photoUrl,
     required this.isVisible,
+    this.meatType = '',
+    this.createdAtMs = 0,
   });
 
   final String id;
@@ -51,6 +57,9 @@ class MeatShopItem {
   final String description;
   final String photoUrl;
   final bool isVisible;
+  final String meatType;
+  // Read-only, for client-side sorting (see visibleItemsStream).
+  final int createdAtMs;
 
   factory MeatShopItem.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data() ?? const {};
@@ -62,6 +71,8 @@ class MeatShopItem {
       description: (data['description'] as String?)?.trim() ?? '',
       photoUrl: (data['photoUrl'] as String?)?.trim() ?? '',
       isVisible: data['isVisible'] as bool? ?? true,
+      meatType: (data['meatType'] as String?)?.trim() ?? '',
+      createdAtMs: (data['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0,
     );
   }
 
@@ -72,6 +83,7 @@ class MeatShopItem {
         'description': description,
         'photoUrl': photoUrl,
         'isVisible': isVisible,
+        'meatType': meatType,
         'updatedAt': FieldValue.serverTimestamp(),
       };
 }
@@ -102,12 +114,22 @@ class MeatShopService {
   }) async {
     final doc = await _shopDoc(sellerId).get();
     if (doc.exists) {
-      final existingPhone = (doc.data()?['phoneNumber'] as String?)?.trim() ?? '';
+      final data = doc.data() ?? const {};
+      final existingPhone = (data['phoneNumber'] as String?)?.trim() ?? '';
+      final existingName = (data['shopName'] as String?)?.trim() ?? '';
+      final patch = <String, dynamic>{};
       if (existingPhone.isEmpty && sellerPhone.trim().isNotEmpty) {
-        await _shopDoc(sellerId).set(
-          {'phoneNumber': sellerPhone.trim(), 'updatedAt': FieldValue.serverTimestamp()},
-          SetOptions(merge: true),
-        );
+        patch['phoneNumber'] = sellerPhone.trim();
+      }
+      // Keep the customer-facing name in step with the name the seller
+      // registered (sellers/{uid}.name) — an earlier build seeded this
+      // with the Google display name instead.
+      if (shopName.trim().isNotEmpty && existingName != shopName.trim()) {
+        patch['shopName'] = shopName.trim();
+      }
+      if (patch.isNotEmpty) {
+        patch['updatedAt'] = FieldValue.serverTimestamp();
+        await _shopDoc(sellerId).set(patch, SetOptions(merge: true));
       }
       return;
     }
@@ -120,6 +142,23 @@ class MeatShopService {
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  /// Shop photo (a pasted link — zero upload cost) and the meat types the
+  /// shop sells. Both are shown to the customer on the list + shop page.
+  Future<void> setShopProfile({
+    required String sellerId,
+    required String logoUrl,
+    required List<String> meatTypes,
+  }) {
+    return _shopDoc(sellerId).set(
+      {
+        'logoUrl': logoUrl.trim(),
+        'meatTypes': meatTypes,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
   }
 
   Future<void> setShopOpen({required String sellerId, required bool isOpen}) {
@@ -165,9 +204,20 @@ class MeatShopService {
     return _shopsRef.where('isOpen', isEqualTo: true).trackedSnapshots();
   }
 
-  /// Every item with isVisible == true for one shop, live.
-  Stream<QuerySnapshot<Map<String, dynamic>>> visibleItemsStream(String sellerId) {
-    return _itemsRef(sellerId).where('isVisible', isEqualTo: true).orderBy('createdAt', descending: true).trackedSnapshots();
+  /// Every item with isVisible == true for one shop, live, newest first.
+  ///
+  /// FIX: this used to be where(isVisible) + orderBy(createdAt), which
+  /// needs a composite index that firestore.indexes.json never had — the
+  /// query failed on the server and the customer saw "No items available"
+  /// even with items on the menu. Filter server-side on one field only
+  /// and sort on the client instead: a shop's menu is small, and there is
+  /// no index to forget to deploy.
+  Stream<List<MeatShopItem>> visibleItemsStream(String sellerId) {
+    return _itemsRef(sellerId).where('isVisible', isEqualTo: true).trackedSnapshots().map((snap) {
+      final items = snap.docs.map(MeatShopItem.fromDoc).toList()
+        ..sort((a, b) => b.createdAtMs.compareTo(a.createdAtMs));
+      return items;
+    });
   }
 
   // ---- Ordering & Checkout --------------------------------------------
