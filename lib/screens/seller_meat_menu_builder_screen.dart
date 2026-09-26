@@ -313,6 +313,14 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
   late final TextEditingController _name = TextEditingController(text: widget.existing?.name ?? '');
   late final TextEditingController _price = TextEditingController(text: widget.existing?.price.toStringAsFixed(0) ?? '');
   late final TextEditingController _desc = TextEditingController(text: widget.existing?.description ?? '');
+  // NEW (Sep 2026 — Nizam: "image upload pandramari vendam, google
+  // search panni link vachuklamamri panirlam, athan no image cost").
+  // A pasted external image link (Google Images etc.) costs nothing —
+  // no Cloudinary upload/storage/bandwidth quota spent. Uploading a
+  // picked photo still works as a fallback for a seller with no link
+  // handy; if BOTH are given, the freshly picked photo wins (it's the
+  // more deliberate action).
+  late final TextEditingController _photoUrlInput = TextEditingController(text: widget.existing?.photoUrl ?? '');
   late String _unit = widget.existing?.unit ?? kMeatUnits.first;
   bool _visible = true;
   String _photoUrl = '';
@@ -332,6 +340,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
     _name.dispose();
     _price.dispose();
     _desc.dispose();
+    _photoUrlInput.dispose();
     super.dispose();
   }
 
@@ -371,6 +380,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
     setState(() => _saving = true);
     try {
       var photoUrl = _photoUrl;
+      final pastedLink = _photoUrlInput.text.trim();
       if (_pickedBytes != null) {
         setState(() => _uploadingPhoto = true);
         photoUrl = await CloudinaryUploadService().uploadImageBytes(
@@ -380,6 +390,9 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
           targetBytes: 100 * 1024,
         );
         setState(() => _uploadingPhoto = false);
+      } else if (pastedLink.isNotEmpty) {
+        // Zero upload cost — used exactly as given, no Cloudinary spend.
+        photoUrl = pastedLink;
       }
       await widget.service.saveItem(
         sellerId: widget.sellerId,
@@ -414,27 +427,67 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
             Text(widget.existing == null ? 'Add Item' : 'Edit Item',
                 style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 16),),
             const SizedBox(height: 14),
-            GestureDetector(
-              onTap: _pickPhoto,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: _pickedBytes != null
-                    ? Image.memory(_pickedBytes!, width: double.infinity, height: 140, fit: BoxFit.cover)
-                    : (_photoUrl.isNotEmpty
-                        ? CachedCloudImage(
-                            CloudinaryUploadService.optimizedUrl(_photoUrl, width: 800),
-                            width: double.infinity,
-                            height: 140,
-                          )
-                        : Container(
-                            width: double.infinity,
-                            height: 140,
-                            color: _card,
-                            child: const Center(child: Icon(Icons.add_a_photo_outlined, color: _muted, size: 32)),
-                          )),
+            AnimatedBuilder(
+              animation: _photoUrlInput,
+              builder: (context, _) {
+                final pastedLink = _photoUrlInput.text.trim();
+                Widget preview;
+                if (_pickedBytes != null) {
+                  preview = Image.memory(_pickedBytes!, width: double.infinity, height: 140, fit: BoxFit.cover);
+                } else if (pastedLink.isNotEmpty) {
+                  preview = Image.network(
+                    pastedLink,
+                    width: double.infinity,
+                    height: 140,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: double.infinity,
+                      height: 140,
+                      color: _card,
+                      child: const Center(child: Icon(Icons.broken_image_outlined, color: _muted, size: 32)),
+                    ),
+                  );
+                } else if (_photoUrl.isNotEmpty) {
+                  preview = CachedCloudImage(
+                    CloudinaryUploadService.optimizedUrl(_photoUrl, width: 800),
+                    width: double.infinity,
+                    height: 140,
+                  );
+                } else {
+                  preview = Container(
+                    width: double.infinity,
+                    height: 140,
+                    color: _card,
+                    child: const Center(child: Icon(Icons.add_a_photo_outlined, color: _muted, size: 32)),
+                  );
+                }
+                return ClipRRect(borderRadius: BorderRadius.circular(12), child: preview);
+              },
+            ),
+            const SizedBox(height: 10),
+            // Zero-cost path: paste a ready image link (e.g. from Google
+            // Images) instead of uploading — see _save()'s priority order.
+            TextField(
+              controller: _photoUrlInput,
+              style: const TextStyle(color: _text, fontSize: 13),
+              decoration: const InputDecoration(
+                labelText: 'Paste an image link (optional, no upload cost)',
+                labelStyle: TextStyle(color: _muted, fontSize: 12.5),
+                prefixIcon: Icon(Icons.link_rounded, color: _muted, size: 18),
               ),
             ),
-            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _pickPhoto,
+                icon: const Icon(Icons.upload_rounded, size: 16, color: _teal),
+                label: Text(
+                  _pickedBytes != null ? 'Photo selected — tap to change' : 'Or upload a photo instead',
+                  style: GoogleFonts.outfit(color: _teal, fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
             TextField(
               controller: _name,
               style: const TextStyle(color: _text),
