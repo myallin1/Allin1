@@ -27,6 +27,7 @@ import '../services/auth_prompt_service.dart';
 import '../services/auth_service.dart';
 import '../services/meat_shop_service.dart';
 import '../services/service_request_service.dart';
+import '../widgets/location_capture_field.dart';
 import '../widgets/meat_image.dart';
 
 const Color _kBg = Color(0xFFFFFFFF);
@@ -354,6 +355,13 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _addressCtrl = TextEditingController();
   bool _placing = false;
+  // The customer already gave us their name and number at sign-up, so the
+  // checkout shows them as a summary and only asks for the address. The
+  // fields open up only when something is missing or the customer taps
+  // Edit.
+  bool _editContact = false;
+  double? _deliveryLat;
+  double? _deliveryLng;
 
   @override
   void initState() {
@@ -361,16 +369,28 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     final user = FirebaseAuth.instance.currentUser;
     _nameCtrl.text = user?.displayName ?? '';
     _phoneCtrl.text = user?.phoneNumber ?? '';
-    if (user != null) {
-      unawaited(
-        AuthService().resolveCustomerPhone(user).then((phone) {
-          if (mounted && _phoneCtrl.text.trim().isEmpty && phone.isNotEmpty) {
-            _phoneCtrl.text = phone;
-          }
-        }),
-      );
+    if (user != null && !user.isAnonymous) {
+      unawaited(_prefillFromProfile(user));
     }
   }
+
+  Future<void> _prefillFromProfile(User user) async {
+    try {
+      final auth = AuthService();
+      final profile = await auth.getUserData(user.uid);
+      final phone = await auth.resolveCustomerPhone(user);
+      if (!mounted) return;
+      final profileName = ((profile?['username'] ?? profile?['name']) as String?)?.trim() ?? '';
+      setState(() {
+        if (_nameCtrl.text.trim().isEmpty && profileName.isNotEmpty) _nameCtrl.text = profileName;
+        if (_phoneCtrl.text.trim().isEmpty && phone.isNotEmpty) _phoneCtrl.text = phone;
+      });
+    } catch (e) {
+      debugPrint('[MeatCheckout] profile prefill failed: $e');
+    }
+  }
+
+  bool get _hasContact => _nameCtrl.text.trim().isNotEmpty && _phoneCtrl.text.trim().isNotEmpty;
 
   @override
   void dispose() {
@@ -453,6 +473,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           'meatOrderId': orderId,
           'items': itemsPayload,
           'deliveryAddress': address,
+          if (_deliveryLat != null) 'locationLat': _deliveryLat,
+          if (_deliveryLng != null) 'locationLng': _deliveryLng,
           'totalAmount': _total,
         },
       );
@@ -525,22 +547,54 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               ],
             ),
             const SizedBox(height: 14),
-            TextField(
-              controller: _nameCtrl,
-              style: const TextStyle(color: _kText),
-              decoration: const InputDecoration(labelText: 'Your Name', labelStyle: TextStyle(color: _kMuted)),
-            ),
-            TextField(
-              controller: _phoneCtrl,
-              keyboardType: TextInputType.phone,
-              style: const TextStyle(color: _kText),
-              decoration: const InputDecoration(labelText: 'Phone Number', labelStyle: TextStyle(color: _kMuted)),
+            if (_hasContact && !_editContact)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFF7F7FC), borderRadius: BorderRadius.circular(14)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.person_rounded, color: _kPink, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text('${_nameCtrl.text.trim()}  ·  ${_phoneCtrl.text.trim()}',
+                          style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w600, fontSize: 13),),
+                    ),
+                    TextButton(onPressed: () => setState(() => _editContact = true), child: const Text('Edit')),
+                  ],
+                ),
+              )
+            else ...[
+              TextField(
+                controller: _nameCtrl,
+                style: const TextStyle(color: _kText),
+                decoration: const InputDecoration(labelText: 'Your Name', labelStyle: TextStyle(color: _kMuted)),
+              ),
+              TextField(
+                controller: _phoneCtrl,
+                keyboardType: TextInputType.phone,
+                style: const TextStyle(color: _kText),
+                decoration: const InputDecoration(labelText: 'Phone Number', labelStyle: TextStyle(color: _kMuted)),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text('Delivery location', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w700, fontSize: 13)),
+            const SizedBox(height: 8),
+            LocationCaptureField(
+              addressController: _addressCtrl,
+              pickerTitle: 'Pin your delivery location',
+              onLocationPicked: (lat, lng) {
+                _deliveryLat = lat;
+                _deliveryLng = lng;
+              },
             ),
             TextField(
               controller: _addressCtrl,
               maxLines: 2,
               style: const TextStyle(color: _kText),
-              decoration: const InputDecoration(labelText: 'Delivery Address', labelStyle: TextStyle(color: _kMuted)),
+              decoration: const InputDecoration(
+                labelText: 'Delivery Address (door no, street, landmark)',
+                labelStyle: TextStyle(color: _kMuted),
+              ),
             ),
             const SizedBox(height: 14),
             SizedBox(

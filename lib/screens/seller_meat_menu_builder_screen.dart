@@ -42,6 +42,11 @@ const Color _muted = Color(0xFF6B7280);
 const Color _border = Color(0x1A11998E);
 const Color _red = Color(0xFFD64545);
 
+const String _kCopyImageHint =
+    'On the image: right-click / long-press → "Copy image address"';
+const String _kShortLinkHelp =
+    'That is a share link, not an image. Open the image, then use "Copy image address" and paste that.';
+
 const List<String> kMeatUnits = ['kg', '500g', '250g', 'piece'];
 
 class SellerMeatMenuBuilderScreen extends StatefulWidget {
@@ -438,7 +443,12 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
     setState(() => _saving = true);
     try {
       var photoUrl = _photoUrl;
-      final pastedLink = _photoUrlInput.text.trim();
+      final pastedLink = normalizeImageLink(_photoUrlInput.text);
+      if (_pickedBytes == null && isUnresolvableImageLink(pastedLink)) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(_kShortLinkHelp)));
+        setState(() => _saving = false);
+        return;
+      }
       if (_pickedBytes != null) {
         setState(() => _uploadingPhoto = true);
         photoUrl = await CloudinaryUploadService().uploadImageBytes(
@@ -516,6 +526,8 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               style: const TextStyle(color: _text, fontSize: 13),
               decoration: const InputDecoration(
                 labelText: 'Paste an image link (optional, no upload cost)',
+                helperText: _kCopyImageHint,
+                helperMaxLines: 2,
                 labelStyle: TextStyle(color: _muted, fontSize: 12.5),
                 prefixIcon: Icon(Icons.link_rounded, color: _muted, size: 18),
               ),
@@ -629,11 +641,15 @@ class _ShopProfileSheetState extends State<_ShopProfileSheet> {
   }
 
   Future<void> _save() async {
+    if (isUnresolvableImageLink(_logo.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(_kShortLinkHelp)));
+      return;
+    }
     setState(() => _saving = true);
     try {
       await widget.service.setShopProfile(
         sellerId: widget.sellerId,
-        logoUrl: _logo.text,
+        logoUrl: normalizeImageLink(_logo.text),
         meatTypes: kMeatTypes.where(_types.contains).toList(),
       );
       if (mounted) Navigator.pop(context);
@@ -670,6 +686,8 @@ class _ShopProfileSheetState extends State<_ShopProfileSheet> {
               style: const TextStyle(color: _text, fontSize: 13),
               decoration: const InputDecoration(
                 labelText: 'Shop photo link (paste from Google Images etc.)',
+                helperText: _kCopyImageHint,
+                helperMaxLines: 2,
                 labelStyle: TextStyle(color: _muted, fontSize: 12.5),
                 prefixIcon: Icon(Icons.link_rounded, color: _muted, size: 18),
               ),

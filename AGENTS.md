@@ -867,3 +867,26 @@ Under NO circumstances may any agent begin writing, editing, or deleting code im
 
 
 
+
+## 22. Meat Shop Vertical & Saved Addresses (Sep 2026)
+
+- **Meat Shop** mirrors the custom_hotels per-seller-menu model:
+  `meat_shops/{sellerId}` (+ `items/`) and `meat_orders/{orderId}`
+  (`lib/services/meat_shop_service.dart`), dispatched through the
+  unmodified `createServiceRequest(requestType: 'meat_order')`, which
+  `serviceKeyForRequestType()` maps to `HeroServiceKeys.foodOrder`.
+  Seller root screen is `SellerMeatMenuBuilderScreen`
+  (`businessVertical == 'meat'` in `seller_dashboard_screen.dart`).
+- **No composite index on meat menus.** `visibleItemsStream` filters on
+  `isVisible` only and sorts client-side — the old where+orderBy needed
+  an index that was never deployed and made every menu look empty.
+- **Photos are pasted links, not uploads** (zero Cloudinary cost).
+  Always render through `MeatImage`: it unwraps Google `imgres?imgurl=`
+  page links (`normalizeImageLink`) and uses the HTML `<img>` fallback
+  on web, since arbitrary hosts send no CORS headers.
+- **Saved addresses live on the device** (`SavedAddressesService`, Hive
+  box `saved_addresses`, §13 local-first — never Firestore). They are
+  surfaced by the shared `LocationCaptureField`, so every order form that
+  uses it gets Home/Work/Other chips and a "Save address" button with no
+  per-screen change. The section renders nothing until there is an
+  address to show, so existing layouts are unchanged.
