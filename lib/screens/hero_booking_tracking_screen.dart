@@ -31,6 +31,7 @@ import '../widgets/rating_feedback_sheet.dart';
 import '../widgets/stage_progress_tracker.dart';
 import 'service_request_live_map_screen.dart';
 import 'service_request_payment_screen.dart';
+import '../widgets/status_badge.dart';
 
 const Color _kPink = Color(0xFFFF4FA3);
 const Color _kBg = Color(0xFFFFFFFF);
@@ -63,19 +64,30 @@ class HeroBookingTrackingScreen extends StatelessWidget {
         backgroundColor: _kBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: _kText, size: 20,),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: _kText,
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Hero Booking Status',
-            style: GoogleFonts.outfit(
-                color: _kText, fontWeight: FontWeight.w800, fontSize: 18,),),
+        title: Text(
+          'Hero Booking Status',
+          style: GoogleFonts.outfit(
+            color: _kText,
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+          ),
+        ),
         centerTitle: true,
       ),
       body: user == null
           ? const Center(
-              child: Text('Please sign in to view your booking.',
-                  style: TextStyle(color: _kMuted),),)
+              child: Text(
+                'Please sign in to view your booking.',
+                style: TextStyle(color: _kMuted),
+              ),
+            )
           : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               // Same 2-equality + orderBy(createdAt) shape already proven
               // in production by custom_food_order_screen.dart's
@@ -95,12 +107,16 @@ class HeroBookingTrackingScreen extends StatelessWidget {
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                      child: CircularProgressIndicator(color: _kPink),);
+                    child: CircularProgressIndicator(color: _kPink),
+                  );
                 }
                 if (snapshot.hasError) {
                   return const Center(
-                      child: Text('Could not load your booking.',
-                          style: TextStyle(color: _kMuted),),);
+                    child: Text(
+                      'Could not load your booking.',
+                      style: TextStyle(color: _kMuted),
+                    ),
+                  );
                 }
 
                 final docs = snapshot.data?.docs ?? [];
@@ -119,8 +135,13 @@ class HeroBookingTrackingScreen extends StatelessWidget {
 
                 for (final doc in docs) {
                   if (active != null) break;
-                  final docModel = ServiceRequestModel.fromFirestore(doc.data(), doc.id);
+                  final docModel =
+                      ServiceRequestModel.fromFirestore(doc.data(), doc.id);
                   final status = docModel.status;
+                  // A cancelled task is finished, not "active" — without
+                  // this it was picked as the current booking and stayed
+                  // on screen with a live Cancel button.
+                  if (status == 'cancelled') continue;
                   final paymentStatus = docModel.paymentStatus;
                   // customerRating has no model field (not even via
                   // rawDetails, which only covers the `details` submap) —
@@ -161,12 +182,14 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                   );
                 }
 
-                final model = ServiceRequestModel.fromFirestore(active.data(), active.id);
+                final model =
+                    ServiceRequestModel.fromFirestore(active.data(), active.id);
                 final status = model.status;
                 final currentIndex = serviceRequestStatusIndex(status);
                 final labels = serviceRequestLabelsFor('hero_booking');
                 final etaLabel = heroBookingEtaLabel(status);
                 final isAdminReview = status == 'admin_review';
+                final isCancelled = status == 'cancelled';
                 final heroName = model.assignedHeroName;
                 final heroPhone = model.assignedHeroPhone;
                 final details = model.rawDetails;
@@ -247,7 +270,9 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                             if (categoryLabel != null) ...[
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 4,),
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: _kPink.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(999),
@@ -255,9 +280,10 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                                 child: Text(
                                   categoryLabel,
                                   style: GoogleFonts.outfit(
-                                      color: _kPink,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,),
+                                    color: _kPink,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 10),
@@ -267,24 +293,32 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                               Text(
                                 taskDescription,
                                 style: GoogleFonts.outfit(
-                                    color: _kText,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,),
+                                  color: _kText,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                               const SizedBox(height: 8),
                             ],
-                            if (fromLocation != null &&
-                                fromLocation.isNotEmpty)
-                              _detailRow(Icons.trip_origin_rounded,
-                                  'From', fromLocation,),
+                            if (fromLocation != null && fromLocation.isNotEmpty)
+                              _detailRow(
+                                Icons.trip_origin_rounded,
+                                'From',
+                                fromLocation,
+                              ),
                             if (location != null && location.isNotEmpty)
-                              _detailRow(Icons.place_rounded,
-                                  fromLocation != null ? 'To' : 'Location',
-                                  location,),
+                              _detailRow(
+                                Icons.place_rounded,
+                                fromLocation != null ? 'To' : 'Location',
+                                location,
+                              ),
                             if (specialInstructions != null &&
                                 specialInstructions.isNotEmpty)
-                              _detailRow(Icons.notes_rounded,
-                                  'Instructions', specialInstructions,),
+                              _detailRow(
+                                Icons.notes_rounded,
+                                'Instructions',
+                                specialInstructions,
+                              ),
                             if (scheduledLabel != null)
                               _detailRow(
                                 Icons.schedule_rounded,
@@ -297,17 +331,25 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                             // sets it — before that, nothing is shown here
                             // rather than a misleading ₹0.
                             if (finalAmount != null)
-                              _detailRow(Icons.receipt_long_rounded,
-                                  'Final bill', '₹${finalAmount.toStringAsFixed(0)}',)
+                              _detailRow(
+                                Icons.receipt_long_rounded,
+                                'Final bill',
+                                '₹${finalAmount.toStringAsFixed(0)}',
+                              )
                             else if (estimatedAmount != null)
-                              _detailRow(Icons.payments_outlined,
-                                  'Estimated', '₹${estimatedAmount.toStringAsFixed(0)}',),
+                              _detailRow(
+                                Icons.payments_outlined,
+                                'Estimated',
+                                '₹${estimatedAmount.toStringAsFixed(0)}',
+                              ),
                             if (bookedAtLabel != null) ...[
                               const SizedBox(height: 4),
                               Text(
                                 'Booked on $bookedAtLabel',
                                 style: const TextStyle(
-                                    color: _kMuted, fontSize: 11,),
+                                  color: _kMuted,
+                                  fontSize: 11,
+                                ),
                               ),
                             ],
                           ],
@@ -332,12 +374,17 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              icon: const Icon(Icons.payments_rounded,
-                                  color: Colors.white,),
-                              label: Text('View Bill & Pay',
-                                  style: GoogleFonts.outfit(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,),),
+                              icon: const Icon(
+                                Icons.payments_rounded,
+                                color: Colors.white,
+                              ),
+                              label: Text(
+                                'View Bill & Pay',
+                                style: GoogleFonts.outfit(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: _kPink,
                                 padding:
@@ -362,11 +409,14 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Rate your Hero',
-                                  style: GoogleFonts.outfit(
-                                      color: _kText,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,),),
+                              Text(
+                                'Rate your Hero',
+                                style: GoogleFonts.outfit(
+                                  color: _kText,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                               const SizedBox(height: 10),
                               RatingFeedbackSheet(
                                 completionCollection: 'service_requests',
@@ -376,11 +426,12 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                                 rateeId: assignedHeroId,
                                 onSubmitted: (_) {
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context)
-                                        .showSnackBar(
+                                    ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                          content: Text(
-                                              'Thanks for rating your Hero!',),),
+                                        content: Text(
+                                          'Thanks for rating your Hero!',
+                                        ),
+                                      ),
                                     );
                                   }
                                 },
@@ -397,14 +448,16 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                             color: Colors.orange.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                                color: Colors.orange.withValues(alpha: 0.3),),
+                              color: Colors.orange.withValues(alpha: 0.3),
+                            ),
                           ),
                           child: const Text(
                             'Our team is personally arranging a Hero for you — this may take a little longer than usual.',
                             style: TextStyle(
-                                color: Colors.orange,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,),
+                              color: Colors.orange,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       if (heroName != null && heroName.isNotEmpty)
@@ -427,24 +480,31 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                                       ? heroName[0].toUpperCase()
                                       : 'H',
                                   style: const TextStyle(
-                                      color: _kPink,
-                                      fontWeight: FontWeight.w800,),
+                                    color: _kPink,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(heroName,
-                                        style: GoogleFonts.outfit(
-                                            color: _kText,
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 14,),),
-                                    const Text('Your assigned Hero',
-                                        style: TextStyle(
-                                            color: _kMuted, fontSize: 11,),),
+                                    Text(
+                                      heroName,
+                                      style: GoogleFonts.outfit(
+                                        color: _kText,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    const Text(
+                                      'Your assigned Hero',
+                                      style: TextStyle(
+                                        color: _kMuted,
+                                        fontSize: 11,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -456,8 +516,10 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                                       await launchUrl(uri);
                                     }
                                   },
-                                  icon: const Icon(Icons.call_rounded,
-                                      color: _kGreen,),
+                                  icon: const Icon(
+                                    Icons.call_rounded,
+                                    color: _kGreen,
+                                  ),
                                 ),
                             ],
                           ),
@@ -476,12 +538,17 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              icon: const Icon(Icons.map_rounded,
-                                  color: _kPink,),
-                              label: Text('Open in Maps',
-                                  style: GoogleFonts.outfit(
-                                      color: _kPink,
-                                      fontWeight: FontWeight.w700,),),
+                              icon: const Icon(
+                                Icons.map_rounded,
+                                color: _kPink,
+                              ),
+                              label: Text(
+                                'Open in Maps',
+                                style: GoogleFonts.outfit(
+                                  color: _kPink,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                               style: OutlinedButton.styleFrom(
                                 side: const BorderSide(color: _kPink),
                                 padding:
@@ -493,18 +560,21 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-                      StageProgressTracker(
-                        stages: labels,
-                        currentIndex: currentIndex,
-                        stageSubtitles: subtitles,
-                        compact: true,
-                      ),
+                      if (isCancelled)
+                        const CancelledRequestBanner()
+                      else
+                        StageProgressTracker(
+                          stages: labels,
+                          currentIndex: currentIndex,
+                          stageSubtitles: subtitles,
+                          compact: true,
+                        ),
                       // Cancellable only up through 'hero_assigned' (index
                       // <= 1: pending/admin_review both map to 0, hero_
                       // assigned maps to 1) — once the hero has actually
                       // started (in_progress/nearing_completion), the
                       // customer can no longer self-cancel.
-                      if (currentIndex <= 1) ...[
+                      if (!isCancelled && currentIndex <= 1) ...[
                         const SizedBox(height: 12),
                         SizedBox(
                           width: double.infinity,
@@ -514,8 +584,7 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                             style: OutlinedButton.styleFrom(
                               foregroundColor: Colors.red,
                               side: const BorderSide(color: Colors.red),
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -553,7 +622,9 @@ class HeroBookingTrackingScreen extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not cancel: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Could not cancel: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -576,9 +647,10 @@ class HeroBookingTrackingScreen extends StatelessWidget {
                   TextSpan(
                     text: '$label: ',
                     style: const TextStyle(
-                        color: _kMuted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,),
+                      color: _kMuted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   TextSpan(
                     text: value,

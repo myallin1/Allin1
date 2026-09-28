@@ -16,7 +16,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../models/service_request_model.dart';
 import '../services/firestore_usage_tracking.dart';
-import '../utils/service_request_labels.dart';
+import '../widgets/status_badge.dart';
 import 'hero_search_radar_screen.dart';
 import 'service_request_tracking_screen.dart';
 
@@ -39,15 +39,19 @@ class GroceryOrderStatusScreen extends StatelessWidget {
         backgroundColor: _kBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _kText, size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              color: _kText, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Order Status', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 18)),
+        title: Text('Order Status',
+            style: GoogleFonts.outfit(
+                color: _kText, fontWeight: FontWeight.w800, fontSize: 18)),
         centerTitle: true,
       ),
       body: user == null
           ? Center(
-              child: Text('Please sign in to see your orders.', style: GoogleFonts.outfit(color: _kMuted)),
+              child: Text('Please sign in to see your orders.',
+                  style: GoogleFonts.outfit(color: _kMuted)),
             )
           : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               // No .orderBy('createdAt') — same composite-index
@@ -60,15 +64,18 @@ class GroceryOrderStatusScreen extends StatelessWidget {
                   .trackedSnapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator(color: _kPink));
+                  return const Center(
+                      child: CircularProgressIndicator(color: _kPink));
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('Could not load your orders.', style: GoogleFonts.outfit(color: _kMuted)),
+                    child: Text('Could not load your orders.',
+                        style: GoogleFonts.outfit(color: _kMuted)),
                   );
                 }
                 final requests = (snapshot.data?.docs ?? [])
-                    .map((d) => ServiceRequestModel.fromFirestore(d.data(), d.id))
+                    .map((d) =>
+                        ServiceRequestModel.fromFirestore(d.data(), d.id))
                     .toList()
                   ..sort((a, b) {
                     final at = a.createdAt;
@@ -85,11 +92,18 @@ class GroceryOrderStatusScreen extends StatelessWidget {
                         children: [
                           const Text('🛒', style: TextStyle(fontSize: 48)),
                           const SizedBox(height: 12),
-                          Text('No grocery orders yet', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w700, fontSize: 16)),
+                          Text('No grocery orders yet',
+                              style: GoogleFonts.outfit(
+                                  color: _kText,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 16)),
                           const SizedBox(height: 6),
-                          Text('Orders you send will show up here with live status.',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.outfit(color: _kMuted, fontSize: 13),),
+                          Text(
+                            'Orders you send will show up here with live status.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.outfit(
+                                color: _kMuted, fontSize: 13),
+                          ),
                         ],
                       ),
                     ),
@@ -99,7 +113,8 @@ class GroceryOrderStatusScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   itemCount: requests.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) => _GroceryOrderStatusCard(request: requests[i]),
+                  itemBuilder: (context, i) =>
+                      _GroceryOrderStatusCard(request: requests[i]),
                 );
               },
             ),
@@ -116,8 +131,6 @@ class _GroceryOrderStatusCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final details = request.rawDetails;
     final status = request.status.isNotEmpty ? request.status : 'pending';
-    final statusColor = serviceRequestStatusColor(status);
-    final statusLabel = serviceRequestStatusLabel('grocery_order', status);
 
     final listText = (details['listText'] as String?)?.trim() ?? '';
     final title = listText.isNotEmpty ? listText : 'Grocery order';
@@ -159,26 +172,27 @@ class _GroceryOrderStatusCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title,
-                      style: GoogleFonts.outfit(color: _kText, fontSize: 14, fontWeight: FontWeight.w700),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,),
+                  Text(
+                    title,
+                    style: GoogleFonts.outfit(
+                        color: _kText,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   if (subtitle.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(subtitle, style: const TextStyle(color: _kMuted, fontSize: 12), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Text(subtitle,
+                        style: const TextStyle(color: _kMuted, fontSize: 12),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
                   ],
                 ],
               ),
             ),
             const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(statusLabel, style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.w700)),
-            ),
+            StatusBadge(requestType: 'grocery_order', status: status),
           ],
         ),
       ),
@@ -188,6 +202,7 @@ class _GroceryOrderStatusCard extends StatelessWidget {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<ServiceRequestModel>('request', request));
+    properties
+        .add(DiagnosticsProperty<ServiceRequestModel>('request', request));
   }
 }

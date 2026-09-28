@@ -235,14 +235,16 @@ class _DashboardScreenState extends State<DashboardScreen>
         if (mounted && freshName != _resolvedName) {
           setState(() => _resolvedName = freshName);
         }
-        unawaited(HiveCache.cacheUserProfile({
-          'name': freshName,
-          'email': (data?['email'] as String?) ?? user.email ?? '',
-          'phone': (data?['phoneNumber'] as String?) ??
-              (data?['phone'] as String?) ??
-              user.phoneNumber ??
-              '',
-        }),);
+        unawaited(
+          HiveCache.cacheUserProfile({
+            'name': freshName,
+            'email': (data?['email'] as String?) ?? user.email ?? '',
+            'phone': (data?['phoneNumber'] as String?) ??
+                (data?['phone'] as String?) ??
+                user.phoneNumber ??
+                '',
+          }),
+        );
       } else if (cachedName == null || cachedName.isEmpty) {
         // Nothing in Firestore either — fall back to whatever Auth has,
         // so a genuinely name-less guest still doesn't get stuck with
@@ -363,9 +365,11 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     final service = entry['service'] as String? ?? 'that';
     final summary = entry['summary'] as String? ?? 'your last order';
-    unawaited(ChittiOverlayService.instance.showNudge(
-      'Should I get your usual $service — $summary?',
-    ),);
+    unawaited(
+      ChittiOverlayService.instance.showNudge(
+        'Should I get your usual $service — $summary?',
+      ),
+    );
   }
 
   @override
@@ -379,11 +383,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     // off". _handleInitialDeepLink() returns false when there's no
     // matching path, in which case _restoreLastTab() (which itself
     // chains into _restoreDeepBreadcrumb()) runs exactly as before.
-    unawaited(_handleInitialDeepLink().then((handled) {
-      if (!handled && mounted) {
-        unawaited(_restoreLastTab());
-      }
-    }),);
+    unawaited(
+      _handleInitialDeepLink().then((handled) {
+        if (!handled && mounted) {
+          unawaited(_restoreLastTab());
+        }
+      }),
+    );
     if (!kIsWeb) {
       unawaited(_initNativeDeepLinks());
     }
@@ -439,10 +445,12 @@ class _DashboardScreenState extends State<DashboardScreen>
     // rule about not spamming it lives in ChittiNudgeService, not here.
     // 5s delay: after the companion mount (post-frame) and clear of the
     // 3s daily-boost SnackBar above, so nothing stacks on cold boot.
-    unawaited(Future<void>.delayed(const Duration(seconds: 5), () {
-      if (!mounted) return;
-      unawaited(_maybeNudgeReorderUsual());
-    }),);
+    unawaited(
+      Future<void>.delayed(const Duration(seconds: 5), () {
+        if (!mounted) return;
+        unawaited(_maybeNudgeReorderUsual());
+      }),
+    );
 
     // NEW (Aug 12 2026 — Nizam's "daily boost" request): one small,
     // non-blocking motivational SnackBar per app cold-boot, right under
@@ -622,18 +630,21 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _initNativeDeepLinks() async {
     try {
       final appLinks = AppLinks();
-      _deepLinkSub = appLinks.uriLinkStream.listen((uri) {
-        try {
-          final parsed = _parseDeepLinkPath(uri.path);
-          if (parsed != null) {
-            unawaited(_pushDeepLink(parsed.route, parsed.args));
+      _deepLinkSub = appLinks.uriLinkStream.listen(
+        (uri) {
+          try {
+            final parsed = _parseDeepLinkPath(uri.path);
+            if (parsed != null) {
+              unawaited(_pushDeepLink(parsed.route, parsed.args));
+            }
+          } catch (e) {
+            debugPrint('[Dashboard] deep link handling failed: $e');
           }
-        } catch (e) {
-          debugPrint('[Dashboard] deep link handling failed: $e');
-        }
-      }, onError: (e) {
-        debugPrint('[Dashboard] uriLinkStream error: $e');
-      },);
+        },
+        onError: (e) {
+          debugPrint('[Dashboard] uriLinkStream error: $e');
+        },
+      );
     } catch (e) {
       debugPrint('[Dashboard] native deep link init failed: $e');
     }
@@ -725,6 +736,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (!seenTour) {
       if (!mounted) return;
       await CoachMarkPrefs.markTourSeen(_dashboardTourId);
+      if (!mounted) return;
       final t = context.read<LocalizationService>().t;
       showCoachMarkTour(
         context,
@@ -859,21 +871,32 @@ class _DashboardScreenState extends State<DashboardScreen>
           children: [
             const SizedBox(height: 12),
             Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                    color: kMuted.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),),),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: kMuted.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
             const SizedBox(height: 16),
-            Text(t('select_city_title'),
-                style: GoogleFonts.outfit(
-                    fontWeight: FontWeight.w800, fontSize: 16, color: kText,),),
+            Text(
+              t('select_city_title'),
+              style: GoogleFonts.outfit(
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                color: kText,
+              ),
+            ),
             const SizedBox(height: 8),
             ListTile(
               leading: Icon(Icons.my_location_rounded, color: kPink),
-              title: Text(t('use_current_location_label'),
-                  style: GoogleFonts.outfit(
-                      fontWeight: FontWeight.w600, fontSize: 14,),),
+              title: Text(
+                t('use_current_location_label'),
+                style: GoogleFonts.outfit(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
               onTap: () => Navigator.pop(ctx, '__auto__'),
             ),
             const Divider(height: 1),
@@ -885,9 +908,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                       : Icons.location_city_rounded,
                   color: city.slug == _displayCity ? kPink : kMuted,
                 ),
-                title: Text(city.label,
-                    style: GoogleFonts.outfit(
-                        fontWeight: FontWeight.w600, fontSize: 14,),),
+                title: Text(
+                  city.label,
+                  style: GoogleFonts.outfit(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
                 onTap: () => Navigator.pop(ctx, city.slug),
               ),
             const SizedBox(height: 12),
@@ -945,7 +972,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         ttl: const Duration(hours: 48),
       );
       debugPrint(
-          '[Dashboard] Silent backup completed: ${currentCoins.toStringAsFixed(0)} coins',);
+        '[Dashboard] Silent backup completed: ${currentCoins.toStringAsFixed(0)} coins',
+      );
     } catch (e) {
       debugPrint('[Dashboard] Silent backup failed: $e');
     }
@@ -1009,17 +1037,21 @@ class _DashboardScreenState extends State<DashboardScreen>
         break;
       case 'puncture':
         Navigator.push<void>(
-            context,
-            MaterialPageRoute<void>(
-                builder: (_) =>
-                    const HeroBookingScreen(initialCategory: 'puncture'),),);
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                const HeroBookingScreen(initialCategory: 'puncture'),
+          ),
+        );
         break;
       case 'electrician':
         Navigator.push<void>(
-            context,
-            MaterialPageRoute<void>(
-                builder: (_) =>
-                    const HeroBookingScreen(initialCategory: 'electrician'),),);
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                const HeroBookingScreen(initialCategory: 'electrician'),
+          ),
+        );
         break;
       case 'construction':
         _navigate(const ConstructionScreen());
@@ -1182,9 +1214,10 @@ class _DashboardScreenState extends State<DashboardScreen>
             child: Text(
               firstName.isNotEmpty ? firstName[0].toUpperCase() : 'U',
               style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,),
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -1206,7 +1239,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                   // is what shifts the eye from "who am I" to "what's
                   // today". Same total header height either way.
                   style: GoogleFonts.outfit(
-                      color: kText, fontWeight: FontWeight.w700, fontSize: 13,),
+                    color: kText,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1247,14 +1283,18 @@ class _DashboardScreenState extends State<DashboardScreen>
                       Text(
                         '${cityLabelFor(_displayCity)}, TN',
                         style: TextStyle(
-                            color: kMuted,
-                            fontSize: 9,
-                            letterSpacing: 0.5,
-                            fontWeight: FontWeight.w700,),
+                          color: kMuted,
+                          fontSize: 9,
+                          letterSpacing: 0.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       const SizedBox(width: 2),
-                      Icon(Icons.keyboard_arrow_down_rounded,
-                          size: 12, color: kMuted,),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 12,
+                        color: kMuted,
+                      ),
                     ],
                   ),
                 ),
@@ -1295,7 +1335,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: kPink,
                   borderRadius: BorderRadius.circular(20),
@@ -1303,7 +1344,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.person_rounded, size: 13, color: Colors.white),
+                    const Icon(Icons.person_rounded,
+                        size: 13, color: Colors.white),
                     const SizedBox(width: 4),
                     Text(
                       'Sign In',
@@ -1333,7 +1375,10 @@ class _DashboardScreenState extends State<DashboardScreen>
               Text(
                 '₹0',
                 style: TextStyle(
-                    color: kPink, fontWeight: FontWeight.w700, fontSize: 13,),
+                  color: kPink,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
               ),
             ],
           ),
@@ -1412,8 +1457,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                             height: 24,
                             cacheWidth: 72,
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => Icon(icon,
-                                color: active ? kPink : kMuted, size: 24,),
+                            errorBuilder: (_, __, ___) => Icon(
+                              icon,
+                              color: active ? kPink : kMuted,
+                              size: 24,
+                            ),
                           ),
                         )
                       else if (icon != null)
@@ -1549,7 +1597,9 @@ class _FloatingGuruBotState extends State<_FloatingGuruBot> {
                   color: kBg,
                   shape: BoxShape.circle,
                   border: Border.all(
-                      color: kPink.withValues(alpha: 0.35), width: 2,),
+                    color: kPink.withValues(alpha: 0.35),
+                    width: 2,
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: kPink.withValues(alpha: 0.25),
@@ -1749,23 +1799,30 @@ class _HomeBannerOffersSectionState extends State<_HomeBannerOffersSection> {
     );
 
     if (versionChanged && raw != null) {
-      await HiveCache.put(_versionCacheKey, liveVersion,
-          ttl: const Duration(days: 365),);
+      await HiveCache.put(
+        _versionCacheKey,
+        liveVersion,
+        ttl: const Duration(days: 365),
+      );
     }
 
     if (raw == null) return null;
 
     final records = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList()
-      ..sort((a, b) => ((b['__createdAtMs'] as int?) ?? 0)
-          .compareTo((a['__createdAtMs'] as int?) ?? 0),);
+      ..sort(
+        (a, b) => ((b['__createdAtMs'] as int?) ?? 0)
+            .compareTo((a['__createdAtMs'] as int?) ?? 0),
+      );
 
     return records
-        .map((m) => _BannerOfferRecord(
-              id: (m['__id'] as String?) ?? '',
-              data: Map<String, dynamic>.from(m)
-                ..remove('__id')
-                ..remove('__createdAtMs'),
-            ),)
+        .map(
+          (m) => _BannerOfferRecord(
+            id: (m['__id'] as String?) ?? '',
+            data: Map<String, dynamic>.from(m)
+              ..remove('__id')
+              ..remove('__createdAtMs'),
+          ),
+        )
         .toList();
   }
 
@@ -1872,14 +1929,20 @@ class _HomeBannerCard extends StatelessWidget {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.play_circle_fill_rounded,
-                            color: Colors.white, size: 16,),
+                        Icon(
+                          Icons.play_circle_fill_rounded,
+                          color: Colors.white,
+                          size: 16,
+                        ),
                         SizedBox(width: 4),
-                        Text('WATCH',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,),),
+                        Text(
+                          'WATCH',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1921,8 +1984,10 @@ class _HomeBannerDetailScreen extends StatelessWidget {
         backgroundColor: const Color(0xFFFFF6FA),
         elevation: 0,
         iconTheme: const IconThemeData(color: ink),
-        title: Text('Offer Details',
-            style: GoogleFonts.outfit(color: ink, fontWeight: FontWeight.w800),),
+        title: Text(
+          'Offer Details',
+          style: GoogleFonts.outfit(color: ink, fontWeight: FontWeight.w800),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -1935,7 +2000,8 @@ class _HomeBannerDetailScreen extends StatelessWidget {
                 child: Container(
                   width: double.infinity,
                   constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(context).size.height * 0.62,),
+                    maxHeight: MediaQuery.of(context).size.height * 0.62,
+                  ),
                   color: const Color(0xFFF3E7EF),
                   child: CachedCloudImage(
                     imageUrl,
@@ -1956,19 +2022,25 @@ class _HomeBannerDetailScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(shopName,
-                      style: GoogleFonts.outfit(
-                          color: Colors.white,
-                          fontSize: 21,
-                          fontWeight: FontWeight.w900,),),
+                  Text(
+                    shopName,
+                    style: GoogleFonts.outfit(
+                      color: Colors.white,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                   if (description.isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    Text(description,
-                        style: GoogleFonts.outfit(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            height: 1.4,),),
+                    Text(
+                      description,
+                      style: GoogleFonts.outfit(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.4,
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -1985,24 +2057,33 @@ class _HomeBannerDetailScreen extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.location_on_rounded,
-                        color: pink, size: 22,),
+                    const Icon(
+                      Icons.location_on_rounded,
+                      color: pink,
+                      size: 22,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Address',
-                              style: GoogleFonts.outfit(
-                                  color: muted,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,),),
+                          Text(
+                            'Address',
+                            style: GoogleFonts.outfit(
+                              color: muted,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                           const SizedBox(height: 3),
-                          Text(address,
-                              style: GoogleFonts.outfit(
-                                  color: ink,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,),),
+                          Text(
+                            address,
+                            style: GoogleFonts.outfit(
+                              color: ink,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -2021,19 +2102,26 @@ class _HomeBannerDetailScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                        colors: [Color(0xFF00C853), Color(0xFF00A843)],),
+                      colors: [Color(0xFF00C853), Color(0xFF00A843)],
+                    ),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
                     children: [
-                      const Icon(Icons.call_rounded,
-                          color: Colors.white, size: 22,),
+                      const Icon(
+                        Icons.call_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
                       const SizedBox(height: 6),
-                      Text('Call Shop',
-                          style: GoogleFonts.outfit(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 10,),),
+                      Text(
+                        'Call Shop',
+                        style: GoogleFonts.outfit(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 10,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -2421,7 +2509,8 @@ List<_SearchTarget> _buildSearchTargets({
       keywords: const ['cleaning', 'home cleaning', 'clean'],
       icon: Icons.cleaning_services_rounded,
       color: kTeal,
-      onTap: () => onNavigateTool(const ComingSoonScreen(role: 'Home Cleaning')),
+      onTap: () =>
+          onNavigateTool(const ComingSoonScreen(role: 'Home Cleaning')),
     ),
     // ── Tools (same screens the drawer already links to) ────────
     _SearchTarget(
@@ -2591,8 +2680,9 @@ class _HomeSearchScreenState extends State<_HomeSearchScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.watch<LocalizationService>().t;
-    final results =
-        _query.isEmpty ? _targets : _targets.where((s) => s.matches(_query)).toList();
+    final results = _query.isEmpty
+        ? _targets
+        : _targets.where((s) => s.matches(_query)).toList();
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
@@ -2684,8 +2774,11 @@ class _HomeSearchScreenState extends State<_HomeSearchScreen> {
                           fontSize: 14,
                         ),
                       ),
-                      trailing: Icon(Icons.chevron_right_rounded,
-                          color: kMuted, size: 18,),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: kMuted,
+                        size: 18,
+                      ),
                       onTap: () => _select(target),
                     );
                   },
@@ -2917,7 +3010,8 @@ class _HomeTab extends StatelessWidget {
                 onTap: () => Navigator.push<void>(
                   context,
                   MaterialPageRoute(
-                      builder: (_) => const PrintingServiceScreen(),),
+                    builder: (_) => const PrintingServiceScreen(),
+                  ),
                 ),
               ),
               BannerTextSlide(
@@ -2928,7 +3022,8 @@ class _HomeTab extends StatelessWidget {
                 onTap: () => Navigator.push<void>(
                   context,
                   MaterialPageRoute(
-                      builder: (_) => const ComingSoonScreen(role: 'E-Seva'),),
+                    builder: (_) => const ComingSoonScreen(role: 'E-Seva'),
+                  ),
                 ),
               ),
             ],
@@ -2954,7 +3049,8 @@ class _HomeTab extends StatelessWidget {
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
-                  builder: (_) => const BikeBookingScreen(),),
+                builder: (_) => const BikeBookingScreen(),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2966,33 +3062,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'taxi',
-                              '3',
-                              SvgPicture.string(FluentEmojiFlat.taxi,
-                                  width: 20, height: 20,),),
+                            context,
+                            'taxi',
+                            '3',
+                            SvgPicture.string(
+                              FluentEmojiFlat.taxi,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('taxi_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('taxi_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('taxi_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('taxi_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -3014,7 +3118,8 @@ class _HomeTab extends StatelessWidget {
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
-                  builder: (_) => const BikeBookingScreen(),),
+                builder: (_) => const BikeBookingScreen(),
+              ),
             ),
             child: Container(
               width: double.infinity,
@@ -3081,77 +3186,92 @@ class _HomeTab extends StatelessWidget {
                   // putting a red alert badge in a decorative carousel
                   // would both cheapen it and worry people.
                   _themedSlot(
-                      context,
-                      'taxi',
-                      1,
-                      const Duration(seconds: 3),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/images/taxi_slides/motorcycle.png',
-                            'assets/images/top_bike.png',
-                          ],
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.contain,),),),
+                    context,
+                    'taxi',
+                    1,
+                    const Duration(seconds: 3),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/images/taxi_slides/motorcycle.png',
+                          'assets/images/top_bike.png',
+                        ],
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'taxi',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: ['assets/images/top_auto.png'],
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.contain,
-                              duration: Duration(milliseconds: 3200),),),),
+                    context,
+                    'taxi',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: ['assets/images/top_auto.png'],
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.contain,
+                        duration: Duration(milliseconds: 3200),
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'taxi',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/images/taxi_slides/yellow_car.png',
-                            'assets/images/taxi_slides/white_car.png',
-                            'assets/images/top_cab.png',
-                          ],
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.contain,
-                              duration: Duration(milliseconds: 2800),),),),
+                    context,
+                    'taxi',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/images/taxi_slides/yellow_car.png',
+                          'assets/images/taxi_slides/white_car.png',
+                          'assets/images/top_cab.png',
+                        ],
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.contain,
+                        duration: Duration(milliseconds: 2800),
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'taxi',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/images/taxi_slides/parcel.png',
-                            'assets/images/top_parcel.png',
-                          ],
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.contain,
-                              duration: Duration(milliseconds: 3500),),),),
+                    context,
+                    'taxi',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/images/taxi_slides/parcel.png',
+                          'assets/images/top_parcel.png',
+                        ],
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.contain,
+                        duration: Duration(milliseconds: 3500),
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'taxi',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/images/top_mini_truck.png',
-                            'assets/images/top_lorry.png',
-                          ],
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.contain,
-                              duration: Duration(milliseconds: 3100),),),),
+                    context,
+                    'taxi',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/images/top_mini_truck.png',
+                          'assets/images/top_lorry.png',
+                        ],
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.contain,
+                        duration: Duration(milliseconds: 3100),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -3186,9 +3306,29 @@ class _HomeTab extends StatelessWidget {
           ? 64.0
           : 56.0;
 
+  // Categories with no pink_icons/*.webp renders on disk. Requesting them
+  // anyway 404s on every AutoImageSlider rotation (78+ failed requests
+  // per session, growing) before falling back to the same flat icon —
+  // so skip straight to the fallback. Remove a name once its renders
+  // are added to assets/images/pink_icons/.
+  static const Set<String> _kNoPinkRender = {
+    'meat',
+    'electrician',
+    'puncture',
+    'internet',
+    'other_services',
+  };
+
   Widget _themedHeaderIcon(
-      BuildContext context, String category, String slot, Widget defaultIcon,) {
+    BuildContext context,
+    String category,
+    String slot,
+    Widget defaultIcon,
+  ) {
     final iconTheme = context.watch<ThemeService>().iconThemeKey;
+    if (iconTheme == 'pink_white_3d' && _kNoPinkRender.contains(category)) {
+      return defaultIcon;
+    }
     // CHANGED (Nizam: "catogory name ku munnadi irukka image ah remove
     // pannitu anga text iruntha screen la namaku konjam space kidaikkum")
     // — the header used to show a small (32x32) photo next to the title;
@@ -3215,9 +3355,14 @@ class _HomeTab extends StatelessWidget {
     return defaultIcon;
   }
 
-  Widget _themedSlot(BuildContext context, String category, int slot,
-      Duration duration, Widget defaultSlot,
-      {bool hasThirdFrame = false,}) {
+  Widget _themedSlot(
+    BuildContext context,
+    String category,
+    int slot,
+    Duration duration,
+    Widget defaultSlot, {
+    bool hasThirdFrame = false,
+  }) {
     final iconTheme = context.watch<ThemeService>().iconThemeKey;
     final slotPhoto = kSlotPhotoUrl['${category}_$slot'];
     if (iconTheme == 'photo_realistic' && slotPhoto != null) {
@@ -3249,9 +3394,10 @@ class _HomeTab extends StatelessWidget {
           border: Border.all(color: Colors.white, width: 1.5),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withValues(alpha: 0.18),
-                blurRadius: 6,
-                offset: const Offset(0, 3),),
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 6,
+              offset: const Offset(0, 3),
+            ),
           ],
         ),
         child: ClipRRect(
@@ -3266,7 +3412,7 @@ class _HomeTab extends StatelessWidget {
         ),
       );
     }
-    if (iconTheme == 'pink_white_3d') {
+    if (iconTheme == 'pink_white_3d' && !_kNoPinkRender.contains(category)) {
       // No ClipOval: these are already background-removed transparent
       // cutouts (bg-removed at asset-prep time), so a circular clip just
       // chops off part of the subject for no reason — contain shows the
@@ -3314,33 +3460,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'food',
-                              '5',
-                              SvgPicture.string(FluentEmojiFlat.hamburger,
-                                  width: 20, height: 20,),),
+                            context,
+                            'food',
+                            '5',
+                            SvgPicture.string(
+                              FluentEmojiFlat.hamburger,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('food_delivery_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('food_delivery_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('food_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('food_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -3374,74 +3528,89 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'food',
-                      1,
-                      const Duration(seconds: 3),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/images/food_slides/slide1.png',
-                            'assets/images/food_slides/slide6.png',
-                          ],
-                              width: 34,
-                              height: 34,),),),
+                    context,
+                    'food',
+                    1,
+                    const Duration(seconds: 3),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/images/food_slides/slide1.png',
+                          'assets/images/food_slides/slide6.png',
+                        ],
+                        width: 34,
+                        height: 34,
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'food',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/images/food_slides/slide2.png',
-                            'assets/images/food_slides/slide7.png',
-                          ],
-                              width: 34,
-                              height: 34,
-                              duration: Duration(milliseconds: 3200),),),),
+                    context,
+                    'food',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/images/food_slides/slide2.png',
+                          'assets/images/food_slides/slide7.png',
+                        ],
+                        width: 34,
+                        height: 34,
+                        duration: Duration(milliseconds: 3200),
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'food',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/images/food_slides/slide3.png',
-                            'assets/images/food_slides/slide8.jpg',
-                          ],
-                              width: 34,
-                              height: 34,
-                              duration: Duration(milliseconds: 2800),),),),
+                    context,
+                    'food',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/images/food_slides/slide3.png',
+                          'assets/images/food_slides/slide8.jpg',
+                        ],
+                        width: 34,
+                        height: 34,
+                        duration: Duration(milliseconds: 2800),
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'food',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/images/food_slides/slide4.jpg',
-                            'assets/images/food_slides/slide1.png',
-                          ],
-                              width: 34,
-                              height: 34,
-                              duration: Duration(milliseconds: 3500),),),),
+                    context,
+                    'food',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/images/food_slides/slide4.jpg',
+                          'assets/images/food_slides/slide1.png',
+                        ],
+                        width: 34,
+                        height: 34,
+                        duration: Duration(milliseconds: 3500),
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'food',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/images/food_slides/slide5.jpg',
-                            'assets/images/food_slides/slide2.png',
-                          ],
-                              width: 34,
-                              height: 34,
-                              duration: Duration(milliseconds: 3100),),),),
+                    context,
+                    'food',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/images/food_slides/slide5.jpg',
+                          'assets/images/food_slides/slide2.png',
+                        ],
+                        width: 34,
+                        height: 34,
+                        duration: Duration(milliseconds: 3100),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -3462,7 +3631,8 @@ class _HomeTab extends StatelessWidget {
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
-                  builder: (_) => const GroceryOrderScreen(),),
+                builder: (_) => const GroceryOrderScreen(),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3474,33 +3644,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'grocery',
-                              '1',
-                              SvgPicture.string(FluentEmojiFlat.shopping_cart,
-                                  width: 20, height: 20,),),
+                            context,
+                            'grocery',
+                            '1',
+                            SvgPicture.string(
+                              FluentEmojiFlat.shopping_cart,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('grocery_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('grocery_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('grocery_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('grocery_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -3519,7 +3697,8 @@ class _HomeTab extends StatelessWidget {
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
-                  builder: (_) => const GroceryOrderScreen(),),
+                builder: (_) => const GroceryOrderScreen(),
+              ),
             ),
             child: Container(
               width: double.infinity,
@@ -3535,76 +3714,91 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'grocery',
-                      1,
-                      const Duration(seconds: 3),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.leafy_green),
-                            SvgPicture.string(FluentEmojiFlat.broccoli),
-                          ],),),),
+                    context,
+                    'grocery',
+                    1,
+                    const Duration(seconds: 3),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.leafy_green),
+                          SvgPicture.string(FluentEmojiFlat.broccoli),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'grocery',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.red_apple),
-                            SvgPicture.string(FluentEmojiFlat.banana),
-                          ],),),),
+                    context,
+                    'grocery',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.red_apple),
+                          SvgPicture.string(FluentEmojiFlat.banana),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'grocery',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 2800),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.carrot),
-                            SvgPicture.string(FluentEmojiFlat.potato),
-                          ],),),),
+                    context,
+                    'grocery',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 2800),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.carrot),
+                          SvgPicture.string(FluentEmojiFlat.potato),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'grocery',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.onion),
-                            SvgPicture.string(FluentEmojiFlat.garlic),
-                          ],),),
-                      hasThirdFrame: true,),
+                    context,
+                    'grocery',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.onion),
+                          SvgPicture.string(FluentEmojiFlat.garlic),
+                        ],
+                      ),
+                    ),
+                    hasThirdFrame: true,
+                  ),
                   _themedSlot(
-                      context,
-                      'grocery',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3100),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.shopping_cart),
-                            SvgPicture.string(FluentEmojiFlat.shopping_bags),
-                          ],),),
-                      hasThirdFrame: true,),
+                    context,
+                    'grocery',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3100),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.shopping_cart),
+                          SvgPicture.string(FluentEmojiFlat.shopping_bags),
+                        ],
+                      ),
+                    ),
+                    hasThirdFrame: true,
+                  ),
                 ],
               ),
             ),
@@ -3630,7 +3824,8 @@ class _HomeTab extends StatelessWidget {
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
-                  builder: (_) => const MeatShopListScreen(),),
+                builder: (_) => const MeatShopListScreen(),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3642,33 +3837,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'meat',
-                              '1',
-                              SvgPicture.string(FluentEmojiFlat.cut_of_meat,
-                                  width: 20, height: 20,),),
+                            context,
+                            'meat',
+                            '1',
+                            SvgPicture.string(
+                              FluentEmojiFlat.cut_of_meat,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('meat_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('meat_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('meat_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('meat_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -3687,7 +3890,8 @@ class _HomeTab extends StatelessWidget {
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
-                  builder: (_) => const MeatShopListScreen(),),
+                builder: (_) => const MeatShopListScreen(),
+              ),
             ),
             child: Container(
               width: double.infinity,
@@ -3703,76 +3907,91 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'meat',
-                      1,
-                      const Duration(seconds: 3),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.cut_of_meat),
-                            SvgPicture.string(FluentEmojiFlat.meat_on_bone),
-                          ],),),),
+                    context,
+                    'meat',
+                    1,
+                    const Duration(seconds: 3),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.cut_of_meat),
+                          SvgPicture.string(FluentEmojiFlat.meat_on_bone),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'meat',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.poultry_leg),
-                            SvgPicture.string(FluentEmojiFlat.bacon),
-                          ],),),),
+                    context,
+                    'meat',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.poultry_leg),
+                          SvgPicture.string(FluentEmojiFlat.bacon),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'meat',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 2800),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.meat_on_bone),
-                            SvgPicture.string(FluentEmojiFlat.cut_of_meat),
-                          ],),),),
+                    context,
+                    'meat',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 2800),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.meat_on_bone),
+                          SvgPicture.string(FluentEmojiFlat.cut_of_meat),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'meat',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.bacon),
-                            SvgPicture.string(FluentEmojiFlat.poultry_leg),
-                          ],),),
-                      hasThirdFrame: true,),
+                    context,
+                    'meat',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.bacon),
+                          SvgPicture.string(FluentEmojiFlat.poultry_leg),
+                        ],
+                      ),
+                    ),
+                    hasThirdFrame: true,
+                  ),
                   _themedSlot(
-                      context,
-                      'meat',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3100),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.cut_of_meat),
-                            SvgPicture.string(FluentEmojiFlat.meat_on_bone),
-                          ],),),
-                      hasThirdFrame: true,),
+                    context,
+                    'meat',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3100),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.cut_of_meat),
+                          SvgPicture.string(FluentEmojiFlat.meat_on_bone),
+                        ],
+                      ),
+                    ),
+                    hasThirdFrame: true,
+                  ),
                 ],
               ),
             ),
@@ -3821,33 +4040,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'mobile',
-                              '1',
-                              SvgPicture.string(FluentEmojiFlat.mobile_phone,
-                                  width: 20, height: 20,),),
+                            context,
+                            'mobile',
+                            '1',
+                            SvgPicture.string(
+                              FluentEmojiFlat.mobile_phone,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('mobiles_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('mobiles_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('mobiles_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('mobiles_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -3877,75 +4104,91 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'mobile',
-                      1,
-                      const Duration(seconds: 3),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.mobile_phone),
-                            SvgPicture.string(FluentEmojiFlat.laptop),
-                          ],),),),
+                    context,
+                    'mobile',
+                    1,
+                    const Duration(seconds: 3),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.mobile_phone),
+                          SvgPicture.string(FluentEmojiFlat.laptop),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'mobile',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.battery),
-                            SvgPicture.string(FluentEmojiFlat.electric_plug),
-                          ],),),),
+                    context,
+                    'mobile',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.battery),
+                          SvgPicture.string(FluentEmojiFlat.electric_plug),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'mobile',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 2800),
-                              children: [
-                            SvgPicture.string(
-                                FluentEmojiFlat.hammer_and_wrench,),
-                            SvgPicture.string(FluentEmojiFlat.gear),
-                          ],),),),
+                    context,
+                    'mobile',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 2800),
+                        children: [
+                          SvgPicture.string(
+                            FluentEmojiFlat.hammer_and_wrench,
+                          ),
+                          SvgPicture.string(FluentEmojiFlat.gear),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'mobile',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.shopping_bags),
-                            SvgPicture.string(FluentEmojiFlat.shopping_cart),
-                          ],),),),
+                    context,
+                    'mobile',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.shopping_bags),
+                          SvgPicture.string(FluentEmojiFlat.shopping_cart),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'mobile',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3100),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.label),
-                            SvgPicture.string(FluentEmojiFlat.receipt),
-                          ],),),),
+                    context,
+                    'mobile',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3100),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.label),
+                          SvgPicture.string(FluentEmojiFlat.receipt),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -3976,33 +4219,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'electronics',
-                              '2',
-                              SvgPicture.string(FluentEmojiFlat.mobile_phone,
-                                  width: 20, height: 20,),),
+                            context,
+                            'electronics',
+                            '2',
+                            SvgPicture.string(
+                              FluentEmojiFlat.mobile_phone,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('electronics_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('electronics_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('electronics_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('electronics_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -4035,74 +4286,89 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'electronics',
-                      1,
-                      const Duration(seconds: 3),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 44,
-                              height: 44,
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.mobile_phone),
-                            SvgPicture.string(FluentEmojiFlat.battery),
-                          ],),),),
+                    context,
+                    'electronics',
+                    1,
+                    const Duration(seconds: 3),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 44,
+                        height: 44,
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.mobile_phone),
+                          SvgPicture.string(FluentEmojiFlat.battery),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'electronics',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 44,
-                              height: 44,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.laptop),
-                            SvgPicture.string(FluentEmojiFlat.desktop_computer),
-                          ],),),),
+                    context,
+                    'electronics',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 44,
+                        height: 44,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.laptop),
+                          SvgPicture.string(FluentEmojiFlat.desktop_computer),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'electronics',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 44,
-                              height: 44,
-                              duration: const Duration(milliseconds: 2800),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.desktop_computer),
-                            SvgPicture.string(FluentEmojiFlat.floppy_disk),
-                          ],),),),
+                    context,
+                    'electronics',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 44,
+                        height: 44,
+                        duration: const Duration(milliseconds: 2800),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.desktop_computer),
+                          SvgPicture.string(FluentEmojiFlat.floppy_disk),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'electronics',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 44,
-                              height: 44,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.video_camera),
-                            SvgPicture.string(FluentEmojiFlat.camera),
-                          ],),),),
+                    context,
+                    'electronics',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 44,
+                        height: 44,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.video_camera),
+                          SvgPicture.string(FluentEmojiFlat.camera),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'electronics',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 44,
-                              height: 44,
-                              duration: const Duration(milliseconds: 3100),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.television),
-                            SvgPicture.string(FluentEmojiFlat.radio),
-                          ],),),),
+                    context,
+                    'electronics',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 44,
+                        height: 44,
+                        duration: const Duration(milliseconds: 3100),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.television),
+                          SvgPicture.string(FluentEmojiFlat.radio),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -4134,33 +4400,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'carwash',
-                              '1',
-                              SvgPicture.string(FluentEmojiFlat.oncoming_taxi,
-                                  width: 20, height: 20,),),
+                            context,
+                            'carwash',
+                            '1',
+                            SvgPicture.string(
+                              FluentEmojiFlat.oncoming_taxi,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('carservice_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('carservice_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('carservice_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('carservice_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -4193,78 +4467,97 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'carwash',
-                      1,
-                      const Duration(seconds: 3),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.oncoming_taxi),
-                            SvgPicture.string(
-                                FluentEmojiFlat.sport_utility_vehicle,),
-                          ],),),),
+                    context,
+                    'carwash',
+                    1,
+                    const Duration(seconds: 3),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.oncoming_taxi),
+                          SvgPicture.string(
+                            FluentEmojiFlat.sport_utility_vehicle,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'carwash',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.sweat_droplets),
-                            SvgPicture.string(FluentEmojiFlat.sponge),
-                          ],),),),
+                    context,
+                    'carwash',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.sweat_droplets),
+                          SvgPicture.string(FluentEmojiFlat.sponge),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'carwash',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 2800),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.gear),
-                            SvgPicture.string(FluentEmojiFlat.nut_and_bolt),
-                          ],),),),
+                    context,
+                    'carwash',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 2800),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.gear),
+                          SvgPicture.string(FluentEmojiFlat.nut_and_bolt),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'carwash',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(
-                                FluentEmojiFlat.hammer_and_wrench,),
-                            SvgPicture.string(FluentEmojiFlat.wrench),
-                          ],),),),
+                    context,
+                    'carwash',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(
+                            FluentEmojiFlat.hammer_and_wrench,
+                          ),
+                          SvgPicture.string(FluentEmojiFlat.wrench),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'carwash',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3100),
-                              children: [
-                            SvgPicture.string(
-                                FluentEmojiFlat.sport_utility_vehicle,),
-                            SvgPicture.string(
-                                FluentEmojiFlat.oncoming_automobile,),
-                          ],),),),
+                    context,
+                    'carwash',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3100),
+                        children: [
+                          SvgPicture.string(
+                            FluentEmojiFlat.sport_utility_vehicle,
+                          ),
+                          SvgPicture.string(
+                            FluentEmojiFlat.oncoming_automobile,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -4287,10 +4580,13 @@ class _HomeTab extends StatelessWidget {
         children: [
           GestureDetector(
             onTap: () => Navigator.push<void>(
-                context,
-                MaterialPageRoute<void>(
-                    builder: (_) => const HeroBookingScreen(
-                        initialCategory: 'electrician',),),),
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const HeroBookingScreen(
+                  initialCategory: 'electrician',
+                ),
+              ),
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -4301,33 +4597,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'electrician',
-                              '1',
-                              SvgPicture.string(FluentEmojiFlat.high_voltage,
-                                  width: 20, height: 20,),),
+                            context,
+                            'electrician',
+                            '1',
+                            SvgPicture.string(
+                              FluentEmojiFlat.high_voltage,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('electrician_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('electrician_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('electrician_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('electrician_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -4343,10 +4647,13 @@ class _HomeTab extends StatelessWidget {
           const SizedBox(height: 10),
           GestureDetector(
             onTap: () => Navigator.push<void>(
-                context,
-                MaterialPageRoute<void>(
-                    builder: (_) => const HeroBookingScreen(
-                        initialCategory: 'electrician',),),),
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const HeroBookingScreen(
+                  initialCategory: 'electrician',
+                ),
+              ),
+            ),
             child: Container(
               width: double.infinity,
               height: _rowHeight(context),
@@ -4361,75 +4668,91 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'electrician',
-                      1,
-                      const Duration(seconds: 3),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.high_voltage),
-                            SvgPicture.string(FluentEmojiFlat.electric_plug),
-                          ],),),),
+                    context,
+                    'electrician',
+                    1,
+                    const Duration(seconds: 3),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.high_voltage),
+                          SvgPicture.string(FluentEmojiFlat.electric_plug),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'electrician',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.light_bulb),
-                            SvgPicture.string(FluentEmojiFlat.electric_plug),
-                          ],),),),
+                    context,
+                    'electrician',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.light_bulb),
+                          SvgPicture.string(FluentEmojiFlat.electric_plug),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'electrician',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 2800),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.gear),
-                            SvgPicture.string(FluentEmojiFlat.nut_and_bolt),
-                          ],),),),
+                    context,
+                    'electrician',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 2800),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.gear),
+                          SvgPicture.string(FluentEmojiFlat.nut_and_bolt),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'electrician',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(
-                                FluentEmojiFlat.hammer_and_wrench,),
-                            SvgPicture.string(FluentEmojiFlat.wrench),
-                          ],),),),
+                    context,
+                    'electrician',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(
+                            FluentEmojiFlat.hammer_and_wrench,
+                          ),
+                          SvgPicture.string(FluentEmojiFlat.wrench),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'electrician',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3100),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.high_voltage),
-                            SvgPicture.string(FluentEmojiFlat.light_bulb),
-                          ],),),),
+                    context,
+                    'electrician',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3100),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.high_voltage),
+                          SvgPicture.string(FluentEmojiFlat.light_bulb),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -4448,10 +4771,12 @@ class _HomeTab extends StatelessWidget {
         children: [
           GestureDetector(
             onTap: () => Navigator.push<void>(
-                context,
-                MaterialPageRoute<void>(
-                    builder: (_) =>
-                        const HeroBookingScreen(initialCategory: 'puncture'),),),
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    const HeroBookingScreen(initialCategory: 'puncture'),
+              ),
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -4462,33 +4787,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'puncture',
-                              '1',
-                              SvgPicture.string(FluentEmojiFlat.motorcycle,
-                                  width: 20, height: 20,),),
+                            context,
+                            'puncture',
+                            '1',
+                            SvgPicture.string(
+                              FluentEmojiFlat.motorcycle,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('puncture_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('puncture_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('puncture_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('puncture_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -4504,10 +4837,12 @@ class _HomeTab extends StatelessWidget {
           const SizedBox(height: 10),
           GestureDetector(
             onTap: () => Navigator.push<void>(
-                context,
-                MaterialPageRoute<void>(
-                    builder: (_) =>
-                        const HeroBookingScreen(initialCategory: 'puncture'),),),
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    const HeroBookingScreen(initialCategory: 'puncture'),
+              ),
+            ),
             child: Container(
               width: double.infinity,
               height: _rowHeight(context),
@@ -4522,76 +4857,93 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'puncture',
-                      1,
-                      const Duration(seconds: 3),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.motorcycle),
-                            SvgPicture.string(FluentEmojiFlat.wrench),
-                          ],),),),
+                    context,
+                    'puncture',
+                    1,
+                    const Duration(seconds: 3),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.motorcycle),
+                          SvgPicture.string(FluentEmojiFlat.wrench),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'puncture',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.gear),
-                            SvgPicture.string(FluentEmojiFlat.nut_and_bolt),
-                          ],),),),
+                    context,
+                    'puncture',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.gear),
+                          SvgPicture.string(FluentEmojiFlat.nut_and_bolt),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'puncture',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 2800),
-                              children: [
-                            SvgPicture.string(
-                                FluentEmojiFlat.hammer_and_wrench,),
-                            SvgPicture.string(FluentEmojiFlat.wrench),
-                          ],),),),
+                    context,
+                    'puncture',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 2800),
+                        children: [
+                          SvgPicture.string(
+                            FluentEmojiFlat.hammer_and_wrench,
+                          ),
+                          SvgPicture.string(FluentEmojiFlat.wrench),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'puncture',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(
-                                FluentEmojiFlat.oncoming_automobile,),
-                            SvgPicture.string(FluentEmojiFlat.motorcycle),
-                          ],),),),
+                    context,
+                    'puncture',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(
+                            FluentEmojiFlat.oncoming_automobile,
+                          ),
+                          SvgPicture.string(FluentEmojiFlat.motorcycle),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'puncture',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3100),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.motorcycle),
-                            SvgPicture.string(FluentEmojiFlat.gear),
-                          ],),),),
+                    context,
+                    'puncture',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3100),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.motorcycle),
+                          SvgPicture.string(FluentEmojiFlat.gear),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -4612,7 +4964,8 @@ class _HomeTab extends StatelessWidget {
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
-                  builder: (_) => const NjTechBroadbandWebView(),),
+                builder: (_) => const NjTechBroadbandWebView(),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -4624,33 +4977,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'internet',
-                              '1',
-                              SvgPicture.string(FluentEmojiFlat.antenna_bars,
-                                  width: 20, height: 20,),),
+                            context,
+                            'internet',
+                            '1',
+                            SvgPicture.string(
+                              FluentEmojiFlat.antenna_bars,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('internet_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('internet_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('internet_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('internet_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -4668,7 +5029,8 @@ class _HomeTab extends StatelessWidget {
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
-                  builder: (_) => const NjTechBroadbandWebView(),),
+                builder: (_) => const NjTechBroadbandWebView(),
+              ),
             ),
             child: Container(
               width: double.infinity,
@@ -4684,78 +5046,97 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'internet',
-                      1,
-                      const Duration(seconds: 3),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.antenna_bars),
-                            SvgPicture.string(FluentEmojiFlat.satellite_antenna),
-                          ],),),),
+                    context,
+                    'internet',
+                    1,
+                    const Duration(seconds: 3),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.antenna_bars),
+                          SvgPicture.string(FluentEmojiFlat.satellite_antenna),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'internet',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(
-                                FluentEmojiFlat.globe_with_meridians,),
-                            SvgPicture.string(FluentEmojiFlat.satellite),
-                          ],),),),
+                    context,
+                    'internet',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(
+                            FluentEmojiFlat.globe_with_meridians,
+                          ),
+                          SvgPicture.string(FluentEmojiFlat.satellite),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'internet',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 2800),
-                              children: [
-                            SvgPicture.string(
-                                FluentEmojiFlat.satellite_antenna,),
-                            SvgPicture.string(FluentEmojiFlat.antenna_bars),
-                          ],),),),
+                    context,
+                    'internet',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 2800),
+                        children: [
+                          SvgPicture.string(
+                            FluentEmojiFlat.satellite_antenna,
+                          ),
+                          SvgPicture.string(FluentEmojiFlat.antenna_bars),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'internet',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(
-                                FluentEmojiFlat.globe_with_meridians,),
-                            SvgPicture.string(FluentEmojiFlat.antenna_bars),
-                          ],),),),
+                    context,
+                    'internet',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(
+                            FluentEmojiFlat.globe_with_meridians,
+                          ),
+                          SvgPicture.string(FluentEmojiFlat.antenna_bars),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'internet',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3100),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.satellite),
-                            SvgPicture.string(
-                                FluentEmojiFlat.globe_with_meridians,),
-                          ],),),),
+                    context,
+                    'internet',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3100),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.satellite),
+                          SvgPicture.string(
+                            FluentEmojiFlat.globe_with_meridians,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -4776,7 +5157,8 @@ class _HomeTab extends StatelessWidget {
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
-                  builder: (_) => const ConstructionScreen(),),
+                builder: (_) => const ConstructionScreen(),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -4788,35 +5170,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'construction',
-                              '1',
-                              SvgPicture.string(
-                                  FluentEmojiFlat.building_construction,
-                                  width: 20,
-                                  height: 20,),),
+                            context,
+                            'construction',
+                            '1',
+                            SvgPicture.string(
+                              FluentEmojiFlat.building_construction,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('construction_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('construction_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('construction_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('construction_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -4834,7 +5222,8 @@ class _HomeTab extends StatelessWidget {
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
-                  builder: (_) => const ConstructionScreen(),),
+                builder: (_) => const ConstructionScreen(),
+              ),
             ),
             child: Container(
               width: double.infinity,
@@ -4850,78 +5239,97 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'construction',
-                      1,
-                      const Duration(seconds: 3),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              children: [
-                            SvgPicture.string(
-                                FluentEmojiFlat.building_construction,),
-                            SvgPicture.string(FluentEmojiFlat.house),
-                          ],),),),
+                    context,
+                    'construction',
+                    1,
+                    const Duration(seconds: 3),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        children: [
+                          SvgPicture.string(
+                            FluentEmojiFlat.building_construction,
+                          ),
+                          SvgPicture.string(FluentEmojiFlat.house),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'construction',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.brick),
-                            SvgPicture.string(FluentEmojiFlat.wood),
-                          ],),),),
+                    context,
+                    'construction',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.brick),
+                          SvgPicture.string(FluentEmojiFlat.wood),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'construction',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 2800),
-                              children: [
-                            SvgPicture.string(
-                                FluentEmojiFlat.construction_worker,),
-                            SvgPicture.string(
-                                FluentEmojiFlat.man_construction_worker,),
-                          ],),),),
+                    context,
+                    'construction',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 2800),
+                        children: [
+                          SvgPicture.string(
+                            FluentEmojiFlat.construction_worker,
+                          ),
+                          SvgPicture.string(
+                            FluentEmojiFlat.man_construction_worker,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'construction',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.triangular_ruler),
-                            SvgPicture.string(FluentEmojiFlat.straight_ruler),
-                          ],),),),
+                    context,
+                    'construction',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.triangular_ruler),
+                          SvgPicture.string(FluentEmojiFlat.straight_ruler),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'construction',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3100),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.office_building),
-                            SvgPicture.string(
-                                FluentEmojiFlat.classical_building,),
-                          ],),),),
+                    context,
+                    'construction',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3100),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.office_building),
+                          SvgPicture.string(
+                            FluentEmojiFlat.classical_building,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -4953,33 +5361,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'hero',
-                              '1',
-                              SvgPicture.string(FluentEmojiFlat.man_superhero,
-                                  width: 20, height: 20,),),
+                            context,
+                            'hero',
+                            '1',
+                            SvgPicture.string(
+                              FluentEmojiFlat.man_superhero,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('hero_booking_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('hero_booking_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('hero_booking_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('hero_booking_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -5043,79 +5459,94 @@ class _HomeTab extends StatelessWidget {
                   // why it earns the lead position. Remaining icons get
                   // replaced next phase.
                   _themedSlot(
-                      context,
-                      'hero',
-                      1,
-                      const Duration(seconds: 3),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/gifs/superman_hero.webp',
-                            'assets/images/hero_slides/delivery_man_blue.png',
-                            'assets/images/erode_delivery_hero.png',
-                          ],
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.contain,),),),
+                    context,
+                    'hero',
+                    1,
+                    const Duration(seconds: 3),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/gifs/superman_hero.webp',
+                          'assets/images/hero_slides/delivery_man_blue.png',
+                          'assets/images/erode_delivery_hero.png',
+                        ],
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'hero',
-                      4,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 44,
-                              height: 44,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.high_voltage),
-                            SvgPicture.string(FluentEmojiFlat.collision),
-                          ],),),),
+                    context,
+                    'hero',
+                    4,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 44,
+                        height: 44,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.high_voltage),
+                          SvgPicture.string(FluentEmojiFlat.collision),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'hero',
-                      2,
-                      const Duration(milliseconds: 2800),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/images/top_parcel.png',
-                            'assets/taxi/parcel.png',
-                          ],
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.contain,
-                              duration: Duration(milliseconds: 2800),),),),
+                    context,
+                    'hero',
+                    2,
+                    const Duration(milliseconds: 2800),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/images/top_parcel.png',
+                          'assets/taxi/parcel.png',
+                        ],
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.contain,
+                        duration: Duration(milliseconds: 2800),
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'hero',
-                      5,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 44,
-                              height: 44,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.shopping_bags),
-                            SvgPicture.string(FluentEmojiFlat.shopping_cart),
-                          ],),),),
+                    context,
+                    'hero',
+                    5,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 44,
+                        height: 44,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.shopping_bags),
+                          SvgPicture.string(FluentEmojiFlat.shopping_cart),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'hero',
-                      3,
-                      const Duration(milliseconds: 3100),
-                      const ClipOval(
-                          child: AutoImageSlider(
-                              imagePaths: [
-                            'assets/images/hero_slides/delivery_man_green.png',
-                            'assets/images/erode_delivery_hero.png',
-                            'assets/gifs/superman_hero.webp',
-                          ],
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.contain,
-                              duration: Duration(milliseconds: 3100),),),),
+                    context,
+                    'hero',
+                    3,
+                    const Duration(milliseconds: 3100),
+                    const ClipOval(
+                      child: AutoImageSlider(
+                        imagePaths: [
+                          'assets/images/hero_slides/delivery_man_green.png',
+                          'assets/images/erode_delivery_hero.png',
+                          'assets/gifs/superman_hero.webp',
+                        ],
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.contain,
+                        duration: Duration(milliseconds: 3100),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -5137,7 +5568,8 @@ class _HomeTab extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                    builder: (_) => const PrintingServiceScreen(),),
+                  builder: (_) => const PrintingServiceScreen(),
+                ),
               );
             },
             child: Row(
@@ -5150,33 +5582,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'printing',
-                              '1',
-                              SvgPicture.string(FluentEmojiFlat.printer,
-                                  width: 20, height: 20,),),
+                            context,
+                            'printing',
+                            '1',
+                            SvgPicture.string(
+                              FluentEmojiFlat.printer,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('printing_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('printing_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('printing_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('printing_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -5195,7 +5635,8 @@ class _HomeTab extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                    builder: (_) => const PrintingServiceScreen(),),
+                  builder: (_) => const PrintingServiceScreen(),
+                ),
               );
             },
             child: Container(
@@ -5212,74 +5653,89 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'printing',
-                      1,
-                      const Duration(seconds: 3),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.card_index),
-                            SvgPicture.string(FluentEmojiFlat.card_file_box),
-                          ],),),),
+                    context,
+                    'printing',
+                    1,
+                    const Duration(seconds: 3),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.card_index),
+                          SvgPicture.string(FluentEmojiFlat.card_file_box),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'printing',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.scroll),
-                            SvgPicture.string(FluentEmojiFlat.page_facing_up),
-                          ],),),),
+                    context,
+                    'printing',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.scroll),
+                          SvgPicture.string(FluentEmojiFlat.page_facing_up),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'printing',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 2800),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.framed_picture),
-                            SvgPicture.string(FluentEmojiFlat.artist_palette),
-                          ],),),),
+                    context,
+                    'printing',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 2800),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.framed_picture),
+                          SvgPicture.string(FluentEmojiFlat.artist_palette),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'printing',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.label),
-                            SvgPicture.string(FluentEmojiFlat.bookmark),
-                          ],),),),
+                    context,
+                    'printing',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.label),
+                          SvgPicture.string(FluentEmojiFlat.bookmark),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'printing',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3100),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.printer),
-                            SvgPicture.string(FluentEmojiFlat.camera),
-                          ],),),),
+                    context,
+                    'printing',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3100),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.printer),
+                          SvgPicture.string(FluentEmojiFlat.camera),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -5319,33 +5775,41 @@ class _HomeTab extends StatelessWidget {
                       Row(
                         children: [
                           _themedHeaderIcon(
-                              context,
-                              'eseva',
-                              '1',
-                              SvgPicture.string(FluentEmojiFlat.scroll,
-                                  width: 20, height: 20,),),
+                            context,
+                            'eseva',
+                            '1',
+                            SvgPicture.string(
+                              FluentEmojiFlat.scroll,
+                              width: 20,
+                              height: 20,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: context
-                                      .watch<LocalizationService>()
-                                      .t('eseva_mega_title'),
-                                  style: GoogleFonts.outfit(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: context
+                                        .watch<LocalizationService>()
+                                        .t('eseva_mega_title'),
+                                    style: GoogleFonts.outfit(
                                       color: kText,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w800,),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' - ${context.watch<LocalizationService>().t('eseva_mega_subtitle')}',
-                                  style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' - ${context.watch<LocalizationService>().t('eseva_mega_subtitle')}',
+                                    style: GoogleFonts.outfit(
                                       color: kMuted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,),
-                                ),
-                              ],),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -5380,76 +5844,93 @@ class _HomeTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _themedSlot(
-                      context,
-                      'eseva',
-                      1,
-                      const Duration(seconds: 3),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.card_index),
-                            SvgPicture.string(
-                                FluentEmojiFlat.identification_card,),
-                          ],),),),
+                    context,
+                    'eseva',
+                    1,
+                    const Duration(seconds: 3),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.card_index),
+                          SvgPicture.string(
+                            FluentEmojiFlat.identification_card,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'eseva',
-                      2,
-                      const Duration(milliseconds: 3200),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3200),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.scroll),
-                            SvgPicture.string(
-                                FluentEmojiFlat.rolled_up_newspaper,),
-                          ],),),),
+                    context,
+                    'eseva',
+                    2,
+                    const Duration(milliseconds: 3200),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3200),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.scroll),
+                          SvgPicture.string(
+                            FluentEmojiFlat.rolled_up_newspaper,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'eseva',
-                      3,
-                      const Duration(milliseconds: 2800),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 2800),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.label),
-                            SvgPicture.string(FluentEmojiFlat.receipt),
-                          ],),),),
+                    context,
+                    'eseva',
+                    3,
+                    const Duration(milliseconds: 2800),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 2800),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.label),
+                          SvgPicture.string(FluentEmojiFlat.receipt),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'eseva',
-                      4,
-                      const Duration(milliseconds: 3500),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3500),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.office_building),
-                            SvgPicture.string(FluentEmojiFlat.bank),
-                          ],),),),
+                    context,
+                    'eseva',
+                    4,
+                    const Duration(milliseconds: 3500),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3500),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.office_building),
+                          SvgPicture.string(FluentEmojiFlat.bank),
+                        ],
+                      ),
+                    ),
+                  ),
                   _themedSlot(
-                      context,
-                      'eseva',
-                      5,
-                      const Duration(milliseconds: 3100),
-                      ClipOval(
-                          child: AutoWidgetSlider(
-                              width: 34,
-                              height: 34,
-                              duration: const Duration(milliseconds: 3100),
-                              children: [
-                            SvgPicture.string(FluentEmojiFlat.printer),
-                            SvgPicture.string(FluentEmojiFlat.fax_machine),
-                          ],),),),
+                    context,
+                    'eseva',
+                    5,
+                    const Duration(milliseconds: 3100),
+                    ClipOval(
+                      child: AutoWidgetSlider(
+                        width: 34,
+                        height: 34,
+                        duration: const Duration(milliseconds: 3100),
+                        children: [
+                          SvgPicture.string(FluentEmojiFlat.printer),
+                          SvgPicture.string(FluentEmojiFlat.fax_machine),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -5476,33 +5957,41 @@ class _HomeTab extends StatelessWidget {
                     Row(
                       children: [
                         _themedHeaderIcon(
-                            context,
-                            'other_services',
-                            '1',
-                            SvgPicture.string(FluentEmojiFlat.hammer_and_wrench,
-                                width: 20, height: 20,),),
+                          context,
+                          'other_services',
+                          '1',
+                          SvgPicture.string(
+                            FluentEmojiFlat.hammer_and_wrench,
+                            width: 20,
+                            height: 20,
+                          ),
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text.rich(
-                            TextSpan(children: [
-                              TextSpan(
-                                text: context
-                                    .watch<LocalizationService>()
-                                    .t('otherservices_mega_title'),
-                                style: GoogleFonts.outfit(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: context
+                                      .watch<LocalizationService>()
+                                      .t('otherservices_mega_title'),
+                                  style: GoogleFonts.outfit(
                                     color: kText,
                                     fontSize: 13,
-                                    fontWeight: FontWeight.w800,),
-                              ),
-                              TextSpan(
-                                text:
-                                    ' - ${context.watch<LocalizationService>().t('otherservices_mega_subtitle')}',
-                                style: GoogleFonts.outfit(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text:
+                                      ' - ${context.watch<LocalizationService>().t('otherservices_mega_subtitle')}',
+                                  style: GoogleFonts.outfit(
                                     color: kMuted,
                                     fontSize: 11,
-                                    fontWeight: FontWeight.w500,),
-                              ),
-                            ],),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -5533,18 +6022,21 @@ class _HomeTab extends StatelessWidget {
                 // / _buildPunctureMegaCard / _buildInternetMegaCard),
                 // same shell as every other main service button.
                 _buildSmallActionTile(
+                  context,
+                  FluentEmojiFlat.broom,
+                  context
+                      .watch<LocalizationService>()
+                      .t('other_cleaning_label'),
+                  () => Navigator.push<void>(
                     context,
-                    FluentEmojiFlat.broom,
-                    context
-                        .watch<LocalizationService>()
-                        .t('other_cleaning_label'),
-                    () => Navigator.push<void>(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) =>
-                                const ComingSoonScreen(role: 'Home Cleaning'),),),
-                    photoUrl:
-                        'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=200&q=80',),
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const ComingSoonScreen(role: 'Home Cleaning'),
+                    ),
+                  ),
+                  photoUrl:
+                      'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=200&q=80',
+                ),
               ],
             ),
           ),
@@ -5554,8 +6046,12 @@ class _HomeTab extends StatelessWidget {
   }
 
   Widget _buildSmallActionTile(
-      BuildContext context, String iconSvg, String label, VoidCallback onTap,
-      {String? photoUrl,}) {
+    BuildContext context,
+    String iconSvg,
+    String label,
+    VoidCallback onTap, {
+    String? photoUrl,
+  }) {
     final iconTheme = context.watch<ThemeService>().iconThemeKey;
     final usePhoto = iconTheme == 'photo_realistic' && photoUrl != null;
     return GestureDetector(
@@ -5571,9 +6067,10 @@ class _HomeTab extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),),
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
               ],
             ),
             child: usePhoto
@@ -5584,27 +6081,36 @@ class _HomeTab extends StatelessWidget {
                 ? ClipOval(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1.5),),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
                       child: CachedCloudImage(
                         photoUrl,
                         width: 48,
                         height: 48,
                         cacheWidth: 192,
                         errorWidget: Center(
-                            child: SvgPicture.string(iconSvg,
-                                width: 28, height: 28,),),
+                          child: SvgPicture.string(
+                            iconSvg,
+                            width: 28,
+                            height: 28,
+                          ),
+                        ),
                       ),
                     ),
                   )
                 : Center(
-                    child: SvgPicture.string(iconSvg, width: 28, height: 28),),
+                    child: SvgPicture.string(iconSvg, width: 28, height: 28),
+                  ),
           ),
           const SizedBox(height: 6),
           Text(
             label,
             style: GoogleFonts.outfit(
-                color: kText, fontSize: 10, fontWeight: FontWeight.w600,),
+              color: kText,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -5646,7 +6152,8 @@ class _HomeTab extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Center(
-                  child: Text('🥬', style: TextStyle(fontSize: 26)),),
+                child: Text('🥬', style: TextStyle(fontSize: 26)),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -5666,7 +6173,9 @@ class _HomeTab extends StatelessWidget {
                       const Spacer(),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2,),
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: kGreen,
                           borderRadius: BorderRadius.circular(6),
@@ -5743,12 +6252,16 @@ class _HomeTab extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Text(
-                            t('promo_guru_title'),
-                            style: GoogleFonts.outfit(
-                              color: kText,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: Text(
+                              t('promo_guru_title'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.outfit(
+                                color: kText,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -5761,7 +6274,8 @@ class _HomeTab extends StatelessWidget {
                               color: kPurple.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                  color: kPurple.withValues(alpha: 0.4),),
+                                color: kPurple.withValues(alpha: 0.4),
+                              ),
                             ),
                             child: Text(
                               t('promo_guru_badge'),
@@ -5795,10 +6309,15 @@ class _HomeTab extends StatelessWidget {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(
-        ObjectFlagProperty<void Function(String)>.has('onTileTap', onTileTap),);
+      ObjectFlagProperty<void Function(String)>.has('onTileTap', onTileTap),
+    );
     properties.add(DiagnosticsProperty<User?>('user', user));
-    properties.add(DiagnosticsProperty<Stream<DocumentSnapshot<Object?>>>(
-        'userStream', userStream,),);
+    properties.add(
+      DiagnosticsProperty<Stream<DocumentSnapshot<Object?>>>(
+        'userStream',
+        userStream,
+      ),
+    );
   }
 }
 
@@ -5975,27 +6494,34 @@ class _ProfileDrawer extends StatelessWidget {
                     context,
                     Icons.share_rounded,
                     'Share App via WhatsApp',
-                    () => onNavigate(InviteFriendsScreen(
-                      displayName: resolvedName ?? user?.displayName,
-                    ),),
+                    () => onNavigate(
+                      InviteFriendsScreen(
+                        displayName: resolvedName ?? user?.displayName,
+                      ),
+                    ),
                   ),
 
                   _drawerItem(
                     context,
                     Icons.qr_code_2_rounded,
                     'My Invite QR',
-                    () => onNavigate(InviteFriendsScreen(
-                      displayName: resolvedName ?? user?.displayName,
-                    ),),
+                    () => onNavigate(
+                      InviteFriendsScreen(
+                        displayName: resolvedName ?? user?.displayName,
+                      ),
+                    ),
                   ),
 
                   _drawerItem(context, Icons.support_agent_rounded,
                       t('drawer_help_whatsapp'), () async {
                     final url = Uri.parse(
-                        "https://wa.me/918681869091?text=${Uri.encodeComponent('Hi NJ Tech! I need some help from the app.')}",);
+                      "https://wa.me/918681869091?text=${Uri.encodeComponent('Hi NJ Tech! I need some help from the app.')}",
+                    );
                     if (await canLaunchUrl(url)) {
-                      await launchUrl(url,
-                          mode: LaunchMode.externalApplication,);
+                      await launchUrl(
+                        url,
+                        mode: LaunchMode.externalApplication,
+                      );
                     }
                   }),
 
@@ -6066,9 +6592,10 @@ class _ProfileDrawer extends StatelessWidget {
               child: Text(
                 t('app_version_footer'),
                 style: TextStyle(
-                    color: kMuted.withValues(alpha: 0.5),
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,),
+                  color: kMuted.withValues(alpha: 0.5),
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -6114,7 +6641,9 @@ class _ProfileDrawer extends StatelessWidget {
   }
 
   Widget _buildJoinHeroButton(
-      BuildContext context, void Function(Widget) onNavigate,) {
+    BuildContext context,
+    void Function(Widget) onNavigate,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: GestureDetector(
@@ -6131,8 +6660,11 @@ class _ProfileDrawer extends StatelessWidget {
           ),
           child: Row(
             children: [
-              SvgPicture.string(FluentEmojiFlat.man_superhero,
-                  width: 24, height: 24,),
+              SvgPicture.string(
+                FluentEmojiFlat.man_superhero,
+                width: 24,
+                height: 24,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -6141,9 +6673,10 @@ class _ProfileDrawer extends StatelessWidget {
                     Text(
                       'Join as Hero',
                       style: GoogleFonts.outfit(
-                          color: kText,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,),
+                        color: kText,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -6165,8 +6698,12 @@ class _ProfileDrawer extends StatelessWidget {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(DiagnosticsProperty<User?>('user', user));
-    properties.add(ObjectFlagProperty<void Function(Widget)>.has(
-        'onNavigate', onNavigate,),);
+    properties.add(
+      ObjectFlagProperty<void Function(Widget)>.has(
+        'onNavigate',
+        onNavigate,
+      ),
+    );
   }
 }
 
@@ -6513,9 +7050,13 @@ void _showDownloadFailedDialog(BuildContext context, String url) {
     builder: (ctx) => AlertDialog(
       backgroundColor: const Color(0xFF1A1A26),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(t('download_failed_title'),
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.w700,),),
+      title: Text(
+        t('download_failed_title'),
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -6525,8 +7066,10 @@ void _showDownloadFailedDialog(BuildContext context, String url) {
             style: const TextStyle(color: Colors.white70, fontSize: 13),
           ),
           const SizedBox(height: 12),
-          SelectableText(url,
-              style: const TextStyle(color: Colors.white, fontSize: 12),),
+          SelectableText(
+            url,
+            style: const TextStyle(color: Colors.white, fontSize: 12),
+          ),
         ],
       ),
       actions: [
@@ -6539,13 +7082,17 @@ void _showDownloadFailedDialog(BuildContext context, String url) {
               );
             }
           },
-          child: Text(t('copy_link_label'),
-              style: const TextStyle(color: Colors.white70),),
+          child: Text(
+            t('copy_link_label'),
+            style: const TextStyle(color: Colors.white70),
+          ),
         ),
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: Text(t('close_label'),
-              style: const TextStyle(color: Colors.white38),),
+          child: Text(
+            t('close_label'),
+            style: const TextStyle(color: Colors.white38),
+          ),
         ),
       ],
     ),
@@ -6787,8 +7334,8 @@ class _NjTechBroadbandWebViewState extends State<NjTechBroadbandWebView> {
     if (!opened && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content:
-                Text('Could not open Erode Fiber. Check your connection.'),),
+          content: Text('Could not open Erode Fiber. Check your connection.'),
+        ),
       );
     }
   }
@@ -6837,8 +7384,11 @@ class _NjTechBroadbandWebViewState extends State<NjTechBroadbandWebView> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.open_in_new_rounded,
-                color: Colors.white70, size: 20,),
+            icon: const Icon(
+              Icons.open_in_new_rounded,
+              color: Colors.white70,
+              size: 20,
+            ),
             tooltip: 'Open in browser',
             onPressed: _openInBrowser,
           ),
@@ -6877,8 +7427,11 @@ class _NjTechBroadbandWebViewState extends State<NjTechBroadbandWebView> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.open_in_new_rounded,
-                            color: Colors.white38, size: 56,),
+                        const Icon(
+                          Icons.open_in_new_rounded,
+                          color: Colors.white38,
+                          size: 56,
+                        ),
                         const SizedBox(height: 16),
                         Text(
                           'Opened Erode Fiber in a new tab',
@@ -6903,7 +7456,9 @@ class _NjTechBroadbandWebViewState extends State<NjTechBroadbandWebView> {
                           onTap: _openInBrowser,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 28, vertical: 12,),
+                              horizontal: 28,
+                              vertical: 12,
+                            ),
                             decoration: BoxDecoration(
                               color: kPink,
                               borderRadius: BorderRadius.circular(12),
@@ -7076,29 +7631,39 @@ class _PersonalizeModal extends StatelessWidget {
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                blurRadius: 24,
-                offset: const Offset(0, 8),),
+              color: Colors.black.withValues(alpha: 0.15),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
           ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Personalize your Allin1 ✨',
-                style: GoogleFonts.outfit(
-                    fontSize: 18, fontWeight: FontWeight.w800, color: kText,),),
+            Text(
+              'Personalize your Allin1',
+              style: GoogleFonts.outfit(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: kText,
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
-                'Pick your favourite look — you can always change this later in Settings.',
-                style: GoogleFonts.outfit(fontSize: 12, color: kMuted),),
+              'Pick your favourite look — you can always change this later in Settings.',
+              style: GoogleFonts.outfit(fontSize: 12, color: kMuted),
+            ),
             const SizedBox(height: 18),
-            Text('APP THEME',
-                style: GoogleFonts.outfit(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: kMuted,
-                    letterSpacing: 0.5,),),
+            Text(
+              'APP THEME',
+              style: GoogleFonts.outfit(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: kMuted,
+                letterSpacing: 0.5,
+              ),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -7116,8 +7681,9 @@ class _PersonalizeModal extends StatelessWidget {
                           ? kPink.withValues(alpha: 0.12)
                           : Colors.grey.withValues(alpha: 0.06),
                       border: Border.all(
-                          color: selected ? kPink : Colors.transparent,
-                          width: 1.5,),
+                        color: selected ? kPink : Colors.transparent,
+                        width: 1.5,
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -7132,11 +7698,14 @@ class _PersonalizeModal extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text(opt.label,
-                            style: GoogleFonts.outfit(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: selected ? kPink : kText,),),
+                        Text(
+                          opt.label,
+                          style: GoogleFonts.outfit(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: selected ? kPink : kText,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -7144,12 +7713,15 @@ class _PersonalizeModal extends StatelessWidget {
               }).toList(),
             ),
             const SizedBox(height: 18),
-            Text('ICON STYLE',
-                style: GoogleFonts.outfit(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: kMuted,
-                    letterSpacing: 0.5,),),
+            Text(
+              'ICON STYLE',
+              style: GoogleFonts.outfit(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: kMuted,
+                letterSpacing: 0.5,
+              ),
+            ),
             const SizedBox(height: 8),
             ..._kPersonalizeIconThemeOptions.map((opt) {
               final selected = themeService.iconThemeKey == opt.key;
@@ -7165,32 +7737,46 @@ class _PersonalizeModal extends StatelessWidget {
                         ? kPink.withValues(alpha: 0.1)
                         : Colors.grey.withValues(alpha: 0.06),
                     border: Border.all(
-                        color: selected ? kPink : Colors.transparent,
-                        width: 1.5,),
+                      color: selected ? kPink : Colors.transparent,
+                      width: 1.5,
+                    ),
                   ),
                   child: Row(
                     children: [
-                      Icon(opt.icon,
-                          color: selected ? kPink : kMuted, size: 22,),
+                      Icon(
+                        opt.icon,
+                        color: selected ? kPink : kMuted,
+                        size: 22,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(opt.label,
-                                style: GoogleFonts.outfit(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: selected ? kPink : kText,),),
-                            Text(opt.hint,
-                                style: GoogleFonts.outfit(
-                                    fontSize: 11, color: kMuted,),),
+                            Text(
+                              opt.label,
+                              style: GoogleFonts.outfit(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: selected ? kPink : kText,
+                              ),
+                            ),
+                            Text(
+                              opt.hint,
+                              style: GoogleFonts.outfit(
+                                fontSize: 11,
+                                color: kMuted,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       if (selected)
-                        Icon(Icons.check_circle_rounded,
-                            color: kPink, size: 20,),
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: kPink,
+                          size: 20,
+                        ),
                     ],
                   ),
                 ),
@@ -7209,11 +7795,16 @@ class _PersonalizeModal extends StatelessWidget {
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
-                child: Text('Continue',
-                    style: GoogleFonts.outfit(
-                        fontSize: 15, fontWeight: FontWeight.w800,),),
+                child: Text(
+                  'Continue',
+                  style: GoogleFonts.outfit(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
             ),
           ],
@@ -7330,7 +7921,9 @@ class _ScratchCardModalState extends State<_ScratchCardModal>
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6,),
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
@@ -7344,8 +7937,11 @@ class _ScratchCardModalState extends State<_ScratchCardModal>
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.auto_awesome_rounded,
-                              color: kPinkDark, size: 11,),
+                          Icon(
+                            Icons.auto_awesome_rounded,
+                            color: kPinkDark,
+                            size: 11,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             t('daily_scratch_badge'),
@@ -7508,8 +8104,11 @@ class _ScratchCardModalState extends State<_ScratchCardModal>
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.call_rounded,
-                                color: Colors.white, size: 16,),
+                            const Icon(
+                              Icons.call_rounded,
+                              color: Colors.white,
+                              size: 16,
+                            ),
                             const SizedBox(width: 8),
                             Text(
                               t('call_to_claim_label'),
@@ -7560,8 +8159,9 @@ class _GlowingUpdateButtonState extends State<_GlowingUpdateButton>
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 800),)
-      ..repeat(reverse: true);
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    )..repeat(reverse: true);
     _glow = Tween<double>(begin: 2, end: 8).animate(_ctrl);
   }
 
@@ -7587,22 +8187,29 @@ class _GlowingUpdateButtonState extends State<_GlowingUpdateButton>
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
-                    color: kGold.withValues(alpha: 0.6),
-                    blurRadius: _glow.value,
-                    spreadRadius: _glow.value / 2,),
+                  color: kGold.withValues(alpha: 0.6),
+                  blurRadius: _glow.value,
+                  spreadRadius: _glow.value / 2,
+                ),
               ],
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.system_update_alt_rounded,
-                    color: Colors.black, size: 12,),
+                const Icon(
+                  Icons.system_update_alt_rounded,
+                  color: Colors.black,
+                  size: 12,
+                ),
                 const SizedBox(width: 4),
-                Text(t('update_badge_label'),
-                    style: GoogleFonts.outfit(
-                        color: Colors.black,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,),),
+                Text(
+                  t('update_badge_label'),
+                  style: GoogleFonts.outfit(
+                    color: Colors.black,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
               ],
             ),
           ),
@@ -7661,7 +8268,8 @@ class _CategorySlidingBanner extends StatefulWidget {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(
-        ObjectFlagProperty<void Function(String)>.has('onTileTap', onTileTap),);
+      ObjectFlagProperty<void Function(String)>.has('onTileTap', onTileTap),
+    );
   }
 }
 
@@ -7875,20 +8483,28 @@ class _CategorySlidingBannerState extends State<_CategorySlidingBanner> {
   void _handleTap(BuildContext context, String tapId) {
     switch (tapId) {
       case 'route:eseva':
-        Navigator.push<void>(context,
-            MaterialPageRoute(builder: (_) => const EsevaServiceScreen()),);
+        Navigator.push<void>(
+          context,
+          MaterialPageRoute(builder: (_) => const EsevaServiceScreen()),
+        );
         break;
       case 'route:printing':
-        Navigator.push<void>(context,
-            MaterialPageRoute(builder: (_) => const PrintingServiceScreen()),);
+        Navigator.push<void>(
+          context,
+          MaterialPageRoute(builder: (_) => const PrintingServiceScreen()),
+        );
         break;
       case 'route:electronics':
-        Navigator.push<void>(context,
-            MaterialPageRoute(builder: (_) => const NJTechStoreScreen()),);
+        Navigator.push<void>(
+          context,
+          MaterialPageRoute(builder: (_) => const NJTechStoreScreen()),
+        );
         break;
       case 'route:hero':
-        Navigator.push<void>(context,
-            MaterialPageRoute(builder: (_) => const HeroBookingScreen()),);
+        Navigator.push<void>(
+          context,
+          MaterialPageRoute(builder: (_) => const HeroBookingScreen()),
+        );
         break;
       default:
         widget.onTileTap(tapId);
@@ -7921,9 +8537,11 @@ class _CategorySlidingBannerState extends State<_CategorySlidingBanner> {
     _autoScrollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (_pageController.hasClients) {
         final nextPage = (_currentIndex + 1) % _slideCount;
-        _pageController.animateToPage(nextPage,
-            duration: const Duration(milliseconds: 600),
-            curve: Curves.easeInOut,);
+        _pageController.animateToPage(
+          nextPage,
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeInOut,
+        );
       }
     });
   }
@@ -7979,103 +8597,123 @@ class _CategorySlidingBannerState extends State<_CategorySlidingBanner> {
                   // today), or its flat FluentEmoji glyph otherwise. No more
                   // scrolling multicolor marquee — that was the "just
                   // running, means nothing" look this replaces.
-                  child: Builder(builder: (context) {
-                    final iconTheme =
-                        context.watch<ThemeService>().iconThemeKey;
-                    final isPink = iconTheme == 'pink_white_3d' &&
-                        slide.pinkCategory != null;
-                    final photoUrl = iconTheme == 'photo_realistic'
-                        ? kCategoryPhotoUrl[slide.pinkCategory]
-                        : null;
-                    return Row(
-                      children: [
-                        SizedBox(
-                          width: 56,
-                          height: 56,
-                          child: photoUrl != null
-                              // CHANGED (Nizam: "photo theme ah innum vera
-                              // level la set pannlam") — same premium
-                              // shadow+ring treatment as the mega-card slot
-                              // photos, so the carousel's photo matches the
-                              // "elevated card" look instead of a flat image.
-                              ? DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                        color: Colors.white, width: 1.5,),
-                                    boxShadow: [
-                                      BoxShadow(
+                  child: Builder(
+                    builder: (context) {
+                      final iconTheme =
+                          context.watch<ThemeService>().iconThemeKey;
+                      final isPink = iconTheme == 'pink_white_3d' &&
+                          slide.pinkCategory != null;
+                      final photoUrl = iconTheme == 'photo_realistic'
+                          ? kCategoryPhotoUrl[slide.pinkCategory]
+                          : null;
+                      return Row(
+                        children: [
+                          SizedBox(
+                            width: 56,
+                            height: 56,
+                            child: photoUrl != null
+                                // CHANGED (Nizam: "photo theme ah innum vera
+                                // level la set pannlam") — same premium
+                                // shadow+ring treatment as the mega-card slot
+                                // photos, so the carousel's photo matches the
+                                // "elevated card" look instead of a flat image.
+                                ? DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 1.5,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
                                           color: Colors.black
                                               .withValues(alpha: 0.18),
                                           blurRadius: 6,
-                                          offset: const Offset(0, 3),),
-                                    ],
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12.5),
-                                    child: CachedCloudImage(
-                                      photoUrl,
-                                      cacheWidth: 112,
-                                      errorWidget: SvgPicture.string(
-                                          slide.icons.first,
-                                          width: 44,
-                                          height: 44,),
+                                          offset: const Offset(0, 3),
+                                        ),
+                                      ],
                                     ),
-                                  ),
-                                )
-                              : isPink
-                                  ? Image.asset(
-                                      'assets/images/pink_icons/${slide.pinkCategory}_1_a.webp',
-                                      fit: BoxFit.contain,
-                                      errorBuilder: (_, __, ___) =>
-                                          SvgPicture.string(slide.icons.first,
-                                              width: 44, height: 44,),
-                                    )
-                                  : Center(
-                                      child: SvgPicture.string(
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(12.5),
+                                      child: CachedCloudImage(
+                                        photoUrl,
+                                        cacheWidth: 112,
+                                        errorWidget: SvgPicture.string(
                                           slide.icons.first,
                                           width: 44,
-                                          height: 44,),),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(slide.title,
-                                  style: GoogleFonts.outfit(
-                                      color: kText,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,),),
-                              const SizedBox(height: 6),
-                              ...slide.benefits.map(
-                                (point) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 2),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Icon(Icons.check_circle_rounded,
-                                          color: kPink, size: 12,),
-                                      const SizedBox(width: 5),
-                                      Expanded(
-                                        child: Text(point,
-                                            style: GoogleFonts.outfit(
-                                                color: kMuted,
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w500,),),
+                                          height: 44,
+                                        ),
                                       ),
-                                    ],
+                                    ),
+                                  )
+                                : isPink
+                                    ? Image.asset(
+                                        'assets/images/pink_icons/${slide.pinkCategory}_1_a.webp',
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, __, ___) =>
+                                            SvgPicture.string(
+                                          slide.icons.first,
+                                          width: 44,
+                                          height: 44,
+                                        ),
+                                      )
+                                    : Center(
+                                        child: SvgPicture.string(
+                                          slide.icons.first,
+                                          width: 44,
+                                          height: 44,
+                                        ),
+                                      ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  slide.title,
+                                  style: GoogleFonts.outfit(
+                                    color: kText,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 6),
+                                ...slide.benefits.map(
+                                  (point) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 2),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          Icons.check_circle_rounded,
+                                          color: kPink,
+                                          size: 12,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Expanded(
+                                          child: Text(
+                                            point,
+                                            style: GoogleFonts.outfit(
+                                              color: kMuted,
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    );
-                  },),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               );
             },
@@ -8138,7 +8776,8 @@ class _MyShortcutsBar extends StatefulWidget {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(
-        ObjectFlagProperty<void Function(String)>.has('onTileTap', onTileTap),);
+      ObjectFlagProperty<void Function(String)>.has('onTileTap', onTileTap),
+    );
   }
 }
 
@@ -8320,8 +8959,9 @@ class _IconMarqueeState extends State<_IconMarquee>
       physics: const NeverScrollableScrollPhysics(),
       itemCount: doubled.length,
       itemBuilder: (_, i) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: SvgPicture.string(doubled[i], width: 36, height: 36),),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: SvgPicture.string(doubled[i], width: 36, height: 36),
+      ),
     );
   }
 }

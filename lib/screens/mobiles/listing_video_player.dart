@@ -355,8 +355,11 @@ class _PremiumVideoSheetState extends State<_PremiumVideoSheet> {
                                   color: context.premium.hairline,
                                   shape: BoxShape.circle,
                                 ),
-                                child: Icon(Icons.fullscreen_rounded,
-                                    size: 18, color: context.premium.ink,),
+                                child: Icon(
+                                  Icons.fullscreen_rounded,
+                                  size: 18,
+                                  color: context.premium.ink,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 4),
@@ -369,8 +372,11 @@ class _PremiumVideoSheetState extends State<_PremiumVideoSheet> {
                                   color: context.premium.hairline,
                                   shape: BoxShape.circle,
                                 ),
-                                child: Icon(Icons.close_rounded,
-                                    size: 18, color: context.premium.ink,),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 18,
+                                  color: context.premium.ink,
+                                ),
                               ),
                             ),
                           ],
@@ -396,7 +402,8 @@ class VideoThumbnail extends StatelessWidget {
   final String videoId;
   final BoxFit fit;
 
-  const VideoThumbnail({required this.videoId, super.key, this.fit = BoxFit.cover});
+  const VideoThumbnail(
+      {required this.videoId, super.key, this.fit = BoxFit.cover});
 
   @override
   Widget build(BuildContext context) {
@@ -406,8 +413,11 @@ class VideoThumbnail extends StatelessWidget {
       errorBuilder: (_, __, ___) => Container(
         color: context.premium.hairline,
         alignment: Alignment.center,
-        child: Icon(Icons.videocam_off_rounded,
-            color: context.premium.muted, size: 30,),
+        child: Icon(
+          Icons.videocam_off_rounded,
+          color: context.premium.muted,
+          size: 30,
+        ),
       ),
       loadingBuilder: (context, child, progress) =>
           progress == null ? child : Container(color: context.premium.hairline),
@@ -485,8 +495,11 @@ class _ListingVideoPlayerState extends State<ListingVideoPlayer> {
             errorBuilder: (_, __, ___) => Container(
               color: Colors.black87,
               alignment: Alignment.center,
-              child: const Icon(Icons.videocam_off_rounded,
-                  color: Colors.white38, size: 34,),
+              child: const Icon(
+                Icons.videocam_off_rounded,
+                color: Colors.white38,
+                size: 34,
+              ),
             ),
             loadingBuilder: (context, child, progress) {
               if (progress == null) return child;
@@ -503,16 +516,18 @@ class _ListingVideoPlayerState extends State<ListingVideoPlayer> {
                 color: Color(0xFFFF0000),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.play_arrow_rounded,
-                  color: Colors.white, size: 34,),
+              child: const Icon(
+                Icons.play_arrow_rounded,
+                color: Colors.white,
+                size: 34,
+              ),
             ),
           ),
           Positioned(
             left: 10,
             bottom: 10,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.6),
                 borderRadius: BorderRadius.circular(6),

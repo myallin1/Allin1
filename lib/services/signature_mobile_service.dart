@@ -16,12 +16,20 @@ class SignatureMobileService {
 
   static const String productCollection = 'signature_mobile_products';
   static const String orderCollection = 'signature_orders';
+  static const String offerCollection = 'signature_offers';
+  static const String promoCollection = 'signature_promo_codes';
 
   CollectionReference<Map<String, dynamic>> get _productsRef =>
       FirebaseFirestore.instance.collection(productCollection);
 
   CollectionReference<Map<String, dynamic>> get _ordersRef =>
       FirebaseFirestore.instance.collection(orderCollection);
+
+  CollectionReference<Map<String, dynamic>> get _offersRef =>
+      FirebaseFirestore.instance.collection(offerCollection);
+
+  CollectionReference<Map<String, dynamic>> get _promosRef =>
+      FirebaseFirestore.instance.collection(promoCollection);
 
   /// Curated default catalog for instant offline/zero-wait browsing
   static final List<SignatureProduct> kCuratedSignatureCatalog = [
@@ -38,8 +46,14 @@ class SignatureMobileService {
       ram: '6GB',
       color: 'Black / Blue / Pink',
       warrantyText: '1 Year Apple Official Warranty',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/iphone_15_sealed.jpg',
-      highlights: ['Dynamic Island', '48MP Main Camera', 'USB-C Charging', 'A16 Bionic'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/iphone_15_sealed.jpg',
+      highlights: [
+        'Dynamic Island',
+        '48MP Main Camera',
+        'USB-C Charging',
+        'A16 Bionic'
+      ],
       rating: 4.9,
       reviewCount: 42,
     ),
@@ -55,8 +69,13 @@ class SignatureMobileService {
       ram: '8GB',
       color: 'Onyx Black / Cobalt Violet',
       warrantyText: '1 Year Samsung India Warranty',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/samsung_s24.jpg',
-      highlights: ['Galaxy AI Features', '120Hz Dynamic AMOLED', '50MP Triple Camera'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/samsung_s24.jpg',
+      highlights: [
+        'Galaxy AI Features',
+        '120Hz Dynamic AMOLED',
+        '50MP Triple Camera'
+      ],
       rating: 4.8,
       reviewCount: 28,
     ),
@@ -72,8 +91,13 @@ class SignatureMobileService {
       ram: '16GB',
       color: 'Cool Blue / Iron Gray',
       warrantyText: '1 Year OnePlus Official Warranty',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/oneplus_12r.jpg',
-      highlights: ['Snapdragon 8 Gen 2', '100W SUPERVOOC Charge', '5500mAh Battery'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/oneplus_12r.jpg',
+      highlights: [
+        'Snapdragon 8 Gen 2',
+        '100W SUPERVOOC Charge',
+        '5500mAh Battery'
+      ],
       rating: 4.8,
       reviewCount: 35,
     ),
@@ -89,8 +113,13 @@ class SignatureMobileService {
       ram: '8GB',
       color: 'Fusion Purple / Fusion Black',
       warrantyText: '1 Year Xiaomi India Warranty',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/redmi_note13pro.jpg',
-      highlights: ['200MP OIS Camera', '120W HyperCharge', 'IP68 Water Resistance'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/redmi_note13pro.jpg',
+      highlights: [
+        '200MP OIS Camera',
+        '120W HyperCharge',
+        'IP68 Water Resistance'
+      ],
       rating: 4.7,
       reviewCount: 19,
     ),
@@ -109,8 +138,13 @@ class SignatureMobileService {
       ram: '4GB',
       color: 'Midnight Blue / Starlight',
       warrantyText: '6 Months NJ Tech Comprehensive Warranty',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/iphone13_used.jpg',
-      highlights: ['32-Point Quality Inspected', 'Original Battery & Display', 'Allin1 Verified'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/iphone13_used.jpg',
+      highlights: [
+        '32-Point Quality Inspected',
+        'Original Battery & Display',
+        'Allin1 Verified'
+      ],
       rating: 4.9,
       reviewCount: 42,
     ),
@@ -127,8 +161,13 @@ class SignatureMobileService {
       ram: '6GB',
       color: 'Deep Purple',
       warrantyText: '6 Months NJ Tech Comprehensive Warranty',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/iphone14pro_used.jpg',
-      highlights: ['120Hz ProMotion', 'Dynamic Island', 'Original Display & Face ID'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/iphone14pro_used.jpg',
+      highlights: [
+        '120Hz ProMotion',
+        'Dynamic Island',
+        'Original Display & Face ID'
+      ],
       rating: 5,
       reviewCount: 31,
     ),
@@ -145,8 +184,13 @@ class SignatureMobileService {
       ram: '12GB',
       color: 'Phantom Black',
       warrantyText: '6 Months NJ Tech Comprehensive Warranty',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/s23ultra_used.jpg',
-      highlights: ['200MP 100X Space Zoom', 'S-Pen Included', 'Tested & Verified'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/s23ultra_used.jpg',
+      highlights: [
+        '200MP 100X Space Zoom',
+        'S-Pen Included',
+        'Tested & Verified'
+      ],
       rating: 4.9,
       reviewCount: 22,
     ),
@@ -163,8 +207,13 @@ class SignatureMobileService {
       ram: '8GB',
       color: 'Titan Black',
       warrantyText: '6 Months NJ Tech Warranty',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/oneplus11_used.jpg',
-      highlights: ['Hasselblad Camera', '100W Charging', 'Original Charger Included'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/oneplus11_used.jpg',
+      highlights: [
+        'Hasselblad Camera',
+        '100W Charging',
+        'Original Charger Included'
+      ],
       rating: 4.7,
       reviewCount: 18,
     ),
@@ -178,8 +227,12 @@ class SignatureMobileService {
       price: 1699,
       mrp: 1900,
       warrantyText: '6 Months Replacement Warranty',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/apple_20w_charger.jpg',
-      highlights: ['Fast Charging 0-50% in 30 mins', 'Original Apple Certified'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/apple_20w_charger.jpg',
+      highlights: [
+        'Fast Charging 0-50% in 30 mins',
+        'Original Apple Certified'
+      ],
       rating: 4.9,
       reviewCount: 88,
     ),
@@ -191,8 +244,13 @@ class SignatureMobileService {
       price: 349,
       mrp: 699,
       warrantyText: '1 Year Full Replacement Warranty',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/typec_braided_cable.jpg',
-      highlights: ['Heavy Duty Nylon Braided', 'PD 65W Fast Charging', 'Gold Plated Connectors'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/typec_braided_cable.jpg',
+      highlights: [
+        'Heavy Duty Nylon Braided',
+        'PD 65W Fast Charging',
+        'Gold Plated Connectors'
+      ],
       rating: 4.9,
       reviewCount: 140,
     ),
@@ -205,8 +263,13 @@ class SignatureMobileService {
       mrp: 9999,
       condition: 'OEM Tested Grade AAA',
       warrantyText: '3 Months Touch & Display Warranty',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/iphone13_screen_spare.jpg',
-      highlights: ['TrueTone Support', 'Original Color Saturation', 'Free Installation at NJ Tech'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/iphone13_screen_spare.jpg',
+      highlights: [
+        'TrueTone Support',
+        'Original Color Saturation',
+        'Free Installation at NJ Tech'
+      ],
       rating: 4.8,
       reviewCount: 45,
     ),
@@ -218,8 +281,13 @@ class SignatureMobileService {
       price: 199,
       mrp: 499,
       warrantyText: 'Scratch & Shatter Proof',
-      imageUrl: 'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/privacy_tempered_glass.jpg',
-      highlights: ['Anti-Spy Privacy Filter', '9H Surface Hardness', 'Oleophobic Coating'],
+      imageUrl:
+          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/privacy_tempered_glass.jpg',
+      highlights: [
+        'Anti-Spy Privacy Filter',
+        '9H Surface Hardness',
+        'Oleophobic Coating'
+      ],
       rating: 4.9,
       reviewCount: 210,
     ),
@@ -248,14 +316,18 @@ class SignatureMobileService {
         products = products.where((p) => p.category == category).toList();
       }
       if (brand != null && brand.isNotEmpty && brand != 'All') {
-        products = products.where((p) => p.brand.toLowerCase() == brand.toLowerCase()).toList();
+        products = products
+            .where((p) => p.brand.toLowerCase() == brand.toLowerCase())
+            .toList();
       }
       if (query != null && query.trim().isNotEmpty) {
         final q = query.trim().toLowerCase();
-        products = products.where((p) =>
-            p.name.toLowerCase().contains(q) ||
-            p.brand.toLowerCase().contains(q) ||
-            (p.storage?.toLowerCase().contains(q) ?? false)).toList();
+        products = products
+            .where((p) =>
+                p.name.toLowerCase().contains(q) ||
+                p.brand.toLowerCase().contains(q) ||
+                (p.storage?.toLowerCase().contains(q) ?? false))
+            .toList();
       }
 
       return products;
@@ -276,17 +348,23 @@ class SignatureMobileService {
     String? deliveryAddress,
     required String paymentMethod,
     String paymentStatus = 'pending',
+    String? promoCode,
+    double discount = 0.0,
   }) async {
     final now = DateTime.now();
     final orderId = 'SIG_${now.millisecondsSinceEpoch}';
     final subtotal = items.fold<double>(0, (sum, it) => sum + it.total);
-    final totalAmount = subtotal + (deliveryMode == SignatureDeliveryMode.doorstep ? deliveryFee : 0.0);
+    final safeDiscount = discount.clamp(0.0, subtotal).toDouble();
+    final totalAmount = subtotal -
+        safeDiscount +
+        (deliveryMode == SignatureDeliveryMode.doorstep ? deliveryFee : 0.0);
 
     // Create linked Service Request so Hero can deliver if Doorstep
     String? serviceRequestId;
     if (deliveryMode == SignatureDeliveryMode.doorstep) {
       try {
-        final itemsSummary = items.map((i) => '${i.quantity}x ${i.productName}').join(', ');
+        final itemsSummary =
+            items.map((i) => '${i.quantity}x ${i.productName}').join(', ');
         serviceRequestId = await ServiceRequestService().createServiceRequest(
           requestType: 'signature_mobile_delivery',
           customerId: customerId,
@@ -301,6 +379,8 @@ class SignatureMobileService {
             'deliveryMode': deliveryMode.name,
             'paymentMethod': paymentMethod,
             'paymentStatus': paymentStatus,
+            if (promoCode != null) 'promoCode': promoCode,
+            if (safeDiscount > 0) 'discount': safeDiscount,
           },
         );
       } catch (e) {
@@ -324,6 +404,8 @@ class SignatureMobileService {
       serviceRequestId: serviceRequestId,
       createdAt: now,
       updatedAt: now,
+      promoCode: promoCode,
+      discount: safeDiscount,
     );
 
     await _ordersRef.doc(orderId).set(order.toMap());
@@ -352,8 +434,7 @@ class SignatureMobileService {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map(
-          (snap) =>
-              snap.docs.map(SignatureOrder.fromFirestore).toList(),
+          (snap) => snap.docs.map(SignatureOrder.fromFirestore).toList(),
         );
   }
 
@@ -362,6 +443,118 @@ class SignatureMobileService {
     return _ordersRef.doc(orderId).snapshots().map((doc) {
       if (!doc.exists) return null;
       return SignatureOrder.fromFirestore(doc);
+    });
+  }
+
+  // ── Offers & promo codes (customer) ───────────────────────────────
+
+  /// Active store banners. Equality-only query — no composite index.
+  Future<List<SignatureOffer>> getActiveOffers() async {
+    try {
+      final snap = await _offersRef.where('active', isEqualTo: true).get();
+      return snap.docs
+          .map((d) => SignatureOffer.fromMap(d.id, d.data()))
+          .toList()
+        ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    } catch (e) {
+      debugPrint('[SignatureMobileService] getActiveOffers error: $e');
+      return const [];
+    }
+  }
+
+  /// Looks up one code by id. Returns null if it does not exist.
+  Future<SignaturePromoCode?> lookupPromo(String code) async {
+    final c = code.trim().toUpperCase();
+    if (c.isEmpty) return null;
+    final doc = await _promosRef.doc(c).get();
+    if (!doc.exists) return null;
+    return SignaturePromoCode.fromMap(doc.id, doc.data() ?? const {});
+  }
+
+  // ── Admin ─────────────────────────────────────────────────────────
+
+  Stream<List<SignatureProduct>> watchAllProducts() =>
+      _productsRef.snapshots().map((s) =>
+          s.docs.map((d) => SignatureProduct.fromMap(d.id, d.data())).toList()
+            ..sort((a, b) => a.name.compareTo(b.name)));
+
+  Future<void> saveProduct(String? id, Map<String, dynamic> data) async {
+    final payload = {...data, 'updatedAt': FieldValue.serverTimestamp()};
+    if (id == null) {
+      await _productsRef
+          .add({...payload, 'createdAt': FieldValue.serverTimestamp()});
+    } else {
+      await _productsRef.doc(id).set(payload, SetOptions(merge: true));
+    }
+  }
+
+  Future<void> deleteProduct(String id) => _productsRef.doc(id).delete();
+
+  /// Copies the built-in starter catalog into Firestore so admin can edit
+  /// it. Needed because the store falls back to the starter catalog only
+  /// while the collection is EMPTY — the first admin-added product would
+  /// otherwise make every starter item vanish at once.
+  Future<int> importStarterCatalog() async {
+    final batch = FirebaseFirestore.instance.batch();
+    for (final p in kCuratedSignatureCatalog) {
+      batch.set(
+          _productsRef.doc(p.id),
+          {
+            ...p.toMap(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true));
+    }
+    await batch.commit();
+    return kCuratedSignatureCatalog.length;
+  }
+
+  Stream<List<SignatureOffer>> watchAllOffers() => _offersRef.snapshots().map(
+        (s) =>
+            s.docs.map((d) => SignatureOffer.fromMap(d.id, d.data())).toList()
+              ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)),
+      );
+
+  Future<void> saveOffer(String? id, SignatureOffer offer) async {
+    final data = {...offer.toMap(), 'updatedAt': FieldValue.serverTimestamp()};
+    if (id == null) {
+      await _offersRef.add(data);
+    } else {
+      await _offersRef.doc(id).set(data);
+    }
+  }
+
+  Future<void> deleteOffer(String id) => _offersRef.doc(id).delete();
+
+  Stream<List<SignaturePromoCode>> watchAllPromos() =>
+      _promosRef.snapshots().map(
+            (s) => s.docs
+                .map((d) => SignaturePromoCode.fromMap(d.id, d.data()))
+                .toList()
+              ..sort((a, b) => a.code.compareTo(b.code)),
+          );
+
+  Future<void> savePromo(SignaturePromoCode promo) =>
+      _promosRef.doc(promo.code.toUpperCase()).set({
+        ...promo.toMap(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+  Future<void> deletePromo(String code) => _promosRef.doc(code).delete();
+
+  /// Admin: all orders, newest first (bounded — Spark plan read budget).
+  Stream<List<SignatureOrder>> watchRecentOrders({int limit = 50}) => _ordersRef
+      .orderBy('createdAt', descending: true)
+      .limit(limit)
+      .snapshots()
+      .map((s) => s.docs.map(SignatureOrder.fromFirestore).toList());
+
+  Future<void> updateOrderStatus(String orderId, SignatureOrderStatus status,
+      {String? paymentStatus}) {
+    return _ordersRef.doc(orderId).update({
+      'status': status.name,
+      if (paymentStatus != null) 'paymentStatus': paymentStatus,
+      'updatedAt': FieldValue.serverTimestamp(),
     });
   }
 }

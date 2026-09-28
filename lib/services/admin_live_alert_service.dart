@@ -22,6 +22,7 @@ import 'package:flutter/foundation.dart';
 
 import './firestore_usage_tracking.dart';
 import 'admin_alert_notification_service.dart';
+import 'admin_used_phone_evaluator.dart';
 import 'chitti/chitti_live_call_service.dart';
 
 class AdminLiveAlertService {
@@ -162,14 +163,28 @@ class AdminLiveAlertService {
                 (data['requestType'] as String?) ?? 'service request';
             final customerName =
                 (data['customerName'] as String?) ?? 'A customer';
-            unawaited(
-              AdminAlertNotificationService.showForegroundAlert(
-                title: '🛎️ New ${requestType.replaceAll('_', ' ')}',
-                body: customerName,
-                payloadId: 'request_${change.doc.id}',
-                type: 'admin_new_service_request',
-              ),
-            );
+
+            final details = (data['details'] as Map<String, dynamic>?) ?? {};
+            final intent = details['intent'] as String?;
+            if (requestType == 'electronics_service' &&
+                (intent == 'sell_used_mobile' ||
+                    intent == 'exchange_used_mobile')) {
+              unawaited(
+                AdminUsedPhoneEvaluator.instance.evaluateAndNotify(
+                  requestId: change.doc.id,
+                  data: data,
+                ),
+              );
+            } else {
+              unawaited(
+                AdminAlertNotificationService.showForegroundAlert(
+                  title: '🛎️ New ${requestType.replaceAll('_', ' ')}',
+                  body: customerName,
+                  payloadId: 'request_${change.doc.id}',
+                  type: 'admin_new_service_request',
+                ),
+              );
+            }
           } else if (change.type == DocumentChangeType.modified) {
             final status = data['status'] as String?;
             if (status == 'pinging' &&

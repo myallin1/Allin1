@@ -45,6 +45,7 @@ import 'admin_dialer_screen.dart';
 import 'admin_food_orders_screen.dart';
 import 'admin_gift_coupons_screen.dart';
 import 'admin_home_banner_screen.dart';
+import 'admin_signature_store_screen.dart';
 import 'admin_laptop_control_screen.dart';
 import 'admin_map_simulation_screen.dart';
 import 'admin_my_day_screen.dart';
@@ -1526,6 +1527,19 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute<void>(builder: (_) => const AdminHomeBannerScreen()),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.phone_iphone_rounded, color: Color(0xFFFF4FA3)),
+              title: const Text('Signature Allin1 Store', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
+              subtitle: Text('Mobile orders, products & videos, offers, promo codes',
+                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => const AdminSignatureStoreScreen()),
                 );
               },
             ),

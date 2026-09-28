@@ -38,6 +38,7 @@ import 'listing_video_player.dart';
 import 'mobile_hub_screen.dart';
 import 'sell_your_phone_sheet.dart';
 import 'signature_mobiles_screen.dart';
+import '../../widgets/skeleton.dart';
 
 class MobileListingsTab extends StatefulWidget {
   /// 'new' or 'used' — see MobileCondition.
@@ -68,6 +69,7 @@ class _MobileListingsTabState extends State<MobileListingsTab>
   DocumentSnapshot<Map<String, dynamic>>? _cursor;
   bool _hasMore = true;
   bool _loadingMore = false;
+  bool _enquiring = false;
   final ScrollController _scrollCtrl = ScrollController();
 
   bool get _isUsed => widget.condition == MobileCondition.used;
@@ -110,11 +112,11 @@ class _MobileListingsTabState extends State<MobileListingsTab>
   Future<void> _load() async {
     if (mounted) {
       setState(() {
-      _loading = true;
-      _error = null;
-      _cursor = null;
-      _hasMore = true;
-    });
+        _loading = true;
+        _error = null;
+        _cursor = null;
+        _hasMore = true;
+      });
     }
     try {
       await MobileCatalogService.instance.ensureLoaded();
@@ -247,7 +249,7 @@ class _MobileListingsTabState extends State<MobileListingsTab>
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF2E103B), Color(0xFF16152B)],
+              colors: [Color(0xFFFFF4F8), Color(0xFFFDE8F1)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -268,11 +270,12 @@ class _MobileListingsTabState extends State<MobileListingsTab>
                 height: 42,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [kMobPink, Color(0xFF9C27B0)],
+                    colors: [kMobPink, Color(0xFFE92879)],
                   ),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.stars_rounded, color: Colors.white, size: 24),
+                child: const Icon(Icons.stars_rounded,
+                    color: Colors.white, size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -282,25 +285,27 @@ class _MobileListingsTabState extends State<MobileListingsTab>
                     Row(
                       children: [
                         Text(
-                          'NJ Tech Signature Store',
+                          'Signature Allin1',
                           style: GoogleFonts.outfit(
-                            color: Colors.white,
+                            color: kMobText,
                             fontSize: 13.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(width: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 1.5),
                           decoration: BoxDecoration(
                             color: kMobGold.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: kMobGold.withValues(alpha: 0.6)),
+                            border: Border.all(
+                                color: kMobGold.withValues(alpha: 0.6)),
                           ),
                           child: Text(
                             'OFFICIAL',
                             style: GoogleFonts.outfit(
-                              color: kMobGold,
+                              color: const Color(0xFFB7791F),
                               fontSize: 9,
                               fontWeight: FontWeight.w800,
                             ),
@@ -321,7 +326,8 @@ class _MobileListingsTabState extends State<MobileListingsTab>
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios_rounded, color: kMobPink, size: 14),
+              const Icon(Icons.arrow_forward_ios_rounded,
+                  color: kMobPink, size: 14),
             ],
           ),
         ),
@@ -335,7 +341,7 @@ class _MobileListingsTabState extends State<MobileListingsTab>
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF260D38), Color(0xFF15142E)],
+          colors: [Color(0xFFFFF4F8), Color(0xFFFDE8F1)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -360,7 +366,8 @@ class _MobileListingsTabState extends State<MobileListingsTab>
                   color: kMobPink.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.verified_rounded, color: kMobPink, size: 28),
+                child: const Icon(Icons.verified_rounded,
+                    color: kMobPink, size: 28),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -368,9 +375,9 @@ class _MobileListingsTabState extends State<MobileListingsTab>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'NJ Tech Signature Mobiles',
+                      'Signature Allin1',
                       style: GoogleFonts.outfit(
-                        color: Colors.white,
+                        color: kMobText,
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                       ),
@@ -378,7 +385,7 @@ class _MobileListingsTabState extends State<MobileListingsTab>
                     Text(
                       'Allin1 Official Store • Erode Flagship',
                       style: GoogleFonts.outfit(
-                        color: kMobGold,
+                        color: const Color(0xFFB7791F),
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -410,7 +417,8 @@ class _MobileListingsTabState extends State<MobileListingsTab>
                   ),
                 );
               },
-              icon: const Icon(Icons.shopping_bag_outlined, color: Colors.white, size: 18),
+              icon: const Icon(Icons.shopping_bag_outlined,
+                  color: Colors.white, size: 18),
               label: Text(
                 'Open Signature Store',
                 style: GoogleFonts.outfit(
@@ -524,7 +532,7 @@ class _MobileListingsTabState extends State<MobileListingsTab>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Sell your old phone',
+                      'Sell or exchange your old phone',
                       style: GoogleFonts.outfit(
                         color: kMobText,
                         fontSize: 13.5,
@@ -532,9 +540,11 @@ class _MobileListingsTabState extends State<MobileListingsTab>
                       ),
                     ),
                     Text(
-                      "Send us the details — we'll quote you a price",
+                      'Pick your model and get an instant price range',
                       style: GoogleFonts.outfit(
-                          color: kMobMuted, fontSize: 11,),
+                        color: kMobMuted,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
@@ -549,8 +559,8 @@ class _MobileListingsTabState extends State<MobileListingsTab>
 
   Widget _buildBody() {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: kMobPink, strokeWidth: 2),
+      return SkeletonGrid(
+        crossAxisCount: MediaQuery.of(context).size.width > 600 ? 3 : 2,
       );
     }
 
@@ -602,14 +612,19 @@ class _MobileListingsTabState extends State<MobileListingsTab>
             Center(
               child: OutlinedButton.icon(
                 onPressed: _load,
-                icon: const Icon(Icons.refresh_rounded, size: 16, color: kMobPink),
+                icon: const Icon(Icons.refresh_rounded,
+                    size: 16, color: kMobPink),
                 label: Text(
                   'Refresh Listings',
-                  style: GoogleFonts.outfit(color: kMobPink, fontSize: 12, fontWeight: FontWeight.w600),
+                  style: GoogleFonts.outfit(
+                      color: kMobPink,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600),
                 ),
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(color: kMobPink.withValues(alpha: 0.4)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
               ),
             ),
@@ -633,8 +648,7 @@ class _MobileListingsTabState extends State<MobileListingsTab>
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             sliver: SliverGrid(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount:
-                    MediaQuery.of(context).size.width > 600 ? 3 : 2,
+                crossAxisCount: MediaQuery.of(context).size.width > 600 ? 3 : 2,
                 childAspectRatio: 0.62,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
@@ -719,14 +733,20 @@ class _MobileListingsTabState extends State<MobileListingsTab>
   /// context — `service_requests` create rules put no hasOnly()
   /// restriction on `details`, so new keys are safe to add.
   Future<void> _sendBuyEnquiry(MobileListing listing) async {
-    if (!await requireRealAuth(context,
-        reason: 'Sign in to enquire about this phone',)) {
+    // The detail sheet stays open through the phone lookup + create, so
+    // a second tap would dispatch a duplicate request to heroes.
+    if (_enquiring) return;
+    if (!await requireRealAuth(
+      context,
+      reason: 'Sign in to enquire about this phone',
+    )) {
       return;
     }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
+    _enquiring = true;
     try {
       final phone = await AuthService().resolveCustomerPhone(user);
       final requestId = await ServiceRequestService().createServiceRequest(
@@ -771,6 +791,8 @@ class _MobileListingsTabState extends State<MobileListingsTab>
           backgroundColor: kMobRed,
         ),
       );
+    } finally {
+      _enquiring = false;
     }
   }
 }
@@ -819,7 +841,8 @@ class _MobileCard extends StatelessWidget {
                       border: Border.all(color: context.premium.hairline),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: MobileListingImage(listing: listing, cacheWidth: 300),
+                    child:
+                        MobileListingImage(listing: listing, cacheWidth: 300),
                   ),
                   if (discount != null)
                     Positioned(
@@ -872,8 +895,10 @@ class _MobileCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text('\u20B9${listing.price.toInt()}',
-                        style: premiumPrice(context, size: 16),),
+                    Text(
+                      '\u20B9${listing.price.toInt()}',
+                      style: premiumPrice(context, size: 16),
+                    ),
                     const SizedBox(width: 6),
                     if (listing.mrp != null && discount != null)
                       Expanded(
@@ -898,8 +923,11 @@ class _MobileCard extends StatelessWidget {
                   const SizedBox(height: 5),
                   Row(
                     children: [
-                      const Icon(Icons.credit_card_rounded,
-                          color: kPremiumGreen, size: 11,),
+                      const Icon(
+                        Icons.credit_card_rounded,
+                        color: kPremiumGreen,
+                        size: 11,
+                      ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
@@ -918,8 +946,11 @@ class _MobileCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Icon(Icons.storefront_rounded,
-                        color: context.premium.muted, size: 11,),
+                    Icon(
+                      Icons.storefront_rounded,
+                      color: context.premium.muted,
+                      size: 11,
+                    ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
@@ -954,7 +985,8 @@ class MobileListingImage extends StatelessWidget {
   final int? cacheWidth;
 
   const MobileListingImage({
-    required this.listing, super.key,
+    required this.listing,
+    super.key,
     this.cacheWidth,
   });
 
@@ -1030,7 +1062,9 @@ class _ListingDetailSheet extends StatelessWidget {
                     SizedBox(
                       height: 220,
                       child: MobileListingImage(
-                          listing: listing, cacheWidth: 700,),
+                        listing: listing,
+                        cacheWidth: 700,
+                      ),
                     ),
                     // Video sits directly under the photo: for a used
                     // phone it is the strongest proof of condition a
@@ -1097,14 +1131,23 @@ class _ListingDetailSheet extends StatelessWidget {
                             ],
                           ),
                           const SizedBox(height: 16),
-                          _row(Icons.storefront_rounded, 'Shop',
-                              listing.sellerName,),
+                          _row(
+                            Icons.storefront_rounded,
+                            'Shop',
+                            listing.sellerName,
+                          ),
                           if (listing.variant.isNotEmpty)
-                            _row(Icons.memory_rounded, 'Variant',
-                                listing.variant,),
+                            _row(
+                              Icons.memory_rounded,
+                              'Variant',
+                              listing.variant,
+                            ),
                           if (listing.color.isNotEmpty)
-                            _row(Icons.palette_outlined, 'Colour',
-                                listing.color,),
+                            _row(
+                              Icons.palette_outlined,
+                              'Colour',
+                              listing.color,
+                            ),
                           _row(
                             listing.isUsed
                                 ? Icons.verified_outlined
@@ -1115,12 +1158,18 @@ class _ListingDetailSheet extends StatelessWidget {
                                 : 'Brand New (Sealed)',
                           ),
                           if (listing.warrantyMonths > 0)
-                            _row(Icons.shield_outlined, 'Warranty',
-                                '${listing.warrantyMonths} months',),
+                            _row(
+                              Icons.shield_outlined,
+                              'Warranty',
+                              '${listing.warrantyMonths} months',
+                            ),
                           if (listing.notes != null &&
                               listing.notes!.trim().isNotEmpty)
-                            _row(Icons.notes_rounded, 'Details',
-                                listing.notes!.trim(),),
+                            _row(
+                              Icons.notes_rounded,
+                              'Details',
+                              listing.notes!.trim(),
+                            ),
                         ],
                       ),
                     ),
@@ -1142,8 +1191,11 @@ class _ListingDetailSheet extends StatelessWidget {
                         ),
                       ),
                       onPressed: onEnquire,
-                      icon: const Icon(Icons.shopping_bag_outlined,
-                          color: Colors.white, size: 20,),
+                      icon: const Icon(
+                        Icons.shopping_bag_outlined,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                       label: Text(
                         'Enquire / Book this phone',
                         style: GoogleFonts.outfit(
@@ -1175,9 +1227,10 @@ class _ListingDetailSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style:
-                        GoogleFonts.outfit(color: kMobMuted, fontSize: 10.5),),
+                Text(
+                  label,
+                  style: GoogleFonts.outfit(color: kMobMuted, fontSize: 10.5),
+                ),
                 Text(
                   value,
                   style: GoogleFonts.outfit(

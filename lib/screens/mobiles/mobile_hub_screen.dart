@@ -167,8 +167,11 @@ class _MobileHubScreenState extends State<MobileHubScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(icon,
-                          color: active ? kMobPink : kMobMuted, size: 24,),
+                      Icon(
+                        icon,
+                        color: active ? kMobPink : kMobMuted,
+                        size: 24,
+                      ),
                       const SizedBox(height: 3),
                       Text(
                         label,
@@ -205,7 +208,9 @@ class MobileHubHeader extends StatelessWidget {
   final Widget? trailing;
 
   const MobileHubHeader({
-    required this.title, required this.subtitle, super.key,
+    required this.title,
+    required this.subtitle,
+    super.key,
     this.trailing,
   });
 
@@ -215,7 +220,7 @@ class MobileHubHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF130B28), Color(0xFF2A1060)],
+          colors: [Color(0xFFFF4FA3), Color(0xFFE92879)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -262,7 +267,8 @@ class MobileHubHeader extends StatelessWidget {
                     builder: (_) => const SignatureMobilesScreen(),
                   ),
                 ),
-                icon: const Icon(Icons.stars_rounded, color: Color(0xFFFFD600), size: 16),
+                icon: const Icon(Icons.stars_rounded,
+                    color: Colors.white, size: 16),
                 label: Text(
                   'Signature',
                   style: GoogleFonts.inter(
@@ -272,12 +278,13 @@ class MobileHubHeader extends StatelessWidget {
                   ),
                 ),
                 style: TextButton.styleFrom(
-                  backgroundColor: const Color(0xFFFF4FA3).withValues(alpha: 0.3),
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
-                    side: const BorderSide(color: Color(0xFFFF4FA3)),
+                    side: const BorderSide(color: Colors.white),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 ),
               ),
           ],

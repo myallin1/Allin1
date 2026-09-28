@@ -11,13 +11,13 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/signature_mobile_service.dart';
 
-const Color _bg = Color(0xFF131326);
-const Color _card = Color(0xFF1C1C36);
-const Color _gold = Color(0xFFFFD600);
+const Color _bg = Color(0xFFFFF4F8);
+const Color _card = Color(0xFFFFFFFF);
+const Color _gold = Color(0xFFF59E0B);
 const Color _pink = Color(0xFFFF4FA3);
-const Color _green = Color(0xFF00E676);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF8888AA);
+const Color _green = Color(0xFF10B981);
+const Color _text = Color(0xFF35101F);
+const Color _muted = Color(0xFF765060);
 
 class SignatureFeedbackDialog extends StatefulWidget {
   final String orderId;
@@ -29,17 +29,20 @@ class SignatureFeedbackDialog extends StatefulWidget {
     required this.productName,
   });
 
-  static Future<void> show(BuildContext context, {required String orderId, required String productName}) {
+  static Future<void> show(BuildContext context,
+      {required String orderId, required String productName}) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => SignatureFeedbackDialog(orderId: orderId, productName: productName),
+      builder: (_) =>
+          SignatureFeedbackDialog(orderId: orderId, productName: productName),
     );
   }
 
   @override
-  State<SignatureFeedbackDialog> createState() => _SignatureFeedbackDialogState();
+  State<SignatureFeedbackDialog> createState() =>
+      _SignatureFeedbackDialogState();
 }
 
 class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
@@ -84,7 +87,9 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not submit feedback: $e'), backgroundColor: Colors.red),
+        SnackBar(
+            content: Text('Could not submit feedback: $e'),
+            backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -145,7 +150,9 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
               return IconButton(
                 onPressed: () => setState(() => _selectedRating = star),
                 icon: Icon(
-                  star <= _selectedRating ? Icons.star_rounded : Icons.star_outline_rounded,
+                  star <= _selectedRating
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
                   color: _gold,
                   size: 38,
                 ),
@@ -198,7 +205,8 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
             maxLines: 2,
             style: GoogleFonts.inter(color: _text, fontSize: 13),
             decoration: InputDecoration(
-              hintText: 'Add a comment (e.g. "Amazing display and condition!")...',
+              hintText:
+                  'Add a comment (e.g. "Amazing display and condition!")...',
               hintStyle: GoogleFonts.inter(color: _muted, fontSize: 12),
               filled: true,
               fillColor: _card,
@@ -221,17 +229,20 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: _pink,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
               ),
               child: _isSubmitting
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
                     )
                   : Text(
                       'Submit Feedback',
-                      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.inter(
+                          fontSize: 14, fontWeight: FontWeight.w700),
                     ),
             ),
           ),

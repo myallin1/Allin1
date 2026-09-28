@@ -68,6 +68,9 @@ List<String> serviceRequestLabelsFor(String requestType) =>
 /// index-0 "waiting" label.
 String serviceRequestStatusLabel(String requestType, String status) {
   if (status == 'admin_review') return 'Team arranging a hero';
+  // Not a stage, so it has no index — without this it fell through to
+  // index 0 and a cancelled order read as still waiting.
+  if (status == 'cancelled') return 'Cancelled';
   final labels = serviceRequestLabelsFor(requestType);
   return labels[serviceRequestStatusIndex(status)];
 }
@@ -138,6 +141,8 @@ Color serviceRequestStatusColor(String status) {
       return const Color(0xFFFF4FA3); // pink
     case 'admin_review':
       return const Color(0xFFFF6D00); // deep orange
+    case 'cancelled':
+      return const Color(0xFFEF4444); // red
     case 'pending':
     default:
       return const Color(0xFF9999BB); // muted

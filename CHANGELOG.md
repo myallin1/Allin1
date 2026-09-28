@@ -2,9 +2,14 @@
 
 All notable changes to the Allin1 Super App are recorded here.
 
-## [Unreleased] - 2026-09-09
+## [Unreleased] - 2026-09-28
 
 ### Added
+- feat(mobiles) — Signature Allin1 Store: Curated new and used phones, certified accessories & spares with YouTube video previews, promo codes, and trade-in exchange discounts. Managed from Super Admin drawer via `AdminSignatureStoreScreen`.
+- feat(mobiles) — Used Phone Valuation Engine: Deterministic, AI-hallucination-free pricing model in `used_phone_valuation.dart` tuned for Erode market rates, retention curves, condition tiers, and damage deductions across 41 phone models.
+- feat(mobiles) — 4-Step Sell/Exchange Wizard: Model picker, condition assessment, photo capture with cropping, condition-wise price comparison, and Cloudinary image upload.
+- feat(admin) — Admin Auto-Evaluation (`AdminUsedPhoneEvaluator`): Automatically runs on the admin device via `AdminLiveAlertService` when an enquiry arrives, downloads photos, runs Gemini vision analysis, verifies price range, updates Firestore, and alerts admin.
+- feat(chitti) — Customer Chitti Announcement (`UsedPhoneCustomerChittiService`): Listens for verified phone valuations on customer devices, opens Chitti's floating overlay, and announces the confirmed market valuation with voice and action chips.
 - feat(ci) — Dual-engine fallback: when the Sonnet coder (`claude.yml`) fails on a dev-task issue/PR (known upstream `claude-code-action` bug #1720, confirmed via live run logs), it now automatically comments `@gemini please implement this instead` so `gemini_coder.yml`'s existing trigger picks up the same task — closing a gap where the loop silently went nowhere.
 - feat(admin) — "Approve & Release to Customers": the Development Monitor's test-build card now has an explicit, confirm-gated button that fires a new `promote-release.yml` workflow, publishing the approved build to `myallin1/Allin1-update-release` (the repo every live app's own update-checker reads) — previously nothing, automated or manual, ever pushed a build there, so customer auto-updates had no real path to ship.
 

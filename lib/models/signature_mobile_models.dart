@@ -52,6 +52,9 @@ class SignatureProduct {
   final List<String> highlights;
   final Map<String, dynamic> extraSpecs;
 
+  /// Optional product video (YouTube or a direct mp4 link) set by admin.
+  final String? videoUrl;
+
   const SignatureProduct({
     required this.id,
     required this.name,
@@ -73,6 +76,7 @@ class SignatureProduct {
     this.reviewCount = 24,
     this.highlights = const [],
     this.extraSpecs = const {},
+    this.videoUrl,
   });
 
   double get discountPercent =>
@@ -136,6 +140,7 @@ class SignatureProduct {
       reviewCount: (data['reviewCount'] as num?)?.toInt() ?? 10,
       highlights: highlightsList,
       extraSpecs: (data['extraSpecs'] as Map<String, dynamic>?) ?? {},
+      videoUrl: _nonEmpty(data['videoUrl']),
     );
   }
 
@@ -176,6 +181,7 @@ class SignatureProduct {
       'reviewCount': reviewCount,
       'highlights': highlights,
       'extraSpecs': extraSpecs,
+      if (videoUrl != null) 'videoUrl': videoUrl,
     };
   }
 }
@@ -251,6 +257,11 @@ class SignatureOrder {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// Promo applied at checkout, and the rupees it took off. Recorded so
+  /// the shop can check it before collecting payment.
+  final String? promoCode;
+  final double discount;
+
   const SignatureOrder({
     required this.orderId,
     required this.customerId,
@@ -271,6 +282,8 @@ class SignatureOrder {
     this.feedbackTags = const [],
     required this.createdAt,
     required this.updatedAt,
+    this.promoCode,
+    this.discount = 0.0,
   });
 
   factory SignatureOrder.fromFirestore(DocumentSnapshot doc) {
@@ -283,14 +296,15 @@ class SignatureOrder {
     List<SignatureOrderItem> itemList = [];
     if (rawItems is List) {
       itemList = rawItems
-          .map((i) => SignatureOrderItem.fromMap(Map<String, dynamic>.from(i as Map)))
+          .map((i) =>
+              SignatureOrderItem.fromMap(Map<String, dynamic>.from(i as Map)))
           .toList();
     }
 
-    SignatureDeliveryMode delMode =
-        (data['deliveryMode'] == 'store_pickup' || data['deliveryMode'] == 'pickup')
-            ? SignatureDeliveryMode.storePickup
-            : SignatureDeliveryMode.doorstep;
+    SignatureDeliveryMode delMode = (data['deliveryMode'] == 'store_pickup' ||
+            data['deliveryMode'] == 'pickup')
+        ? SignatureDeliveryMode.storePickup
+        : SignatureDeliveryMode.doorstep;
 
     SignatureOrderStatus orderStatus;
     switch ((data['status'] as String?)?.toLowerCase()) {
@@ -356,6 +370,8 @@ class SignatureOrder {
       feedbackTags: tagsList,
       createdAt: createdAt,
       updatedAt: updatedAt,
+      promoCode: _nonEmpty(data['promoCode']),
+      discount: (data['discount'] as num?)?.toDouble() ?? 0.0,
     );
   }
 
@@ -381,6 +397,130 @@ class SignatureOrder {
       'feedbackTags': feedbackTags,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
+      if (promoCode != null) 'promoCode': promoCode,
+      if (discount > 0) 'discount': discount,
     };
+  }
+}
+
+String? _nonEmpty(Object? v) {
+  final t = v?.toString().trim() ?? '';
+  return t.isEmpty ? null : t;
+}
+
+/// A promo banner on the Signature store, managed by admin.
+class SignatureOffer {
+  const SignatureOffer({
+    required this.id,
+    required this.title,
+    this.subtitle = '',
+    this.imageUrl,
+    this.promoCode,
+    this.active = true,
+    this.sortOrder = 0,
+  });
+
+  final String id;
+  final String title;
+  final String subtitle;
+  final String? imageUrl;
+
+  /// Shown on the banner so the customer knows what to type at checkout.
+  final String? promoCode;
+  final bool active;
+  final int sortOrder;
+
+  factory SignatureOffer.fromMap(String id, Map<String, dynamic> d) =>
+      SignatureOffer(
+        id: id,
+        title: (d['title'] as String?)?.trim() ?? '',
+        subtitle: (d['subtitle'] as String?)?.trim() ?? '',
+        imageUrl: _nonEmpty(d['imageUrl']),
+        promoCode: _nonEmpty(d['promoCode'])?.toUpperCase(),
+        active: (d['active'] as bool?) ?? true,
+        sortOrder: (d['sortOrder'] as num?)?.toInt() ?? 0,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'title': title,
+        'subtitle': subtitle,
+        if (imageUrl != null) 'imageUrl': imageUrl,
+        if (promoCode != null) 'promoCode': promoCode,
+        'active': active,
+        'sortOrder': sortOrder,
+      };
+}
+
+/// A checkout promo code. The document id IS the code (upper-case), so a
+/// customer can only fetch a code they already know — the collection is
+/// never listable from the customer app.
+class SignaturePromoCode {
+  const SignaturePromoCode({
+    required this.code,
+    required this.isPercent,
+    required this.value,
+    this.minOrder = 0,
+    this.maxDiscount,
+    this.active = true,
+    this.expiresAt,
+    this.description = '',
+  });
+
+  final String code;
+
+  /// true: [value] is a percentage; false: flat rupees.
+  final bool isPercent;
+  final double value;
+  final double minOrder;
+
+  /// Cap for percentage codes.
+  final double? maxDiscount;
+  final bool active;
+  final DateTime? expiresAt;
+  final String description;
+
+  factory SignaturePromoCode.fromMap(String code, Map<String, dynamic> d) {
+    final exp = d['expiresAt'];
+    return SignaturePromoCode(
+      code: code.toUpperCase(),
+      isPercent: (d['type'] as String?) != 'flat',
+      value: (d['value'] as num?)?.toDouble() ?? 0,
+      minOrder: (d['minOrder'] as num?)?.toDouble() ?? 0,
+      maxDiscount: (d['maxDiscount'] as num?)?.toDouble(),
+      active: (d['active'] as bool?) ?? true,
+      expiresAt: exp is Timestamp ? exp.toDate() : null,
+      description: (d['description'] as String?)?.trim() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        'type': isPercent ? 'percent' : 'flat',
+        'value': value,
+        'minOrder': minOrder,
+        if (maxDiscount != null) 'maxDiscount': maxDiscount,
+        'active': active,
+        if (expiresAt != null) 'expiresAt': Timestamp.fromDate(expiresAt!),
+        'description': description,
+      };
+
+  /// Why this code cannot be used on [subtotal] right now, or null if it can.
+  String? rejectReason(double subtotal, {DateTime? now}) {
+    if (!active) return 'This code is no longer active';
+    if (expiresAt != null && (now ?? DateTime.now()).isAfter(expiresAt!)) {
+      return 'This code has expired';
+    }
+    if (subtotal < minOrder) {
+      return 'Add items worth ₹${minOrder.toStringAsFixed(0)} to use this code';
+    }
+    if (value <= 0) return 'This code has no discount';
+    return null;
+  }
+
+  /// Rupees off [subtotal]; never more than the subtotal itself.
+  double discountFor(double subtotal) {
+    var d = isPercent ? subtotal * value / 100 : value;
+    if (isPercent && maxDiscount != null && d > maxDiscount!) d = maxDiscount!;
+    if (d > subtotal) d = subtotal;
+    return d.roundToDouble();
   }
 }

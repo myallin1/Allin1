@@ -890,3 +890,50 @@ Under NO circumstances may any agent begin writing, editing, or deleting code im
   uses it gets Home/Work/Other chips and a "Save address" button with no
   per-screen change. The section renders nothing until there is an
   address to show, so existing layouts are unchanged.
+
+## 23. Mobile Hub: Signature Store & Used-Phone Evaluation (Sep 2026)
+
+- **Signature store data** (`SignatureMobileService`): `signature_mobile_products`,
+  `signature_orders`, `signature_offers`, `signature_promo_codes`. All four
+  have `firestore.rules` blocks — before Sep 2026 none existed and every
+  order write was silently denied. Admin runs all four from
+  `AdminSignatureStoreScreen` (super-admin drawer → "Signature Allin1 Store").
+- **The store shows the built-in starter catalog only while
+  `signature_mobile_products` is EMPTY.** The admin "Import starter
+  catalog" button copies it into Firestore first; adding one product
+  without importing makes every starter item disappear at once.
+- **Orders are always created `paymentStatus: 'pending'`** — no payment
+  gateway runs client-side, and the rule rejects a client-set `paid`.
+  Admin marks payment received. Customers may only add
+  rating/feedback afterwards.
+- **Promo codes: doc id IS the code (upper-case).** Customers may `get`
+  a code they typed but never `list` the collection. Discount math lives
+  in `SignaturePromoCode.discountFor/rejectReason` and is re-checked on
+  every checkout rebuild; the order records `promoCode` + `discount` so
+  the shop verifies before collecting.
+- **Used-phone price = `used_phone_valuation.dart`, never the AI.**
+  Launch price → storage tier → age retention → brand retention →
+  condition grade → damage/accessory factors → ±band. Tuned against
+  Erode market prices; `test/used_phone_valuation_test.dart` pins the
+  ballpark. Update `kUsedPhoneCatalog` as models launch.
+- **The vision model only reports what it SEES**
+  (`phone_condition_vision_service.dart` → screen/body/model-match/grade
+  as strict JSON). Its findings can LOWER the grade or ADD a deduction,
+  never raise the price. It uses Chitti's key resolution
+  (`resolveBackendDirect(needsVision: true)`), so it only runs where a
+  vision key exists; otherwise the wizard says "Estimated from your
+  answers" and still submits the photos.
+- **Sell/exchange requests stay `electronics_service` enquiries**
+  (`intent: sell_used_mobile | exchange_used_mobile`) carrying
+  `estimateMin/Max`, `ai*` findings and front/back photo URLs.
+- **Admin auto-evaluation** (`admin_used_phone_evaluator.dart` triggered from
+  `admin_live_alert_service.dart`): runs in the foreground service on the
+  admin device. Downloads front/back photos, runs Gemini vision verification,
+  calculates verified valuation range, updates `service_requests/{id}` with
+  `adminAutoEvaluated: true` & `adminVerifiedMin/Max`, and posts a
+  `used_phone_verified` notification to the customer.
+- **Customer Chitti notification** (`used_phone_customer_chitti_service.dart`):
+  listens on customer notifications feed. When `used_phone_verified` arrives,
+  Chitti opens the overlay bubble (`announceAssistantMessage`) and informs
+  the customer in Tamil & English ("Unga phone market-la ₹X–₹Y varai pogum")
+  with spoken TTS and action chips.

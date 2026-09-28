@@ -16,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/service_request_model.dart';
 import '../services/service_request_service.dart';
 import '../utils/service_request_labels.dart';
+import '../widgets/status_badge.dart';
 import '../widgets/cancellation_reason_sheet.dart';
 import '../widgets/delivery_challan_card.dart';
 import '../widgets/estimate_approval_card.dart';
@@ -37,7 +38,9 @@ class ServiceRequestTrackingScreen extends StatelessWidget {
   final String requestId;
   final String requestType;
   const ServiceRequestTrackingScreen({
-    required this.requestId, required this.requestType, super.key,
+    required this.requestId,
+    required this.requestType,
+    super.key,
   });
 
   @override
@@ -48,20 +51,26 @@ class ServiceRequestTrackingScreen extends StatelessWidget {
         backgroundColor: _kBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _kText, size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              color: _kText, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Track Request', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 18)),
+        title: Text('Track Request',
+            style: GoogleFonts.outfit(
+                color: _kText, fontWeight: FontWeight.w800, fontSize: 18)),
         centerTitle: true,
       ),
       body: StreamBuilder<ServiceRequestModel?>(
         stream: ServiceRequestService().streamRequest(requestId),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: _kPink));
+            return const Center(
+                child: CircularProgressIndicator(color: _kPink));
           }
           if (!snapshot.hasData || snapshot.data == null) {
-            return const Center(child: Text('Request not found.', style: TextStyle(color: _kMuted)));
+            return const Center(
+                child: Text('Request not found.',
+                    style: TextStyle(color: _kMuted)));
           }
 
           final model = snapshot.data!;
@@ -127,153 +136,172 @@ class ServiceRequestTrackingScreen extends StatelessWidget {
     required ServiceRequestModel requestModel,
   }) {
     final labels = serviceRequestLabelsFor(requestType);
+    // 'cancelled' has no stage index, so it maps to 0 — without this
+    // gate the stepper read "waiting" and Cancel stayed on screen.
+    final isCancelled = requestModel.status == 'cancelled';
     return SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DeliveryChallanCard(request: requestModel),
-                // FIX (Aug 20 2026 audit HIGH-3 — estimate deadlock):
-                // the hero's "Start" action is gated on
-                // estimateApprovedByCustomer == true (see
-                // _ServiceRequestStatusCard in hero_home_screen.dart),
-                // but the ONLY customer approve/negotiate UI lived in
-                // hero_booking_tracking_screen.dart — so food/grocery
-                // orders tracking here deadlocked at 'hero_assigned'
-                // forever. Show the shared EstimateApprovalCard whenever
-                // an unapproved estimate is outstanding.
-                if (requestModel.status == 'hero_assigned' &&
-                    requestModel.estimatedAmount != null &&
-                    requestModel.estimateApprovedByCustomer != true)
-                  EstimateApprovalCard(
-                    requestId: requestModel.requestId,
-                    amount: requestModel.estimatedAmount!.toDouble(),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DeliveryChallanCard(request: requestModel),
+          // FIX (Aug 20 2026 audit HIGH-3 — estimate deadlock):
+          // the hero's "Start" action is gated on
+          // estimateApprovedByCustomer == true (see
+          // _ServiceRequestStatusCard in hero_home_screen.dart),
+          // but the ONLY customer approve/negotiate UI lived in
+          // hero_booking_tracking_screen.dart — so food/grocery
+          // orders tracking here deadlocked at 'hero_assigned'
+          // forever. Show the shared EstimateApprovalCard whenever
+          // an unapproved estimate is outstanding.
+          if (requestModel.status == 'hero_assigned' &&
+              requestModel.estimatedAmount != null &&
+              requestModel.estimateApprovedByCustomer != true)
+            EstimateApprovalCard(
+              requestId: requestModel.requestId,
+              amount: requestModel.estimatedAmount!.toDouble(),
+            ),
+          if (isCancelled) const CancelledRequestBanner(),
+          if (isAdminReview && !isCancelled)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+              ),
+              child: const Text(
+                'Our team is personally arranging a Hero for you — this may take a little longer than usual.',
+                style: TextStyle(
+                    color: Colors.orange,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600),
+              ),
+            ),
+          if (heroName != null && heroName.isNotEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(
+                color: _kSurface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _kBorder),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: _kPink.withValues(alpha: 0.15),
+                    child: Text(
+                        heroName.isNotEmpty ? heroName[0].toUpperCase() : 'H',
+                        style: const TextStyle(
+                            color: _kPink, fontWeight: FontWeight.w800)),
                   ),
-                if (isAdminReview)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
-                    ),
-                    child: const Text(
-                      'Our team is personally arranging a Hero for you — this may take a little longer than usual.',
-                      style: TextStyle(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                if (heroName != null && heroName.isNotEmpty)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(
-                      color: _kSurface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: _kBorder),
-                    ),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 22,
-                          backgroundColor: _kPink.withValues(alpha: 0.15),
-                          child: Text(heroName.isNotEmpty ? heroName[0].toUpperCase() : 'H', style: const TextStyle(color: _kPink, fontWeight: FontWeight.w800)),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(heroName, style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 14)),
-                              const Text('Your assigned Hero', style: TextStyle(color: _kMuted, fontSize: 11)),
-                            ],
-                          ),
-                        ),
-                        if (heroPhone != null && heroPhone.isNotEmpty)
-                          IconButton(
-                            onPressed: () async {
-                              final uri = Uri.parse('tel:$heroPhone');
-                              if (await canLaunchUrl(uri)) await launchUrl(uri);
-                            },
-                            icon: const Icon(Icons.call_rounded, color: _kGreen),
-                          ),
-                      ],
-                    ),
-                  ),
-                // FIX (Sep 6 2026 — hero app end-to-end audit): this
-                // screen is the "Single shared tracking screen for all
-                // 4 request categories" per the file header, but had NO
-                // rating prompt at all — hero_booking_tracking_screen.dart
-                // (a separate screen) has one, this one never did. Net
-                // effect: every custom order, food order, grocery order,
-                // NJ Tech/mobile service, and any skill-trade booking
-                // that routes through THIS screen left the hero
-                // permanently unrated — no in-app path ever asked. Same
-                // gate hero_booking_tracking_screen.dart uses.
-                if (requestModel.status == 'completed' &&
-                    requestModel.paymentStatus == 'paid' &&
-                    requestModel.customerRating == null)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(
-                      color: _kSurface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: _kBorder),
-                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Rate your Hero',
-                          style: GoogleFonts.outfit(
-                              color: _kText, fontSize: 14, fontWeight: FontWeight.w700,),
-                        ),
-                        const SizedBox(height: 10),
-                        RatingFeedbackSheet(
-                          completionCollection: 'service_requests',
-                          docId: requestModel.requestId,
-                          rateeCollection:
-                              requestModel.assignedHeroId != null ? 'heroes' : null,
-                          rateeId: requestModel.assignedHeroId,
-                          onSubmitted: (_) {},
-                        ),
+                        Text(heroName,
+                            style: GoogleFonts.outfit(
+                                color: _kText,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14)),
+                        const Text('Your assigned Hero',
+                            style: TextStyle(color: _kMuted, fontSize: 11)),
                       ],
                     ),
                   ),
-                _StatusStepper(labels: labels, currentIndex: currentIndex),
-                // FIX (Sep 6 2026 — hero app end-to-end audit): this
-                // screen had no cancel action at all. Mirrors
-                // hero_booking_tracking_screen.dart's own cancel gate
-                // exactly (same reason sheet, same cutoff) rather than
-                // inventing a new policy — cancellable only through
-                // 'hero_assigned' (currentIndex <= 1); once the hero has
-                // actually started, self-cancel is no longer offered,
-                // same as every other flow in this app.
-                if (currentIndex <= 1) ...[
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _confirmAndCancel(context, requestId),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: const BorderSide(color: Colors.red),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: const Text('Cancel Request'),
+                  if (heroPhone != null && heroPhone.isNotEmpty)
+                    IconButton(
+                      onPressed: () async {
+                        final uri = Uri.parse('tel:$heroPhone');
+                        if (await canLaunchUrl(uri)) await launchUrl(uri);
+                      },
+                      icon: const Icon(Icons.call_rounded, color: _kGreen),
+                    ),
+                ],
+              ),
+            ),
+          // FIX (Sep 6 2026 — hero app end-to-end audit): this
+          // screen is the "Single shared tracking screen for all
+          // 4 request categories" per the file header, but had NO
+          // rating prompt at all — hero_booking_tracking_screen.dart
+          // (a separate screen) has one, this one never did. Net
+          // effect: every custom order, food order, grocery order,
+          // NJ Tech/mobile service, and any skill-trade booking
+          // that routes through THIS screen left the hero
+          // permanently unrated — no in-app path ever asked. Same
+          // gate hero_booking_tracking_screen.dart uses.
+          if (requestModel.status == 'completed' &&
+              requestModel.paymentStatus == 'paid' &&
+              requestModel.customerRating == null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(
+                color: _kSurface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _kBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Rate your Hero',
+                    style: GoogleFonts.outfit(
+                      color: _kText,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  RatingFeedbackSheet(
+                    completionCollection: 'service_requests',
+                    docId: requestModel.requestId,
+                    rateeCollection:
+                        requestModel.assignedHeroId != null ? 'heroes' : null,
+                    rateeId: requestModel.assignedHeroId,
+                    onSubmitted: (_) {},
+                  ),
                 ],
-              ],
+              ),
             ),
-          );
+          if (!isCancelled)
+            _StatusStepper(labels: labels, currentIndex: currentIndex),
+          // FIX (Sep 6 2026 — hero app end-to-end audit): this
+          // screen had no cancel action at all. Mirrors
+          // hero_booking_tracking_screen.dart's own cancel gate
+          // exactly (same reason sheet, same cutoff) rather than
+          // inventing a new policy — cancellable only through
+          // 'hero_assigned' (currentIndex <= 1); once the hero has
+          // actually started, self-cancel is no longer offered,
+          // same as every other flow in this app.
+          if (!isCancelled && currentIndex <= 1) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => _confirmAndCancel(context, requestId),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red,
+                  side: const BorderSide(color: Colors.red),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text('Cancel Request'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Future<void> _confirmAndCancel(BuildContext context, String requestId) async {
@@ -281,7 +309,8 @@ class ServiceRequestTrackingScreen extends StatelessWidget {
     if (reason == null || !context.mounted) return;
 
     try {
-      await ServiceRequestService().cancelServiceRequest(requestId, reason: reason);
+      await ServiceRequestService()
+          .cancelServiceRequest(requestId, reason: reason);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Request cancelled.')),
@@ -291,7 +320,9 @@ class ServiceRequestTrackingScreen extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not cancel: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Could not cancel: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -341,7 +372,8 @@ class _StatusStepper extends StatelessWidget {
                   child: Text(
                     labels[i],
                     style: GoogleFonts.outfit(
-                      color: isCurrent ? _kText : (isCompleted ? _kText : _kMuted),
+                      color:
+                          isCurrent ? _kText : (isCompleted ? _kText : _kMuted),
                       fontSize: 14,
                       fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
                     ),

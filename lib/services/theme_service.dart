@@ -436,12 +436,16 @@ class AppBrandTheme {
         indicatorColor: secondary.withValues(alpha: 0.25),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            color: states.contains(WidgetState.selected) ? primary : const Color(0xFF9999BB),
+            color: states.contains(WidgetState.selected)
+                ? primary
+                : const Color(0xFF9999BB),
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
-            color: states.contains(WidgetState.selected) ? primary : const Color(0xFF9999BB),
+            color: states.contains(WidgetState.selected)
+                ? primary
+                : const Color(0xFF9999BB),
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w700
                 : FontWeight.w500,
@@ -528,12 +532,22 @@ class MulticolorTheme {
       extensions: <ThemeExtension<dynamic>>[
         const AppBrandGradients(
           primary: LinearGradient(
-            colors: [Color(0xFFFF6B35), Color(0xFFFFC900), Color(0xFF4FD1C5), Color(0xFF6C63FF)],
+            colors: [
+              Color(0xFFFF6B35),
+              Color(0xFFFFC900),
+              Color(0xFF4FD1C5),
+              Color(0xFF6C63FF)
+            ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           hero: LinearGradient(
-            colors: [Color(0xFF6C63FF), Color(0xFF4FD1C5), Color(0xFFFFC900), Color(0xFFFF6B35)],
+            colors: [
+              Color(0xFF6C63FF),
+              Color(0xFF4FD1C5),
+              Color(0xFFFFC900),
+              Color(0xFFFF6B35)
+            ],
             begin: Alignment.topCenter,
             end: Alignment.bottomRight,
           ),
@@ -582,7 +596,7 @@ class ThemeService extends ChangeNotifier {
   String get themeKey => _themeKey;
 
   static const String _iconPrefsKey = 'customer_icon_theme_key';
-  
+
   // User requested 'pink_white_3d' to be the default icon theme
   String _iconThemeKey = 'pink_white_3d';
   String get iconThemeKey => _iconThemeKey;
@@ -648,25 +662,20 @@ class ThemeService extends ChangeNotifier {
   Future<void> _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
     final savedTheme = prefs.getString(_prefsKey);
-    if (savedTheme == null) {
-      return;
+    // No early return when savedTheme is null: a customer who only ever
+    // changed the ICON theme has no color key saved, and returning here
+    // dropped their icon choice on every restart.
+    if (savedTheme != null) {
+      // Map old 2-theme keys forward so existing installs keep a sensible
+      // equivalent instead of silently resetting.
+      _themeKey = switch (savedTheme) {
+        'nj_tech' => 'pink_white',
+        'purple' => 'dark_purple',
+        _ when themeKeys.contains(savedTheme) => savedTheme,
+        _ => _themeKey,
+      };
     }
 
-    // Map old 2-theme keys forward so existing installs keep a sensible
-    // equivalent instead of silently resetting.
-    final resolved = switch (savedTheme) {
-      'nj_tech' => 'pink_white',
-      'purple' => 'dark_purple',
-      _ when themeKeys.contains(savedTheme) => savedTheme,
-      _ => _themeKey,
-    };
-
-    if (resolved == _themeKey) {
-      // Don't return early; we still need to load icon theme
-    } else {
-      _themeKey = resolved;
-    }
-    
     final savedIconTheme = prefs.getString(_iconPrefsKey);
     if (savedIconTheme != null) {
       _iconThemeKey = savedIconTheme;

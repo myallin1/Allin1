@@ -78,6 +78,7 @@ import 'services/share_intent_platform_stub.dart'
 import 'services/shared_location_inbox.dart';
 import 'services/soundbox_easter_egg_service.dart';
 import 'services/theme_service.dart';
+import 'services/used_phone_customer_chitti_service.dart';
 import 'widgets/chitti_first_touch_greeter.dart';
 import 'widgets/migration_notice_overlay.dart';
 
@@ -499,6 +500,7 @@ void main() async {
       // comment) so a Firestore hiccup here can never lock out a
       // healthy app.
       MigrationGateService.instance.start();
+      UsedPhoneCustomerChittiService.instance.start();
     },
   );
 }

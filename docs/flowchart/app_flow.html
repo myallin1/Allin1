@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Allin1 System Flow</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --pink: #E91E63; --pink-soft: #FCE4EC; --bg: #FFF7FA; --surface: #FFFFFF;
+    --text: #2A1A22; --muted: #7A6570; --border: #F1D3DF;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --pink: #FF5C93; --pink-soft: #3A1F2B; --bg: #16100F; --surface: #221A1D;
+      --text: #F5E9EE; --muted: #B79DA8; --border: #3D2C33;
+    }
+  }
+  :root[data-theme="dark"] {
+    --pink: #FF5C93; --pink-soft: #3A1F2B; --bg: #16100F; --surface: #221A1D;
+    --text: #F5E9EE; --muted: #B79DA8; --border: #3D2C33;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 20px 16px 8px; max-width: 1400px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 22px; }
+  h1 span { color: var(--pink); }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  nav { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px;
+    max-width: 1400px; margin: 0 auto; scrollbar-width: thin; }
+  nav button { flex: none; border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); padding: 8px 14px; border-radius: 999px; cursor: pointer; font-size: 13px; }
+  nav button.active { background: var(--pink); color: #fff; border-color: var(--pink); }
+  main { max-width: 1400px; margin: 0 auto; padding: 0 16px 32px; display: grid;
+    grid-template-columns: 1fr 320px; gap: 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 16px; }
+  .diagram { overflow: auto; min-height: 400px; }
+  .diagram h2 { margin: 0 0 4px; font-size: 17px; }
+  .diagram p.desc { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .mermaid { display: flex; justify-content: center; }
+  .mermaid svg { max-width: 100%; height: auto; }
+  .mermaid .node { cursor: pointer; }
+  .mermaid .flowchart-link { stroke: var(--muted) !important; }
+  .mermaid marker path { fill: var(--muted) !important; stroke: var(--muted) !important; }
+  .mermaid .edgeLabel, .mermaid .edgeLabel p { background: var(--surface) !important; color: var(--text) !important; }
+  .mermaid .cluster rect { fill: var(--pink-soft) !important; stroke: var(--border) !important; }
+  .mermaid .cluster-label, .mermaid .cluster-label span { color: var(--text) !important; }
+  aside h3 { margin: 0 0 8px; font-size: 15px; color: var(--pink); }
+  aside .detail { font-size: 13px; line-height: 1.55; }
+  aside code { background: var(--pink-soft); padding: 1px 5px; border-radius: 6px; font-size: 12px; word-break: break-all; }
+  .legend { margin-top: 16px; font-size: 12px; color: var(--muted); }
+  .legend div { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--border); }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 8px; }
+  .toolbar button { border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 10px; padding: 4px 10px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>Allin1</span> Super App — Workflow &amp; Backend Flow</h1>
+  <div class="sub">Customer · Hero · Seller · Admin apps + Firebase backend. Oru box-a click pannunga — right side-la athoda code file &amp; details varum.</div>
+</header>
+<nav id="tabs"></nav>
+<main>
+  <section class="card diagram">
+    <div class="toolbar">
+      <button onclick="zoom(1.2)">＋</button><button onclick="zoom(1/1.2)">－</button><button onclick="zoom(0)">Reset</button>
+    </div>
+    <h2 id="dTitle"></h2>
+    <p class="desc" id="dDesc"></p>
+    <div id="dBox"></div>
+  </section>
+  <aside class="card">
+    <h3 id="iTitle">Details</h3>
+    <div class="detail" id="iBody">Diagram-la ethavathu oru box-a click pannunga.</div>
+    <div class="legend">
+      <div><span class="sw" style="background:#FCE4EC"></span>App screen / user action</div>
+      <div><span class="sw" style="background:#E3F2FD"></span>Firestore (permanent data)</div>
+      <div><span class="sw" style="background:#FFF3E0"></span>Realtime DB (live pings / location)</div>
+      <div><span class="sw" style="background:#E8F5E9"></span>Service / external API</div>
+      <div><span class="sw" style="background:#EDE7F6"></span>Admin action</div>
+    </div>
+  </aside>
+</main>
+
+<script>
+const CLASSDEFS = `
+classDef app fill:#FCE4EC,stroke:#E91E63,color:#2A1A22;
+classDef fs fill:#E3F2FD,stroke:#1E88E5,color:#0D2A45;
+classDef rt fill:#FFF3E0,stroke:#FB8C00,color:#4A2A00;
+classDef ext fill:#E8F5E9,stroke:#43A047,color:#12351A;
+classDef adm fill:#EDE7F6,stroke:#7E57C2,color:#261A40;
+classDef end1 fill:#fff,stroke:#999,color:#333,stroke-dasharray:4 3;
+`;
+
+// Node details: id -> [title, html]
+const INFO = {
+  // overview
+  CUS: ['Customer App', 'Entry: <code>lib/main_customer.dart</code> → <code>DashboardScreen</code>. Rides, Food, Grocery, Custom order, Hero booking, Meat, Mobiles, SOS, Chitti AI, Rewards.'],
+  HERO: ['Hero App (delivery / rider / skilled)', 'Entry: <code>lib/main_hero.dart</code> → Login → Register → Pending (KYC) → <code>hero_home_screen.dart</code>. Receives ride &amp; service pings, 90s window.'],
+  SEL: ['Seller App', 'Entry: <code>lib/main_seller.dart</code> → Onboarding (vertical picker: food / grocery / meat / mobile / electronics) → Pending → <code>SellerDashboardScreen</code>.'],
+  ADM: ['Admin App', 'Entry: <code>lib/main_admin.dart</code> → <code>SuperAdminHomeScreen</code>. Approvals, dispatch, tracking, payments, error logs, AI Dev Studio. Alerts via client-side foreground service (no Cloud Functions).'],
+  AUTH: ['Firebase Auth', 'Phone / Google login. Admin role from custom claim — <code>backend-admin/setAdminClaim.js</code>.'],
+  FS: ['Cloud Firestore', 'Permanent data: <code>users</code>, <code>heroes</code>, <code>heroes_pending</code>, <code>sellers</code>, <code>rides</code>, <code>service_requests</code>, <code>wallet_transactions</code>, <code>hero_wallets</code>, <code>payment_orders</code>, <code>sos_alerts</code>, <code>gift_coupons</code>, <code>app_error_reports</code>… Rules: <code>firestore.rules</code>.'],
+  RT: ['Realtime Database', 'Live/transient: <code>online_heroes</code>, <code>hero_pings</code>, <code>hero_service_pings</code>, <code>seller_pings</code>, <code>active_ride_requests</code>, <code>active_rides</code>, <code>active_service_requests</code>, <code>live_locations</code>, <code>active_calls</code>. Rules: <code>database.rules.json</code>. Completed pinnadi Firestore-ku fold panni RTDB node delete aagum.'],
+  CF: ['Cloud Functions (limited)', '<code>functions/</code>: PhonePe create/webhook/status, gift coupon redeem/scratch, device fingerprint. Notify-admin functions are <b>dormant</b> — Spark plan decision (AGENTS.md §9).'],
+  CLD: ['Cloudinary', 'Image uploads (KYC docs, selfies, menu, banners) — <code>cloudinary_upload_service.dart</code>.'],
+  AI: ['Chitti / Guru AI', 'Gemini, DeepSeek, Qwen APIs — <code>lib/services/chitti/</code>, <code>gemini_api_service.dart</code>, <code>deepseek_api_service.dart</code>. Reads served from device cache via <code>ChittiLocalRead</code>.'],
+  PP: ['PhonePe', 'Payment gateway. Only server webhook marks paid.'],
+  MAP: ['Maps', 'Ola Maps / OSM — <code>ola_maps_provider.dart</code>, <code>osm_provider.dart</code>, <code>location_service.dart</code>.'],
+  FCM: ['FCM + Local Notifications', 'Hero alarm tone (<code>ride_alert.mp3</code>, ALARM stream), VIEW / ACCEPT / MINIMIZE actions — <code>hero_ride_notification_service.dart</code>.'],
+  DRIVE: ['Google Drive backup', 'Customer chat/memory backup to Drive <code>appDataFolder</code> (no wallet, no keys) — <code>ChittiBackupService</code>.'],
+  HOST: ['Firebase Hosting / Vercel', 'Web/PWA builds for customer, hero, seller, admin — <code>firebase.json</code>, <code>deploy_web.ps1</code>.'],
+
+  // ride
+  R1: ['Book ride', '<code>bike_booking_screen.dart</code> — pickup/drop, fare from <code>fare_rates.dart</code> / <code>ride_catalog.dart</code>.'],
+  R2: ['rides doc created', 'Firestore <code>rides/{id}</code> status <code>searching</code>.'],
+  R3: ['Find nearby heroes', '<code>ride_search_screen.dart</code> reads RTDB <code>online_heroes</code>, sorts by distance.'],
+  R4: ['Sequential ping', 'Writes <code>hero_pings/{heroId}</code> + <code>active_ride_requests</code>, status <code>pinging</code>. 90s window.'],
+  R5: ['Hero popup', '<code>_PingCountdownDialog</code> in <code>hero_home_screen.dart</code>: ACCEPT / MINIMIZE / REJECT. Minimize keeps ping alive.'],
+  R6: ['Atomic accept', 'Transaction on <code>rides/{id}</code> → <code>accepted</code>; <code>active_rides</code> created.'],
+  R7: ['Next hero / timeout', 'Reject or expiry → next hero. No one → <code>timeout</code>. Admin can dispatch manually (<code>admin_ride_dispatch_service.dart</code>).'],
+  R8: ['Live tracking', 'Hero writes <code>live_locations/{heroId}</code>; customer on <code>ride_tracking_screen.dart</code>. Status: <code>arrived</code> → <code>in_progress</code>.'],
+  R9: ['Complete + pay', '<code>completed</code> → payment (cash / UPI QR <code>hero_payment_qr_screen.dart</code> / wallet) → <code>paid</code>. Commission to hero wallet.'],
+  R10: ['Cancel / Dispute', 'Status <code>cancelled</code> or <code>dispute</code>; logged in <code>cancellation_analytics</code>.'],
+
+  // service
+  S1: ['Create order', '4 types: Hero Booking, Custom Order, Custom Food, Grocery (+ Meat). <code>ServiceRequestService.createServiceRequest</code>.'],
+  S2: ['service_requests doc', 'Firestore, status <code>pending</code>. Admin live listener fires a local alert.'],
+  S3: ['Seller involved?', 'Food / grocery / meat orders go to a seller first (<code>seller_pings</code>). Hero booking goes straight to broadcast.'],
+  S4: ['Seller stages', '<code>sellerStage</code>: new → accepted → preparing → ready → delivery_requested (<code>advanceSellerStage</code>).'],
+  S5: ['Broadcast to ALL eligible heroes', '<code>hero_service_pings</code> + <code>active_service_requests</code>. Expiry <code>kServiceRequestPingExpirySeconds = 90</code>. Skill filter via <code>hero_service_access.dart</code>.'],
+  S6: ['Atomic accept', '<code>acceptServiceRequest</code> transaction → <code>hero_assigned</code>. First hero wins.'],
+  S7: ['No one accepted', '<code>markTimeoutIfStillPending</code> → escalate (<code>rebroadcastForEscalation</code>) or admin assigns (<code>adminAssignHero</code>).'],
+  S8: ['Progress', 'hero_assigned → in_progress → nearing_completion (<code>advanceStatus</code>, <code>kServiceRequestAdvanceOrder</code>). Estimate: <code>setEstimatedAmount</code> → customer approve/reject.'],
+  S9: ['Complete', '<code>completeWithFinalAmount</code>; RTDB node folded into Firestore and deleted; seller credited (<code>_completeAndCreditSeller</code>).'],
+  S10: ['Payment', '<code>service_request_payment_screen.dart</code> → <code>markServiceRequestPaid</code> / <code>markServiceRequestPaymentReceived</code>. Coupon optional.'],
+  S11: ['Admin review', 'Status <code>admin_review</code> for disputes / mismatches.'],
+  S12: ['Cancel / release', '<code>cancelServiceRequest</code>, <code>releaseServiceRequest</code> (hero gives up → back to broadcast).'],
+
+  // onboarding
+  O1: ['Hero register', '<code>hero_register</code> / <code>hero_document_screen.dart</code>, selfie via <code>selfie_capture_screen.dart</code>. Docs to Cloudinary.'],
+  O2: ['heroes_pending', 'Firestore doc; hero sees <code>HeroPendingScreen</code>.'],
+  O3: ['KYC gate', 'Required: selfieUrl, aadhaarDocUrl, panDocUrl, licenseDocUrl, name, phone. Mirrored in <code>hero_approvals_screen.dart</code> and <code>AdminKycWriteService.approveHero</code>.'],
+  O4: ['Approved', 'Moved to <code>heroes</code>; hero app opens home; goes online → <code>online_heroes</code>.'],
+  O5: ['Rejected / missing docs', 'Stays pending with reason; hero re-uploads.'],
+  O6: ['Seller onboarding', '<code>seller_vertical_picker_screen.dart</code> → vertical-specific onboarding → <code>sellers</code> (pending).'],
+  O7: ['Seller approval', '<code>admin_seller_approval_screen.dart</code> → approved → menu builder / dashboard.'],
+  O8: ['AI KYC check', '<code>admin_kyc_vision_service.dart</code> reads documents with vision AI to help admin.'],
+
+  // payment
+  P1: ['Customer pays online', '<code>phonepe_checkout_screen.dart</code> / <code>PhonePePaymentService</code>.'],
+  P2: ['phonepeCreateOrder', 'Cloud Function returns checkout URL, creates <code>payment_orders/{txnId}</code> = created.'],
+  P3: ['PhonePe WebView', 'Customer pays. App does NOT trust the WebView result.'],
+  P4: ['phonepeWebhook', 'Server verifies and sets <code>payment_orders</code> status paid / failed.'],
+  P5: ['App stream', 'App listens to <code>payment_orders/{txnId}</code>; closes WebView when status flips.'],
+  P6: ['Reconcile', '<code>phonepeCheckStatus</code> fallback if webhook is late. Admin: <code>admin_payment_reconciliation_screen.dart</code>.'],
+  P7: ['Wallet / coins', '<code>wallet_transactions</code>, <code>hero_wallets</code>, <code>coin_transactions</code>. Wallet stays server-authoritative.'],
+  P8: ['Hero payout / withdrawal', '<code>withdrawal_requests</code>, <code>admin_wallet_approvals_screen.dart</code>, <code>admin_hero_earnings_screen.dart</code>.'],
+  P9: ['Seller payout', '<code>admin_seller_payouts_screen.dart</code>, commission from <code>commission_settings_screen.dart</code>.'],
+  P10: ['Cash / UPI QR', 'Hero collects; <code>hero_payment_qr_service.dart</code>; usage fee ledger (<code>usage_fee_ledger_screen.dart</code>).'],
+
+  // sos
+  X1: ['Customer SOS', '<code>sos_screen.dart</code> writes <code>sos_alerts</code> (status active) with location + phone. Offline mesh fallback: <code>offline_sos_mesh_service.dart</code>.'],
+  X2: ['Responders within 5km', 'Emergency-responder heroes get overlay (<code>hero_home_screen.dart</code>). KYC via <code>sos_kyc_requests</code>.'],
+  X3: ['claimed', 'One hero claims, calls the customer (<code>sos_dispatch_service.dart</code>).'],
+  X4: ['Customer OK?', 'If customer says OK → resolved.'],
+  X5: ['escalated', 'No answer → back to all nearby responders, flagged as 2nd attempt; they go to the location.'],
+  X6: ['resolved', 'Closed by hero / admin.'],
+
+  // admin
+  A1: ['Admin login', 'Custom claim check → <code>SuperAdminHomeScreen</code>.'],
+  A2: ['Foreground service', '<code>admin_foreground_service.dart</code> keeps process alive.'],
+  A3: ['Live alert listener', '<code>admin_live_alert_service.dart</code> watches new <code>rides</code> / <code>service_requests</code> → local notification.'],
+  A4: ['Approvals', 'Hero KYC, Seller, SOS KYC, Wallet, Tasks.'],
+  A5: ['Dispatch & tracking', '<code>admin_hero_dispatch_screen.dart</code>, <code>admin_ride_tracking_screen.dart</code> (one-time .get, limit 50), detail screen opens live listener.'],
+  A6: ['Money', 'Payments received, reconciliation, seller payouts, hero earnings, fares, commission.'],
+  A7: ['Content', 'Ads, home banners, Erode offers, gift coupons, app versions.'],
+  A8: ['Monitoring', 'App error log (<code>app_error_reports</code>), bug reports, DB usage, Cloudinary, Chitti logs, UX audit.'],
+  A9: ['AI / Dev tools', 'AI Dev Studio, Claude dev tabs, laptop control, WhatsApp studio, dialer / calls.'],
+};
+
+const DIAGRAMS = [
+{ id:'overview', name:'System Overview', desc:'4 apps-um Firebase backend-um eppadi connect aagudhu.', code:`
+flowchart LR
+  subgraph APPS[Flutter Apps]
+    CUS[Customer App]:::app
+    HERO[Hero App]:::app
+    SEL[Seller App]:::app
+    ADM[Admin App]:::adm
+  end
+  subgraph FB[Firebase Backend]
+    AUTH[(Firebase Auth)]:::fs
+    FS[(Cloud Firestore)]:::fs
+    RT[(Realtime DB)]:::rt
+    CF[[Cloud Functions]]:::ext
+    FCM[[FCM + Local Notif]]:::ext
+    HOST[[Hosting / PWA]]:::ext
+  end
+  subgraph EXT[External]
+    PP[[PhonePe]]:::ext
+    CLD[[Cloudinary]]:::ext
+    AI[[Chitti AI: Gemini / DeepSeek / Qwen]]:::ext
+    MAP[[Ola Maps / OSM]]:::ext
+    DRIVE[[Google Drive backup]]:::ext
+  end
+  CUS & HERO & SEL & ADM --> AUTH
+  CUS -- orders, rides, SOS --> FS
+  CUS -- live tracking --> RT
+  HERO -- online, location, accept --> RT
+  HERO -- status, earnings --> FS
+  SEL -- stages, menu --> FS
+  SEL -- seller pings --> RT
+  ADM -- approve, dispatch, monitor --> FS
+  ADM -. live listener .-> FS
+  RT -- pings --> FCM --> HERO
+  CUS --> PP --> CF --> FS
+  CUS & HERO & SEL --> CLD
+  CUS & HERO & ADM --> AI
+  CUS & HERO --> MAP
+  CUS --> DRIVE
+  HOST -. web builds .-> APPS
+`},
+{ id:'ride', name:'Ride / Bike Taxi', desc:'Customer ride book pannathula irundhu payment varai.', code:`
+flowchart TD
+  R1[Customer: Book ride]:::app --> R2[(rides doc: searching)]:::fs
+  R2 --> R3{{Find nearby online heroes}}:::rt
+  R3 --> R4[(hero_pings + active_ride_requests: pinging)]:::rt
+  R4 --> R5[Hero popup: Accept / Minimize / Reject]:::app
+  R5 -- Accept --> R6[(Atomic accept: accepted + active_rides)]:::fs
+  R5 -- Reject / 90s expiry --> R7{Next hero?}:::rt
+  R7 -- yes --> R4
+  R7 -- none --> R7b[timeout / Admin manual dispatch]:::adm
+  R7b -.-> R6
+  R6 --> R8[Live tracking: arrived to in_progress]:::rt
+  R8 --> R9[Completed + Payment: paid]:::fs
+  R2 & R6 & R8 -.-> R10[Cancelled / Dispute]:::end1
+`},
+{ id:'service', name:'Service Requests (Food / Grocery / Custom / Hero Booking)', desc:'Broadcast order system — ella eligible heroes-kum ore neram ping.', code:`
+flowchart TD
+  S1[Customer: create order]:::app --> S2[(service_requests: pending)]:::fs
+  S2 -.-> ADMA[Admin live alert]:::adm
+  S2 --> S3{Seller involved?}
+  S3 -- Food / Grocery / Meat --> S4[Seller: new, accepted, preparing, ready, delivery_requested]:::app
+  S4 --> S5
+  S3 -- Hero booking / custom --> S5[(Broadcast: hero_service_pings, 90s)]:::rt
+  S5 --> S6[(Atomic accept: hero_assigned)]:::fs
+  S5 -- no taker --> S7[timeout: rebroadcast or admin assign]:::adm
+  S7 --> S5
+  S7 -.-> S6
+  S6 --> S8[in_progress, nearing_completion, estimate approve]:::app
+  S8 --> S9[(completed: RTDB folded to Firestore, seller credited)]:::fs
+  S9 --> S10[Payment: paid / received]:::fs
+  S10 -.-> S11[admin_review]:::adm
+  S6 -.-> S12[Cancel / Release]:::end1
+  S12 -. release .-> S5
+`},
+{ id:'onboard', name:'Hero & Seller Onboarding', desc:'Registration → KYC → Admin approval.', code:`
+flowchart TD
+  O1[Hero registers + docs + selfie]:::app --> CLD2[[Cloudinary upload]]:::ext
+  CLD2 --> O2[(heroes_pending)]:::fs
+  O2 --> O8[[AI KYC vision check]]:::ext
+  O8 --> O3{KYC gate: 6 fields present?}:::adm
+  O3 -- yes, approve --> O4[(heroes: approved, goes online)]:::fs
+  O3 -- no / reject --> O5[Re-upload docs]:::end1
+  O5 --> O1
+  O4 --> ON[(online_heroes)]:::rt
+  O6[Seller picks vertical + onboarding]:::app --> SP[(sellers: pending)]:::fs
+  SP --> O7{Admin seller approval}:::adm
+  O7 -- approved --> SD[Seller dashboard + menu]:::app
+`},
+{ id:'payment', name:'Payments & Wallet', desc:'PhonePe online payment, wallet, payouts.', code:`
+flowchart TD
+  P1[Customer pays online]:::app --> P2[[phonepeCreateOrder]]:::ext
+  P2 --> PO[(payment_orders: created)]:::fs
+  P2 --> P3[PhonePe checkout WebView]:::ext
+  P3 --> P4[[phonepeWebhook verifies]]:::ext
+  P4 --> PO2[(payment_orders: paid / failed)]:::fs
+  PO2 --> P5[App stream closes WebView]:::app
+  P3 -. webhook late .-> P6[[phonepeCheckStatus / Admin reconcile]]:::adm
+  P6 --> PO2
+  P10[Cash / UPI QR to hero]:::app --> P7
+  PO2 --> P7[(wallet_transactions / hero_wallets / coins)]:::fs
+  P7 --> P8[Hero withdrawal: admin approves]:::adm
+  P7 --> P9[Seller payout: commission]:::adm
+`},
+{ id:'sos', name:'SOS Emergency', desc:'Customer SOS → 5km responders → claim / escalate / resolve.', code:`
+flowchart TD
+  X1[Customer SOS button]:::app --> SA[(sos_alerts: active)]:::fs
+  SA --> X2[Responders within 5km alerted]:::rt
+  X2 --> X3[claimed: hero calls customer]:::app
+  X3 --> X4{Customer answers, OK?}
+  X4 -- yes --> X6[(resolved)]:::fs
+  X4 -- no answer --> X5[escalated: all nearby go to location]:::rt
+  X5 --> X6
+`},
+{ id:'admin', name:'Admin App', desc:'Admin control center — ellathayum monitor & control.', code:`
+flowchart LR
+  A1[Admin login]:::adm --> A2[[Foreground service]]:::ext
+  A2 --> A3[[Live alert listener]]:::ext
+  A3 --> NR[(rides / service_requests)]:::fs
+  A1 --> A4[Approvals]:::adm
+  A1 --> A5[Dispatch & tracking]:::adm
+  A1 --> A6[Money]:::adm
+  A1 --> A7[Content & offers]:::adm
+  A1 --> A8[Monitoring & logs]:::adm
+  A1 --> A9[AI / Dev tools]:::adm
+  A4 --> HP[(heroes_pending / sellers / sos_kyc)]:::fs
+  A5 --> LV[(live_locations / active_rides)]:::rt
+  A6 --> WL[(payment_orders / wallets / payouts)]:::fs
+  A8 --> ER[(app_error_reports / bug_reports)]:::fs
+`},
+];
+
+mermaid.initialize({ startOnLoad:false, securityLevel:'loose', theme:'base',
+  flowchart:{ curve:'basis', htmlLabels:true }, themeVariables:{ fontSize:'14px' } });
+
+let scale = 1, current = 0;
+const tabs = document.getElementById('tabs');
+DIAGRAMS.forEach((d,i)=>{
+  const b = document.createElement('button'); b.textContent = d.name;
+  b.onclick = ()=>show(i); tabs.appendChild(b);
+});
+
+async function show(i){
+  current = i; scale = 1;
+  [...tabs.children].forEach((b,j)=>b.classList.toggle('active', i===j));
+  const d = DIAGRAMS[i];
+  document.getElementById('dTitle').textContent = d.name;
+  document.getElementById('dDesc').textContent = d.desc;
+  const { svg, bindFunctions } = await mermaid.render('m'+i+Date.now(), d.code + CLASSDEFS);
+  const box = document.getElementById('dBox');
+  box.innerHTML = '<div class="mermaid">'+svg+'</div>';
+  bindFunctions && bindFunctions(box);
+  box.querySelectorAll('.node').forEach(n=>{
+    const m = n.id.match(/flowchart-([A-Za-z0-9]+)-/);
+    if(!m) return;
+    n.addEventListener('click',()=>info(m[1]));
+  });
+  try{ history.replaceState(null,'','#'+d.id); }catch(e){}
+}
+function info(id){
+  const it = INFO[id];
+  document.getElementById('iTitle').textContent = it ? it[0] : id;
+  document.getElementById('iBody').innerHTML = it ? it[1] : 'No extra details.';
+}
+function zoom(f){
+  const svg = document.querySelector('#dBox svg'); if(!svg) return;
+  scale = f===0 ? 1 : scale*f;
+  svg.style.transformOrigin='top center'; svg.style.transform='scale('+scale+')';
+}
+const start = DIAGRAMS.findIndex(d=>'#'+d.id===location.hash);
+show(start>=0?start:0);
+</script>
+</body>
+</html>

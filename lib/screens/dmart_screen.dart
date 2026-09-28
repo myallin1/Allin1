@@ -72,7 +72,8 @@ class _DmartScreenState extends State<DmartScreen> {
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open DMart. Check your connection.')),
+        const SnackBar(
+            content: Text('Could not open DMart. Check your connection.')),
       );
     }
   }
@@ -94,14 +95,16 @@ class _DmartScreenState extends State<DmartScreen> {
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(
       const SnackBar(
-        content: Text("Take a screenshot of what you want (your device's screenshot "
-            'shortcut), then pick it in the next step.'),
+        content:
+            Text("Take a screenshot of what you want (your device's screenshot "
+                'shortcut), then pick it in the next step.'),
       ),
     );
 
     setState(() => _processing = true);
     try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+      final result = await FilePicker.platform
+          .pickFiles(type: FileType.image, withData: true);
       final bytes = result?.files.single.bytes;
       if (bytes == null) return; // cancelled
 
@@ -110,7 +113,8 @@ class _DmartScreenState extends State<DmartScreen> {
       if (apiKey.trim().isEmpty) {
         if (!mounted) return;
         messenger.showSnackBar(
-          const SnackBar(content: Text("Chitti AI isn't available on your account yet.")),
+          const SnackBar(
+              content: Text("Chitti AI isn't available on your account yet.")),
         );
         return;
       }
@@ -132,8 +136,11 @@ class _DmartScreenState extends State<DmartScreen> {
       if (items == null || items.isEmpty) {
         if (!mounted) return;
         messenger.showSnackBar(
-          const SnackBar(content: Text("Couldn't read a product from that photo — please type it "
-              'into the grocery list instead.'),),
+          const SnackBar(
+            content:
+                Text("Couldn't read a product from that photo — please type it "
+                    'into the grocery list instead.'),
+          ),
         );
         return;
       }
@@ -144,32 +151,38 @@ class _DmartScreenState extends State<DmartScreen> {
         final item = entry['item'] ?? '';
         if (item.isEmpty) continue;
         final quantity = entry['quantity'];
-        GroceryAiNotesService.instance.addItem(item, quantity: (quantity?.isEmpty ?? true) ? null : quantity);
+        GroceryAiNotesService.instance.addItem(item,
+            quantity: (quantity?.isEmpty ?? true) ? null : quantity);
       }
 
       if (!mounted) return;
-      final labels = items
-          .where((e) => (e['item'] ?? '').isNotEmpty)
-          .map((e) {
-            final q = e['quantity'];
-            final it = e['item'] ?? '';
-            return (q != null && q.isNotEmpty) ? '$q $it' : it;
-          })
-          .join(', ');
+      final labels = items.where((e) => (e['item'] ?? '').isNotEmpty).map((e) {
+        final q = e['quantity'];
+        final it = e['item'] ?? '';
+        return (q != null && q.isNotEmpty) ? '$q $it' : it;
+      }).join(', ');
       messenger.showSnackBar(
         SnackBar(
           content: Text('Added to your grocery list: $labels'),
+          // Flutter defaults persist=true when an action is set, which
+          // would pin this confirmation on screen indefinitely.
+          persist: false,
           action: SnackBarAction(
             label: 'REVIEW',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const GroceryOrderScreen()),
-            ),
+            onPressed: () {
+              if (!mounted) return;
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                    builder: (_) => const GroceryOrderScreen()),
+              );
+            },
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('Something went wrong: $e')));
+      messenger
+          .showSnackBar(SnackBar(content: Text('Something went wrong: $e')));
     } finally {
       if (mounted) setState(() => _processing = false);
     }
@@ -206,17 +219,20 @@ class _DmartScreenState extends State<DmartScreen> {
         backgroundColor: _kBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _kText, size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              color: _kText, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'DMart',
-          style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 18),
+          style: GoogleFonts.outfit(
+              color: _kText, fontWeight: FontWeight.w800, fontSize: 18),
         ),
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.open_in_new_rounded, color: _kMuted, size: 20),
+            icon:
+                const Icon(Icons.open_in_new_rounded, color: _kMuted, size: 20),
             tooltip: 'Open in browser',
             onPressed: () => _openInBrowser(context),
           ),
@@ -233,12 +249,14 @@ class _DmartScreenState extends State<DmartScreen> {
             ? const SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: Colors.white),
               )
             : const Icon(Icons.camera_alt_rounded, color: Colors.white),
         label: Text(
           _processing ? 'Reading...' : 'I Need This',
-          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w700),
+          style: GoogleFonts.outfit(
+              color: Colors.white, fontWeight: FontWeight.w700),
         ),
       ),
     );

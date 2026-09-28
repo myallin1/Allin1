@@ -11,14 +11,16 @@ import '../../models/signature_mobile_models.dart';
 import '../../services/signature_mobile_service.dart';
 import 'signature_feedback_dialog.dart';
 
-const Color _bg = Color(0xFF0F0F1E);
-const Color _surface = Color(0xFF18182E);
-const Color _card = Color(0xFF22223D);
+const Color _bg = Color(0xFFFFF4F8);
+const Color _surface = Color(0xFFFFFFFF);
+const Color _card = Color(0xFFFFFFFF);
+// _card turned white in the light theme, so borders need their own colour.
+const Color _border = Color(0xFFF2D4E0);
 const Color _pink = Color(0xFFFF4FA3);
-const Color _green = Color(0xFF00E676);
-const Color _gold = Color(0xFFFFD600);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF8888AA);
+const Color _green = Color(0xFF10B981);
+const Color _gold = Color(0xFFF59E0B);
+const Color _text = Color(0xFF35101F);
+const Color _muted = Color(0xFF765060);
 
 class SignatureOrderTrackingSheet extends StatelessWidget {
   final String orderId;
@@ -76,7 +78,8 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
                             color: _pink.withValues(alpha: 0.15),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.local_shipping_rounded, color: _pink, size: 20),
+                          child: const Icon(Icons.local_shipping_rounded,
+                              color: _pink, size: 20),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -93,7 +96,8 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
                               ),
                               Text(
                                 'ID: ${order.orderId}',
-                                style: GoogleFonts.inter(color: _muted, fontSize: 11),
+                                style: GoogleFonts.inter(
+                                    color: _muted, fontSize: 11),
                               ),
                             ],
                           ),
@@ -108,7 +112,7 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
                 ),
               ),
 
-              const Divider(color: _card, height: 1),
+              const Divider(color: _border, height: 1),
 
               // Body Content
               Expanded(
@@ -138,18 +142,22 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: _surface,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: _green.withValues(alpha: 0.3)),
+                            border: Border.all(
+                                color: _green.withValues(alpha: 0.3)),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.star_rounded, color: _gold, size: 24),
+                              const Icon(Icons.star_rounded,
+                                  color: _gold, size: 24),
                               const SizedBox(width: 8),
                               Text(
                                 'Rated ${order.rating}/5 Stars',
-                                style: GoogleFonts.inter(color: _text, fontWeight: FontWeight.w700),
+                                style: GoogleFonts.inter(
+                                    color: _text, fontWeight: FontWeight.w700),
                               ),
                               const Spacer(),
-                              const Icon(Icons.check_circle_rounded, color: _green, size: 18),
+                              const Icon(Icons.check_circle_rounded,
+                                  color: _green, size: 18),
                             ],
                           ),
                         )
@@ -164,15 +172,18 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
                                   : 'Signature Mobile',
                             );
                           },
-                          icon: const Icon(Icons.rate_review_rounded, color: Colors.white),
+                          icon: const Icon(Icons.rate_review_rounded,
+                              color: Colors.white),
                           label: Text(
                             'Leave 5-Star Feedback',
-                            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
+                            style: GoogleFonts.inter(
+                                fontSize: 14, fontWeight: FontWeight.w700),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _pink,
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14)),
                             padding: const EdgeInsets.symmetric(vertical: 14),
                           ),
                         ),
@@ -219,14 +230,15 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: _surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _card),
+        border: Border.all(color: _border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Order Progress',
-            style: GoogleFonts.outfit(color: _text, fontSize: 14, fontWeight: FontWeight.w700),
+            style: GoogleFonts.outfit(
+                color: _text, fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 16),
           for (int i = 0; i < steps.length; i++) ...[
@@ -242,14 +254,18 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
                         color: (i + 1) <= currentStep ? _green : _card,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: (i + 1) <= currentStep ? _green : _muted.withValues(alpha: 0.3),
+                          color: (i + 1) <= currentStep
+                              ? _green
+                              : _muted.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Center(
                         child: (i + 1) <= currentStep
-                            ? const Icon(Icons.check_rounded, color: Colors.black, size: 14)
+                            ? const Icon(Icons.check_rounded,
+                                color: Colors.black, size: 14)
                             : Text('${i + 1}',
-                                style: GoogleFonts.inter(color: _muted, fontSize: 10)),
+                                style: GoogleFonts.inter(
+                                    color: _muted, fontSize: 10)),
                       ),
                     ),
                     if (i < steps.length - 1)
@@ -270,7 +286,9 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
                         style: GoogleFonts.inter(
                           color: (i + 1) <= currentStep ? _text : _muted,
                           fontSize: 13,
-                          fontWeight: (i + 1) <= currentStep ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: (i + 1) <= currentStep
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                         ),
                       ),
                       Text(
@@ -295,14 +313,15 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: _surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _card),
+        border: Border.all(color: _border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Purchased Items (${order.items.length})',
-            style: GoogleFonts.outfit(color: _text, fontSize: 14, fontWeight: FontWeight.w700),
+            style: GoogleFonts.outfit(
+                color: _text, fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           ...order.items.map((item) {
@@ -317,7 +336,8 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
                       color: _card,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.phone_android_rounded, color: _pink, size: 24),
+                    child: const Icon(Icons.phone_android_rounded,
+                        color: _pink, size: 24),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -364,7 +384,7 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: _surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _card),
+        border: Border.all(color: _border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,7 +403,8 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
                 order.deliveryMode == SignatureDeliveryMode.storePickup
                     ? 'Store Self-Pickup'
                     : 'Doorstep Delivery',
-                style: GoogleFonts.inter(color: _text, fontSize: 13, fontWeight: FontWeight.w700),
+                style: GoogleFonts.inter(
+                    color: _text, fontSize: 13, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -394,14 +415,16 @@ class SignatureOrderTrackingSheet extends StatelessWidget {
                 : order.deliveryAddress,
             style: GoogleFonts.inter(color: _muted, fontSize: 12),
           ),
-          const Divider(color: _card, height: 20),
+          const Divider(color: _border, height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Total Amount Paid', style: GoogleFonts.inter(color: _muted, fontSize: 13)),
+              Text('Total Amount Paid',
+                  style: GoogleFonts.inter(color: _muted, fontSize: 13)),
               Text(
                 '₹${order.totalAmount.toStringAsFixed(0)}',
-                style: GoogleFonts.outfit(color: _green, fontSize: 16, fontWeight: FontWeight.w800),
+                style: GoogleFonts.outfit(
+                    color: _green, fontSize: 16, fontWeight: FontWeight.w800),
               ),
             ],
           ),

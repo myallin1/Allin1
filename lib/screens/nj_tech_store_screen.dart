@@ -24,11 +24,12 @@ import '../services/firestore_usage_tracking.dart';
 import '../services/service_request_cache_service.dart';
 import '../services/service_request_service.dart';
 import '../services/theme_service.dart';
-import '../utils/service_request_labels.dart';
+import '../widgets/status_badge.dart';
 import '../widgets/cached_cloud_image.dart';
 import '../widgets/location_capture_field.dart';
 import 'hero_search_radar_screen.dart';
 import 'service_request_tracking_screen.dart';
+import '../widgets/skeleton.dart';
 
 // ── Brand Colors (matches dashboard theme) ───────────────────────
 const Color _kPink = Color(0xFFFF4FA3);
@@ -129,7 +130,11 @@ const Map<String, String> _kElectronicsPhotoUrl = {
 };
 
 Widget _themedCategoryIcon(
-    BuildContext context, _ServiceCategory cat, double size, Widget fallback,) {
+  BuildContext context,
+  _ServiceCategory cat,
+  double size,
+  Widget fallback,
+) {
   final iconTheme = context.watch<ThemeService>().iconThemeKey;
   final photoUrl = _kElectronicsPhotoUrl[cat.id];
   if (iconTheme == 'photo_realistic' && photoUrl != null) {
@@ -145,9 +150,10 @@ Widget _themedCategoryIcon(
         border: Border.all(color: Colors.white, width: 1.5),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 6,
-              offset: const Offset(0, 3),),
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 6,
+            offset: const Offset(0, 3),
+          ),
         ],
       ),
       child: ClipRRect(
@@ -909,8 +915,11 @@ class _CategoryTileState extends State<_CategoryTile>
                         cat,
                         32,
                         cat.emoji != null
-                            ? SvgPicture.string(cat.emoji!,
-                                width: 32, height: 32,)
+                            ? SvgPicture.string(
+                                cat.emoji!,
+                                width: 32,
+                                height: 32,
+                              )
                             : AnimatedSwitcher(
                                 duration: const Duration(milliseconds: 500),
                                 transitionBuilder: (child, anim) =>
@@ -920,7 +929,9 @@ class _CategoryTileState extends State<_CategoryTile>
                                     curve: Curves.elasticOut,
                                   ),
                                   child: FadeTransition(
-                                      opacity: anim, child: child,),
+                                    opacity: anim,
+                                    child: child,
+                                  ),
                                 ),
                                 child: Icon(
                                   _currentIcon,
@@ -1159,14 +1170,21 @@ class _CategoryModalState extends State<_CategoryModal> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: _themedCategoryIcon(
-                              context,
-                              cat,
-                              28,
-                              cat.emoji != null
-                                  ? SvgPicture.string(cat.emoji!,
-                                      width: 28, height: 28,)
-                                  : Icon(cat.icon,
-                                      color: Colors.white, size: 28,),),
+                            context,
+                            cat,
+                            28,
+                            cat.emoji != null
+                                ? SvgPicture.string(
+                                    cat.emoji!,
+                                    width: 28,
+                                    height: 28,
+                                  )
+                                : Icon(
+                                    cat.icon,
+                                    color: Colors.white,
+                                    size: 28,
+                                  ),
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -1302,14 +1320,21 @@ class _CategoryModalState extends State<_CategoryModal> {
                             child: Row(
                               children: [
                                 _themedCategoryIcon(
-                                    context,
-                                    cat,
-                                    18,
-                                    cat.emoji != null
-                                        ? SvgPicture.string(cat.emoji!,
-                                            width: 18, height: 18,)
-                                        : Icon(cat.icon,
-                                            color: cat.color, size: 18,),),
+                                  context,
+                                  cat,
+                                  18,
+                                  cat.emoji != null
+                                      ? SvgPicture.string(
+                                          cat.emoji!,
+                                          width: 18,
+                                          height: 18,
+                                        )
+                                      : Icon(
+                                          cat.icon,
+                                          color: cat.color,
+                                          size: 18,
+                                        ),
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
                                   'Service: ${cat.title}',
@@ -1442,7 +1467,9 @@ class _CategoryModalState extends State<_CategoryModal> {
                               hintText:
                                   'Pickup / inspection address (optional)',
                               hintStyle: GoogleFonts.outfit(
-                                  color: _kMuted, fontSize: 13,),
+                                color: _kMuted,
+                                fontSize: 13,
+                              ),
                               filled: true,
                               fillColor: _kSurface,
                               border: OutlineInputBorder(
@@ -1450,7 +1477,9 @@ class _CategoryModalState extends State<_CategoryModal> {
                                 borderSide: BorderSide.none,
                               ),
                               contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 14,),
+                                horizontal: 14,
+                                vertical: 14,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -1605,15 +1634,24 @@ class _FormField extends StatelessWidget {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(
-        DiagnosticsProperty<TextEditingController>('controller', controller),);
+      DiagnosticsProperty<TextEditingController>('controller', controller),
+    );
     properties.add(StringProperty('hint', hint));
     properties.add(DiagnosticsProperty<IconData>('icon', icon));
     properties
         .add(DiagnosticsProperty<TextInputType?>('keyboardType', keyboardType));
-    properties.add(IterableProperty<TextInputFormatter>(
-        'inputFormatters', inputFormatters,),);
-    properties.add(ObjectFlagProperty<String? Function(String?)?>.has(
-        'validator', validator,),);
+    properties.add(
+      IterableProperty<TextInputFormatter>(
+        'inputFormatters',
+        inputFormatters,
+      ),
+    );
+    properties.add(
+      ObjectFlagProperty<String? Function(String?)?>.has(
+        'validator',
+        validator,
+      ),
+    );
   }
 }
 
@@ -1670,11 +1708,10 @@ class _EnquiriesListState extends State<_EnquiriesList> {
       future: _discoverFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: Center(
-              child: CircularProgressIndicator(color: _kPink, strokeWidth: 2),
-            ),
+          return const SkeletonCardList(
+            itemCount: 3,
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
           );
         }
         if (snapshot.hasError) {
@@ -1724,8 +1761,11 @@ class _EnquiryCardRouter extends StatefulWidget {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(
-        DiagnosticsProperty<QueryDocumentSnapshot<Map<String, dynamic>>>(
-            'doc', doc,),);
+      DiagnosticsProperty<QueryDocumentSnapshot<Map<String, dynamic>>>(
+        'doc',
+        doc,
+      ),
+    );
   }
 }
 
@@ -1774,7 +1814,9 @@ class _EnquiryCardRouterState extends State<_EnquiryCardRouter> {
         }
         // Still in progress — live listener, since status can change.
         return _LiveEnquiryCard(
-            requestId: widget.doc.id, initialData: initialData,);
+          requestId: widget.doc.id,
+          initialData: initialData,
+        );
       },
     );
   }
@@ -1798,7 +1840,8 @@ class _LiveEnquiryCard extends StatefulWidget {
     super.debugFillProperties(properties);
     properties.add(StringProperty('requestId', requestId));
     properties.add(
-        DiagnosticsProperty<Map<String, dynamic>>('initialData', initialData),);
+      DiagnosticsProperty<Map<String, dynamic>>('initialData', initialData),
+    );
   }
 }
 
@@ -1856,9 +1899,6 @@ class _EnquiryCardView extends StatelessWidget {
     final categoryLabel = (details['categoryLabel'] as String?)?.trim();
     final issue = (details['issue'] as String?)?.trim();
     final status = (data['status'] as String?) ?? 'pending';
-    final statusColor = serviceRequestStatusColor(status);
-    final statusLabel =
-        serviceRequestStatusLabel('electronics_service', status);
 
     final isStillSearching = status == 'pending' || status == 'admin_review';
 
@@ -1923,21 +1963,7 @@ class _EnquiryCardView extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                statusLabel,
-                style: TextStyle(
-                  color: statusColor,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
+            StatusBadge(requestType: 'electronics_service', status: status),
           ],
         ),
       ),

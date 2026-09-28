@@ -30,7 +30,7 @@ import '../services/food_seller_service.dart';
 import '../services/location_service.dart';
 import '../services/map_service.dart';
 import '../services/service_request_service.dart';
-import '../utils/service_request_labels.dart';
+import '../widgets/status_badge.dart';
 import '../widgets/cached_cloud_image.dart';
 import '../widgets/quick_order_line_items.dart';
 import '../widgets/server_busy_dialog.dart';
@@ -153,7 +153,8 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                  'Could not get your location. Check location permission.',),
+                'Could not get your location. Check location permission.',
+              ),
               backgroundColor: Colors.red,
             ),
           );
@@ -175,8 +176,9 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Could not fetch location: $e'),
-              backgroundColor: Colors.red,),
+            content: Text('Could not fetch location: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } finally {
@@ -210,8 +212,9 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
     if (_shopCtrl.text.isEmpty || !hasItems || _addressCtrl.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Please fill in the required details 🍔'),
-            backgroundColor: Colors.red,),
+          content: Text('Please fill in the required details 🍔'),
+          backgroundColor: Colors.red,
+        ),
       );
       return;
     }
@@ -292,20 +295,26 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
     }
   }
 
-  Widget _buildField(
-      {required String label,
-      required String hint,
-      required TextEditingController ctrl,
-      int lines = 1,
-      IconData? icon,}) {
+  Widget _buildField({
+    required String label,
+    required String hint,
+    required TextEditingController ctrl,
+    int lines = 1,
+    IconData? icon,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
-              style: GoogleFonts.outfit(
-                  color: kText, fontSize: 17, fontWeight: FontWeight.w700,),),
+          Text(
+            label,
+            style: GoogleFonts.outfit(
+              color: kText,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: ctrl,
@@ -320,8 +329,9 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
               filled: true,
               fillColor: kSurface,
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,),
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
@@ -346,7 +356,8 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
                     shadowColor: kPink.withValues(alpha: 0.4),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
                   onPressed: _isLoading ? null : _placeOrder,
                   icon: _isLoading
@@ -354,14 +365,23 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 2,),)
-                      : const Icon(Icons.restaurant_rounded,
-                          color: Colors.white, size: 18,),
-                  label: Text('Order Food',
-                      style: GoogleFonts.outfit(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.restaurant_rounded,
                           color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,),),
+                          size: 18,
+                        ),
+                  label: Text(
+                    'Order Food',
+                    style: GoogleFonts.outfit(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -373,20 +393,25 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
                     side: BorderSide(color: kPink, width: 1.4),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
                   onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                        builder: (_) => const FoodOrderStatusScreen(),),
+                      builder: (_) => const FoodOrderStatusScreen(),
+                    ),
                   ),
                   icon:
                       Icon(Icons.receipt_long_rounded, color: kPink, size: 18),
-                  label: Text('Order Status',
-                      style: GoogleFonts.outfit(
-                          color: kPink,
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,),),
+                  label: Text(
+                    'Order Status',
+                    style: GoogleFonts.outfit(
+                      color: kPink,
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -408,9 +433,14 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
           icon: Icon(Icons.arrow_back_ios_new_rounded, color: kText, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Food Genie 🧞‍♂️',
-            style: GoogleFonts.outfit(
-                color: kText, fontWeight: FontWeight.w800, fontSize: 18,),),
+        title: Text(
+          'Food Genie 🧞‍♂️',
+          style: GoogleFonts.outfit(
+            color: kText,
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+          ),
+        ),
         centerTitle: true,
       ),
       body: Row(
@@ -480,8 +510,9 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('Could not load ${cat?.label ?? subCategoryKey}: $e'),
-            backgroundColor: Colors.red,),
+          content: Text('Could not load ${cat?.label ?? subCategoryKey}: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
@@ -508,15 +539,19 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Order from ANY Shop!',
-                          style: GoogleFonts.outfit(
-                              color: Colors.orange[800],
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,),),
+                      Text(
+                        'Order from ANY Shop!',
+                        style: GoogleFonts.outfit(
+                          color: Colors.orange[800],
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
+                      ),
                       const SizedBox(height: 2),
                       Text(
-                          'Just tell us what you want and from where. We will deliver it to you.',
-                          style: TextStyle(color: kText, fontSize: 11),),
+                        'Just tell us what you want and from where. We will deliver it to you.',
+                        style: TextStyle(color: kText, fontSize: 11),
+                      ),
                     ],
                   ),
                 ),
@@ -530,11 +565,14 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('What do you want to eat?',
-                    style: GoogleFonts.outfit(
-                        color: kText,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,),),
+                Text(
+                  'What do you want to eat?',
+                  style: GoogleFonts.outfit(
+                    color: kText,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 QuickOrderLineItemsForm(
                   items: _lineItems,
@@ -545,16 +583,18 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
             ),
           ),
           _buildField(
-              label: 'Your Name',
-              hint: 'Enter your name',
-              ctrl: _nameCtrl,
-              icon: Icons.person_outline_rounded,),
+            label: 'Your Name',
+            hint: 'Enter your name',
+            ctrl: _nameCtrl,
+            icon: Icons.person_outline_rounded,
+          ),
           _buildField(
-              label: 'Delivery Location',
-              hint: 'Enter your full address & landmark',
-              ctrl: _addressCtrl,
-              lines: 2,
-              icon: Icons.location_on_outlined,),
+            label: 'Delivery Location',
+            hint: 'Enter your full address & landmark',
+            ctrl: _addressCtrl,
+            lines: 2,
+            icon: Icons.location_on_outlined,
+          ),
           _buildLocationButtons(),
           const SizedBox(height: 32),
           _buildMyOrders(),
@@ -571,12 +611,19 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Available Hotels',
-              style: GoogleFonts.outfit(
-                  color: kText, fontSize: 14.5, fontWeight: FontWeight.w800,),),
+          Text(
+            'Available Hotels',
+            style: GoogleFonts.outfit(
+              color: kText,
+              fontSize: 14.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text('Tap to view live menu or order online',
-              style: GoogleFonts.outfit(color: kMuted, fontSize: 12),),
+          Text(
+            'Tap to view live menu or order online',
+            style: GoogleFonts.outfit(color: kMuted, fontSize: 12),
+          ),
           const SizedBox(height: 14),
           GridView.count(
             key: const Key('food_hub_partner_shops_grid'),
@@ -631,9 +678,14 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Restaurant / Shop Name',
-              style: GoogleFonts.outfit(
-                  color: kText, fontSize: 17, fontWeight: FontWeight.w700,),),
+          Text(
+            'Restaurant / Shop Name',
+            style: GoogleFonts.outfit(
+              color: kText,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: _shopCtrl,
@@ -649,17 +701,21 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
                   ? Padding(
                       padding: const EdgeInsets.all(14),
                       child: SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: kPink,),),
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: kPink,
+                        ),
+                      ),
                     )
                   : null,
               filled: true,
               fillColor: kSurface,
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,),
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
@@ -673,9 +729,10 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
                 border: Border.all(color: kPink.withValues(alpha: 0.15)),
                 boxShadow: [
                   BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),),
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
                 ],
               ),
               child: ListView.separated(
@@ -693,21 +750,29 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
                     onTap: () => _pickShopSuggestion(s),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10,),
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       child: Row(
                         children: [
-                          Icon(Icons.location_on_outlined,
-                              color: kPink, size: 18,),
+                          Icon(
+                            Icons.location_on_outlined,
+                            color: kPink,
+                            size: 18,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(name,
-                                    style: GoogleFonts.outfit(
-                                        color: kText,
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w700,),),
+                                Text(
+                                  name,
+                                  style: GoogleFonts.outfit(
+                                    color: kText,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                                 if (address.isNotEmpty)
                                   Text(
                                     address,
@@ -747,16 +812,25 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
                       width: 14,
                       height: 14,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: kPink,),)
+                        strokeWidth: 2,
+                        color: kPink,
+                      ),
+                    )
                   : Icon(Icons.my_location_rounded, size: 16, color: kPink),
-              label: Text('Use my location',
-                  style: GoogleFonts.outfit(
-                      fontSize: 12, fontWeight: FontWeight.w700, color: kPink,),),
+              label: Text(
+                'Use my location',
+                style: GoogleFonts.outfit(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: kPink,
+                ),
+              ),
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: kPink.withValues(alpha: 0.4)),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ),
@@ -765,14 +839,20 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
             child: OutlinedButton.icon(
               onPressed: _selectOnMap,
               icon: Icon(Icons.map_outlined, size: 16, color: kPink),
-              label: Text('Select on map',
-                  style: GoogleFonts.outfit(
-                      fontSize: 12, fontWeight: FontWeight.w700, color: kPink,),),
+              label: Text(
+                'Select on map',
+                style: GoogleFonts.outfit(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: kPink,
+                ),
+              ),
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: kPink.withValues(alpha: 0.4)),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ),
@@ -796,9 +876,14 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('My Orders',
-            style: GoogleFonts.outfit(
-                color: kText, fontSize: 16, fontWeight: FontWeight.w800,),),
+        Text(
+          'My Orders',
+          style: GoogleFonts.outfit(
+            color: kText,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         const SizedBox(height: 12),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: stream,
@@ -807,13 +892,18 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Center(
-                    child: CircularProgressIndicator(
-                        color: kPink, strokeWidth: 2,),),
+                  child: CircularProgressIndicator(
+                    color: kPink,
+                    strokeWidth: 2,
+                  ),
+                ),
               );
             }
             if (snapshot.hasError) {
-              return Text('Could not load your orders.',
-                  style: TextStyle(color: kMuted, fontSize: 12),);
+              return Text(
+                'Could not load your orders.',
+                style: TextStyle(color: kMuted, fontSize: 12),
+              );
             }
             final docs = snapshot.data?.docs ?? [];
             if (docs.isEmpty) {
@@ -836,8 +926,11 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
               itemCount: docs.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, i) => _orderCard(
-                  ServiceRequestModel.fromFirestore(
-                      docs[i].data(), docs[i].id,),),
+                ServiceRequestModel.fromFirestore(
+                  docs[i].data(),
+                  docs[i].id,
+                ),
+              ),
             );
           },
         ),
@@ -863,8 +956,6 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
       items = itemsRaw.trim();
     }
     final status = request.status.isNotEmpty ? request.status : 'pending';
-    final statusColor = serviceRequestStatusColor(status);
-    final statusLabel = serviceRequestStatusLabel('custom_food_order', status);
 
     final isStillSearching = status == 'pending' || status == 'admin_review';
 
@@ -907,9 +998,10 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
                         ? shop
                         : 'Custom food order',
                     style: GoogleFonts.outfit(
-                        color: kText,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,),
+                      color: kText,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -926,20 +1018,7 @@ class _CustomFoodOrderScreenState extends State<CustomFoodOrderScreen> {
               ),
             ),
             const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                statusLabel,
-                style: TextStyle(
-                    color: statusColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,),
-              ),
-            ),
+            StatusBadge(requestType: 'custom_food_order', status: status),
           ],
         ),
       ),
@@ -990,8 +1069,12 @@ class _FoodSidebar extends StatelessWidget {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(ObjectFlagProperty<ValueChanged<String>>.has(
-        'onCategoryTap', onCategoryTap,),);
+    properties.add(
+      ObjectFlagProperty<ValueChanged<String>>.has(
+        'onCategoryTap',
+        onCategoryTap,
+      ),
+    );
   }
 }
 
@@ -1048,8 +1131,11 @@ class _SidebarIcon extends StatelessWidget {
   Widget? _svgIcon() {
     switch (category.key) {
       case 'fast_food':
-        return SvgPicture.string(FluentEmojiFlat.french_fries,
-            width: 24, height: 24,);
+        return SvgPicture.string(
+          FluentEmojiFlat.french_fries,
+          width: 24,
+          height: 24,
+        );
       case 'multi_cuisine':
         return SvgPicture.string(FluentEmojiFlat.pizza, width: 24, height: 24);
       default:
@@ -1082,7 +1168,9 @@ class _SidebarIcon extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                    color: accent.withValues(alpha: 0.35), width: 1.4,),
+                  color: accent.withValues(alpha: 0.35),
+                  width: 1.4,
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: accent.withValues(alpha: 0.18),
@@ -1092,59 +1180,69 @@ class _SidebarIcon extends StatelessWidget {
                 ],
               ),
               child: Center(
-                child: Builder(builder: (context) {
-                  final iconTheme = context.watch<ThemeService>().iconThemeKey;
-                  final photoUrl = _kSidebarPhotoUrl[category.key];
-                  if (iconTheme == 'photo_realistic' && photoUrl != null) {
-                    // CHANGED (Nizam: "photo theme ah innum vera level la
-                    // set pannlam") — same shadow+ring elevated-tile
-                    // treatment used app-wide now.
-                    return Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(color: Colors.white, width: 1.2),
-                        boxShadow: [
-                          BoxShadow(
+                child: Builder(
+                  builder: (context) {
+                    final iconTheme =
+                        context.watch<ThemeService>().iconThemeKey;
+                    final photoUrl = _kSidebarPhotoUrl[category.key];
+                    if (iconTheme == 'photo_realistic' && photoUrl != null) {
+                      // CHANGED (Nizam: "photo theme ah innum vera level la
+                      // set pannlam") — same shadow+ring elevated-tile
+                      // treatment used app-wide now.
+                      return Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: Colors.white, width: 1.2),
+                          boxShadow: [
+                            BoxShadow(
                               color: Colors.black.withValues(alpha: 0.18),
                               blurRadius: 4,
-                              offset: const Offset(0, 2),),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(9.8),
-                        child: CachedCloudImage(
-                          photoUrl,
-                          width: 30,
-                          height: 30,
-                          cacheWidth: 120,
-                          errorWidget: svg ??
-                              Text(category.emoji,
-                                  style: const TextStyle(fontSize: 24),),
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
-                      ),
-                    );
-                  }
-                  final pinkSlot = _kSidebarPinkSlot[category.key];
-                  final isPink =
-                      pinkSlot != null && iconTheme == 'pink_white_3d';
-                  if (isPink) {
-                    return Image.asset(
-                      'assets/images/pink_icons/food_${pinkSlot}_a.webp',
-                      width: 30,
-                      height: 30,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) =>
-                          svg ??
-                          Text(category.emoji,
-                              style: const TextStyle(fontSize: 24),),
-                    );
-                  }
-                  return svg ??
-                      Text(category.emoji,
-                          style: const TextStyle(fontSize: 24),);
-                },),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(9.8),
+                          child: CachedCloudImage(
+                            photoUrl,
+                            width: 30,
+                            height: 30,
+                            cacheWidth: 120,
+                            errorWidget: svg ??
+                                Text(
+                                  category.emoji,
+                                  style: const TextStyle(fontSize: 24),
+                                ),
+                          ),
+                        ),
+                      );
+                    }
+                    final pinkSlot = _kSidebarPinkSlot[category.key];
+                    final isPink =
+                        pinkSlot != null && iconTheme == 'pink_white_3d';
+                    if (isPink) {
+                      return Image.asset(
+                        'assets/images/pink_icons/food_${pinkSlot}_a.webp',
+                        width: 30,
+                        height: 30,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) =>
+                            svg ??
+                            Text(
+                              category.emoji,
+                              style: const TextStyle(fontSize: 24),
+                            ),
+                      );
+                    }
+                    return svg ??
+                        Text(
+                          category.emoji,
+                          style: const TextStyle(fontSize: 24),
+                        );
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 6),
@@ -1186,7 +1284,8 @@ class _HubTile extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     required this.gradient,
-    required this.onTap, this.imageAsset,
+    required this.onTap,
+    this.imageAsset,
   });
 
   @override
@@ -1198,15 +1297,17 @@ class _HubTile extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-              colors: gradient,
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,),
+            colors: gradient,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-                color: gradient.first.withValues(alpha: 0.28),
-                blurRadius: 16,
-                offset: const Offset(0, 8),),
+              color: gradient.first.withValues(alpha: 0.28),
+              blurRadius: 16,
+              offset: const Offset(0, 8),
+            ),
           ],
         ),
         child: Column(
@@ -1220,7 +1321,9 @@ class _HubTile extends StatelessWidget {
                 shape: BoxShape.circle,
                 image: imageAsset != null
                     ? DecorationImage(
-                        image: AssetImage(imageAsset!), fit: BoxFit.cover,)
+                        image: AssetImage(imageAsset!),
+                        fit: BoxFit.cover,
+                      )
                     : null,
               ),
               child: imageAsset == null
@@ -1228,19 +1331,26 @@ class _HubTile extends StatelessWidget {
                   : null,
             ),
             const Spacer(),
-            Text(label,
-                style: GoogleFonts.outfit(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,),
+            Text(
+              label,
+              style: GoogleFonts.outfit(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             const SizedBox(height: 4),
-            Text(subtitle,
-                style: GoogleFonts.outfit(
-                    color: Colors.white.withValues(alpha: 0.85), fontSize: 11,),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,),
+            Text(
+              subtitle,
+              style: GoogleFonts.outfit(
+                color: Colors.white.withValues(alpha: 0.85),
+                fontSize: 11,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ],
         ),
       ),

@@ -512,6 +512,51 @@ service cloud.firestore {
       allow delete: if isAdminAny();
     }
 
+    // Signature Allin1 store (Mobile Hub) — SignatureMobileService.
+    // Had no blocks at all, so the catch-all deny rejected every order
+    // write (placeOrder threw permission-denied) and the product read
+    // silently fell back to the built-in catalog.
+    match /signature_mobile_products/{productId} {
+      allow read: if isAuth();
+      allow write: if isAdminAny();
+    }
+
+    // Customer creates their own order, always unpaid — no gateway runs
+    // client-side, so a client may never mark itself paid. Afterwards the
+    // customer may only add feedback (submitFeedback); status and payment
+    // are admin-owned.
+    // Store banners — anyone signed in reads, admin writes.
+    match /signature_offers/{offerId} {
+      allow read: if isAuth();
+      allow write: if isAdminAny();
+    }
+
+    // Promo codes: the doc id IS the code. Customers may GET a code they
+    // typed, but never LIST — otherwise every code, including private
+    // ones handed to a single customer, could be enumerated.
+    match /signature_promo_codes/{code} {
+      allow get: if isAuth();
+      allow list, write: if isAdminAny();
+    }
+
+    match /signature_orders/{orderId} {
+      allow create: if (isRealUser()
+          && request.resource.data.customerId == request.auth.uid
+          && request.resource.data.paymentStatus == 'pending')
+        || isAdminAny();
+
+      allow read: if isAdminAny()
+        || (isAuth() && resource.data.customerId == request.auth.uid);
+
+      allow update: if isAdminAny()
+        || (isAuth()
+            && resource.data.customerId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['rating', 'feedback', 'feedbackTags', 'updatedAt']));
+
+      allow delete: if isAdminAny();
+    }
+
     // ==============================================================
     // SELLERS COLLECTION
     // ==============================================================
@@ -1849,6 +1894,15 @@ service cloud.firestore {
     // (needed for the offers list + detail page); only admins can
     // create/edit/delete/toggle-active from AdminErodeOffersScreen.
     match /erode_offers/{offerId} {
+      allow read: if isAuth();
+      allow write: if isAdminAny();
+    }
+
+    // Home Banner Offers — the dashboard's top promo slides, managed from
+    // AdminHomeBannerScreen. Had no block at all, so the catch-all deny
+    // below rejected every customer read (permission-denied on boot) and
+    // the section never rendered. Same contract as erode_offers.
+    match /home_banner_offers/{bannerId} {
       allow read: if isAuth();
       allow write: if isAdminAny();
     }

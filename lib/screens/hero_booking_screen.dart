@@ -47,8 +47,10 @@ import 'location_picker_screen.dart';
 // _kText->text, _kMuted->mutedText, _kBorder->border.
 
 class HeroBookingScreen extends StatefulWidget {
-  const HeroBookingScreen(
-      {super.key, this.initialCategory = 'pickup_delivery',});
+  const HeroBookingScreen({
+    super.key,
+    this.initialCategory = 'pickup_delivery',
+  });
 
   /// Which kHeroBookingCategories key the form opens on. Defaults to
   /// 'pickup_delivery' for the dashboard's own Hero Booking mega card;
@@ -189,8 +191,11 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.place_rounded,
-                    color: context.colors.accent, size: 18,),
+                Icon(
+                  Icons.place_rounded,
+                  color: context.colors.accent,
+                  size: 18,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -545,8 +550,9 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
     if (!hasTask) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Please describe your task first!'),
-            backgroundColor: Colors.red,),
+          content: Text('Please describe your task first!'),
+          backgroundColor: Colors.red,
+        ),
       );
       return;
     }
@@ -575,9 +581,11 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
     // still read details['taskDescription'] directly as a String.
     final taskDescriptionJoined = _lineItems
         .where((it) => !it.isEmpty)
-        .map((it) => [it.name.trim(), it.qty.trim()]
-            .where((s) => s.isNotEmpty)
-            .join(' '),)
+        .map(
+          (it) => [it.name.trim(), it.qty.trim()]
+              .where((s) => s.isNotEmpty)
+              .join(' '),
+        )
         .join(', ');
 
     setState(() => _submitting = true);
@@ -662,15 +670,21 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
         backgroundColor: context.colors.background,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded,
-              color: context.colors.text, size: 20,),
+          icon: Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: context.colors.text,
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Hero Booking',
-            style: GoogleFonts.outfit(
-                color: context.colors.text,
-                fontWeight: FontWeight.w800,
-                fontSize: 18,),),
+        title: Text(
+          'Hero Booking',
+          style: GoogleFonts.outfit(
+            color: context.colors.text,
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+          ),
+        ),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -685,7 +699,8 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
                 color: context.colors.accent.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                    color: context.colors.accent.withValues(alpha: 0.2),),
+                  color: context.colors.accent.withValues(alpha: 0.2),
+                ),
               ),
               child: Row(
                 children: [
@@ -695,16 +710,22 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Hire a Hero for anything',
-                            style: GoogleFonts.outfit(
-                                color: context.colors.text,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 14,),),
+                        Text(
+                          'Hire a Hero for anything',
+                          style: GoogleFonts.outfit(
+                            color: context.colors.text,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                          ),
+                        ),
                         const SizedBox(height: 2),
                         Text(
-                            "Errands, deliveries, help with tasks — describe it and we'll send the nearest available Hero.",
-                            style: TextStyle(
-                                color: context.colors.mutedText, fontSize: 11,),),
+                          "Errands, deliveries, help with tasks — describe it and we'll send the nearest available Hero.",
+                          style: TextStyle(
+                            color: context.colors.mutedText,
+                            fontSize: 11,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -746,11 +767,14 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
             // below: this is what actually helps a customer realise
             // the range of tasks a Hero covers. Tapping a card jumps
             // straight to its matching category.
-            Text('What can a Hero do for you?',
-                style: GoogleFonts.outfit(
-                    color: context.colors.text,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,),),
+            Text(
+              'What can a Hero do for you?',
+              style: GoogleFonts.outfit(
+                color: context.colors.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 10),
             _HeroTaskIdeasMarquee(
               onSelect: (key) => setState(() => _selectedCategory = key),
@@ -758,11 +782,14 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
             const SizedBox(height: 24),
 
             // ── 1. Task category ─────────────────────────────────
-            Text('What kind of task?',
-                style: GoogleFonts.outfit(
-                    color: context.colors.text,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,),),
+            Text(
+              'What kind of task?',
+              style: GoogleFonts.outfit(
+                color: context.colors.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -773,11 +800,14 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
 
             // ── 2. Location(s) — progressive disclosure ──────────
             if (_isPickupDelivery) ...[
-              Text('Pickup location',
-                  style: GoogleFonts.outfit(
-                      color: context.colors.text,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,),),
+              Text(
+                'Pickup location',
+                style: GoogleFonts.outfit(
+                  color: context.colors.text,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 8),
               _locationField(
                 controller: _fromLocationCtrl,
@@ -785,11 +815,14 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
                 isFrom: true,
               ),
               const SizedBox(height: 16),
-              Text('Drop location',
-                  style: GoogleFonts.outfit(
-                      color: context.colors.text,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,),),
+              Text(
+                'Drop location',
+                style: GoogleFonts.outfit(
+                  color: context.colors.text,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 8),
               _locationField(
                 controller: _locationCtrl,
@@ -797,11 +830,14 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
                 isFrom: false,
               ),
             ] else ...[
-              Text('Location',
-                  style: GoogleFonts.outfit(
-                      color: context.colors.text,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,),),
+              Text(
+                'Location',
+                style: GoogleFonts.outfit(
+                  color: context.colors.text,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 8),
               _locationField(
                 controller: _locationCtrl,
@@ -812,11 +848,14 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
             const SizedBox(height: 16),
 
             // ── 3. Brief task description ─────────────────────────
-            Text('What do you need done?',
-                style: GoogleFonts.outfit(
-                    color: context.colors.text,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,),),
+            Text(
+              'What do you need done?',
+              style: GoogleFonts.outfit(
+                color: context.colors.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 8),
             QuickOrderLineItemsForm(
               items: _lineItems,
@@ -835,26 +874,33 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.add_circle_rounded,
-                          color: context.colors.accent, size: 16,),
+                      Icon(
+                        Icons.add_circle_rounded,
+                        color: context.colors.accent,
+                        size: 16,
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         'Add more details (optional)',
                         style: GoogleFonts.outfit(
-                            color: context.colors.accentSecondary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,),
+                          color: context.colors.accentSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
                   ),
                 ),
               )
             else ...[
-              Text('Special instructions',
-                  style: GoogleFonts.outfit(
-                      color: context.colors.text,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,),),
+              Text(
+                'Special instructions',
+                style: GoogleFonts.outfit(
+                  color: context.colors.text,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 8),
               _voiceTextField(
                 controller: _instructionsCtrl,
@@ -865,11 +911,14 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
             const SizedBox(height: 20),
 
             // ── 5. Preferred timing — optional ────────────────────
-            Text('When do you need this?',
-                style: GoogleFonts.outfit(
-                    color: context.colors.text,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,),),
+            Text(
+              'When do you need this?',
+              style: GoogleFonts.outfit(
+                color: context.colors.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -894,17 +943,21 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.schedule_rounded,
-                          color: context.colors.accent, size: 18,),
+                      Icon(
+                        Icons.schedule_rounded,
+                        color: context.colors.accent,
+                        size: 18,
+                      ),
                       const SizedBox(width: 10),
                       Text(
                         _scheduledAt != null
                             ? '${_scheduledAt!.day}/${_scheduledAt!.month}/${_scheduledAt!.year} at ${TimeOfDay.fromDateTime(_scheduledAt!).format(context)}'
                             : 'Pick a date & time',
                         style: GoogleFonts.outfit(
-                            color: context.colors.text,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,),
+                          color: context.colors.text,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -936,7 +989,8 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
                       shadowColor: context.colors.accent.withValues(alpha: 0.4),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
                     onPressed: _submitting ? null : _submit,
                     icon: _submitting
@@ -944,14 +998,23 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
-                                color: Colors.white, strokeWidth: 2,),)
-                        : const Icon(Icons.bolt_rounded,
-                            color: Colors.white, size: 18,),
-                    label: Text('Find Me a Hero',
-                        style: GoogleFonts.outfit(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.bolt_rounded,
                             color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,),),
+                            size: 18,
+                          ),
+                    label: Text(
+                      'Find Me a Hero',
+                      style: GoogleFonts.outfit(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -964,20 +1027,28 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
                           BorderSide(color: context.colors.accent, width: 1.4),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
                     onPressed: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const HeroBookingStatusScreen(),),
+                        builder: (_) => const HeroBookingStatusScreen(),
+                      ),
                     ),
-                    icon: Icon(Icons.receipt_long_rounded,
-                        color: context.colors.accent, size: 18,),
-                    label: Text('Booking Status',
-                        style: GoogleFonts.outfit(
-                            color: context.colors.accent,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,),),
+                    icon: Icon(
+                      Icons.receipt_long_rounded,
+                      color: context.colors.accent,
+                      size: 18,
+                    ),
+                    label: Text(
+                      'Booking Status',
+                      style: GoogleFonts.outfit(
+                        color: context.colors.accent,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -1005,8 +1076,8 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
           color: isSelected ? context.colors.accent : context.colors.surface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-              color:
-                  isSelected ? context.colors.accent : context.colors.border,),
+            color: isSelected ? context.colors.accent : context.colors.border,
+          ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
@@ -1041,8 +1112,8 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
           color: isSelected ? context.colors.accent : context.colors.surface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-              color:
-                  isSelected ? context.colors.accent : context.colors.border,),
+            color: isSelected ? context.colors.accent : context.colors.border,
+          ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
@@ -1382,13 +1453,18 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
         content: Text(
           message,
           style: TextStyle(
-              color: context.colors.mutedText, fontSize: 17, height: 1.45,),
+            color: context.colors.mutedText,
+            fontSize: 17,
+            height: 1.45,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text('Close',
-                style: TextStyle(color: context.colors.mutedText),),
+            child: Text(
+              'Close',
+              style: TextStyle(color: context.colors.mutedText),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -1716,13 +1792,15 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(
-            color: context.colors.mutedText.withValues(alpha: 0.7),
-            fontSize: 13,),
+          color: context.colors.mutedText.withValues(alpha: 0.7),
+          fontSize: 13,
+        ),
         filled: true,
         fillColor: context.colors.surface,
         border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide.none,),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         suffixIcon: Padding(
@@ -1856,8 +1934,12 @@ class _HeroTaskIdeasMarquee extends StatefulWidget {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(ObjectFlagProperty<void Function(String categoryKey)>.has(
-        'onSelect', onSelect,),);
+    properties.add(
+      ObjectFlagProperty<void Function(String categoryKey)>.has(
+        'onSelect',
+        onSelect,
+      ),
+    );
   }
 }
 
@@ -1921,56 +2003,67 @@ class _HeroTaskIdeasMarqueeState extends State<_HeroTaskIdeasMarquee> {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: context.colors.border),
               ),
-              child: Builder(builder: (context) {
-                final iconTheme = context.watch<ThemeService>().iconThemeKey;
-                final photoUrl = _kHeroTaskIdeaPhotoUrl[idea['photoKey']];
-                final usePhoto =
-                    iconTheme == 'photo_realistic' && photoUrl != null;
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (usePhoto) Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(11),
-                              border:
-                                  Border.all(color: Colors.white, width: 1.2),
-                              boxShadow: [
-                                BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.18),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 2),),
-                              ],
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(9.8),
-                              child: CachedCloudImage(
-                                photoUrl,
-                                width: 34,
-                                height: 34,
-                                cacheWidth: 136,
-                                errorWidget: Text(idea['icon']!,
-                                    style: const TextStyle(fontSize: 26),),
+              child: Builder(
+                builder: (context) {
+                  final iconTheme = context.watch<ThemeService>().iconThemeKey;
+                  final photoUrl = _kHeroTaskIdeaPhotoUrl[idea['photoKey']];
+                  final usePhoto =
+                      iconTheme == 'photo_realistic' && photoUrl != null;
+                  return Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // 30px + 4px gap: the card's 68px inner height can't
+                      // fit a 34px photo, 6px gap and a 2-line label.
+                      if (usePhoto)
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: Colors.white, width: 1.2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.18),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(9.8),
+                            child: CachedCloudImage(
+                              photoUrl,
+                              width: 30,
+                              height: 30,
+                              cacheWidth: 120,
+                              errorWidget: Text(
+                                idea['icon']!,
+                                style: const TextStyle(fontSize: 26),
                               ),
                             ),
-                          ) else Text(idea['icon']!,
-                            style: const TextStyle(fontSize: 26),),
-                    const SizedBox(height: 6),
-                    Text(
-                      idea['label']!,
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.outfit(
-                        color: context.colors.text,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      else
+                        Text(
+                          idea['icon']!,
+                          style: const TextStyle(fontSize: 26),
+                        ),
+                      SizedBox(height: usePhoto ? 4 : 6),
+                      Text(
+                        idea['label']!,
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.outfit(
+                          color: context.colors.text,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                );
-              },),
+                    ],
+                  );
+                },
+              ),
             ),
           );
         },

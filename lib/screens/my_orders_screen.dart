@@ -19,7 +19,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/service_request_model.dart';
 import '../services/service_request_service.dart';
 import '../services/theme_context_extensions.dart';
-import '../utils/service_request_labels.dart';
+import '../widgets/skeleton.dart';
+import '../widgets/status_badge.dart';
 import 'service_request_tracking_screen.dart';
 
 class MyOrdersScreen extends StatelessWidget {
@@ -69,25 +70,30 @@ class MyOrdersScreen extends StatelessWidget {
         backgroundColor: colors.background,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.text, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              color: colors.text, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('My Orders', style: GoogleFonts.outfit(color: colors.text, fontWeight: FontWeight.w800, fontSize: 18)),
+        title: Text('My Orders',
+            style: GoogleFonts.outfit(
+                color: colors.text, fontWeight: FontWeight.w800, fontSize: 18)),
         centerTitle: true,
       ),
       body: user == null
           ? Center(
-              child: Text('Please sign in to see your orders.', style: TextStyle(color: colors.mutedText)),
+              child: Text('Please sign in to see your orders.',
+                  style: TextStyle(color: colors.mutedText)),
             )
           : StreamBuilder<List<ServiceRequestModel>>(
               stream: ServiceRequestService().streamCustomerRequests(user.uid),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return Center(child: CircularProgressIndicator(color: colors.accent));
+                  return const SkeletonCardList();
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('Could not load your orders.', style: TextStyle(color: colors.mutedText)),
+                    child: Text('Could not load your orders.',
+                        style: TextStyle(color: colors.mutedText)),
                   );
                 }
                 // Sorting already happens inside streamCustomerRequests().
@@ -95,7 +101,9 @@ class MyOrdersScreen extends StatelessWidget {
 
                 if (requests.isEmpty) {
                   return Center(
-                    child: Text('No orders yet.', style: TextStyle(color: colors.mutedText, fontSize: 13)),
+                    child: Text('No orders yet.',
+                        style:
+                            TextStyle(color: colors.mutedText, fontSize: 13)),
                   );
                 }
 
@@ -112,14 +120,14 @@ class MyOrdersScreen extends StatelessWidget {
 
   Widget _orderCard(BuildContext context, ServiceRequestModel request) {
     final colors = context.colors;
-    final requestType = request.requestType.isNotEmpty ? request.requestType : 'hero_booking';
+    final requestType =
+        request.requestType.isNotEmpty ? request.requestType : 'hero_booking';
     final status = request.status;
-    final statusColor = serviceRequestStatusColor(status);
-    final statusLabel = serviceRequestStatusLabel(requestType, status);
     final createdAt = request.createdAt;
     String dateLabel = '';
     if (createdAt != null) {
-      dateLabel = '${createdAt.day.toString().padLeft(2, '0')}/${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}';
+      dateLabel =
+          '${createdAt.day.toString().padLeft(2, '0')}/${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}';
     }
 
     return InkWell(
@@ -151,7 +159,8 @@ class MyOrdersScreen extends StatelessWidget {
                 color: colors.accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(_typeIcons[requestType] ?? Icons.receipt_long_rounded, color: colors.accent, size: 20),
+              child: Icon(_typeIcons[requestType] ?? Icons.receipt_long_rounded,
+                  color: colors.accent, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -163,11 +172,16 @@ class MyOrdersScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           _typeLabels[requestType] ?? 'Service Request',
-                          style: GoogleFonts.outfit(color: colors.text, fontSize: 13.5, fontWeight: FontWeight.w800),
+                          style: GoogleFonts.outfit(
+                              color: colors.text,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800),
                         ),
                       ),
                       if (dateLabel.isNotEmpty)
-                        Text(dateLabel, style: TextStyle(color: colors.mutedText, fontSize: 10.5)),
+                        Text(dateLabel,
+                            style: TextStyle(
+                                color: colors.mutedText, fontSize: 10.5)),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -178,16 +192,10 @@ class MyOrdersScreen extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      statusLabel,
-                      style: TextStyle(color: statusColor, fontSize: 10.5, fontWeight: FontWeight.w700),
-                    ),
+                  StatusBadge(
+                    requestType: requestType,
+                    status: status,
+                    fontSize: 10.5,
                   ),
                 ],
               ),

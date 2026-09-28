@@ -1,19 +1,20 @@
 // ================================================================
-// "Sell your old phone" sheet
+// "Sell or exchange your phone" — 4-step evaluation wizard
 // ================================================================
-// The customer-submitted half of the Used Mobiles flow (Nizam: "shop
-// sells + customer can submit", Aug 18 2026).
+// The customer-submitted half of the Used Mobiles flow.
 //
-// This is an ENQUIRY, not a listing. The customer's phone does NOT go
-// straight onto the public Used grid — it comes to us as an
-// electronics_service request so a real person can inspect it, quote a
-// price, buy it, and then list it properly. That keeps quality control
-// (and stops the used grid filling with unverified junk), and it means
-// this whole feature needs no new collection, no moderation queue, and
-// no extra storage: it rides the pipeline that already exists.
+// 1. Phone      — brand, model, storage (or "not listed" free text)
+// 2. Condition  — grade, damage, accessories
+// 3. Photos     — front (required) and back
+// 4. Evaluation — the photos are read by a vision model (Gemini via
+//                 PhoneConditionVisionService) and the price RANGE is
+//                 computed by used_phone_valuation.dart from the
+//                 customer's answers merged with what the photo shows.
+//                 The AI never produces the number itself.
 //
-// One optional photo, compressed to ~100 KB like every other upload in
-// this app. Skipping the photo is fine — we just get fewer details.
+// This is still an ENQUIRY, not a listing: it becomes an
+// electronics_service request so a real person inspects the phone and
+// confirms the price. No new collection, no new backend.
 // ================================================================
 
 import 'dart:typed_data';
@@ -26,7 +27,9 @@ import '../../models/mobile_models.dart';
 import '../../services/auth_prompt_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/cloudinary_upload_service.dart';
+import '../../services/phone_condition_vision_service.dart';
 import '../../services/service_request_service.dart';
+import '../../services/used_phone_valuation.dart';
 import '../../widgets/menu_photo_pick_crop.dart';
 import '../service_request_tracking_screen.dart';
 import 'mobile_hub_screen.dart';
@@ -35,17 +38,54 @@ import 'mobile_hub_screen.dart';
 /// only has to show condition, not print quality.
 const int _kSellPhotoTargetBytes = 100 * 1024;
 
-Future<void> showSellYourPhoneSheet(BuildContext context) {
+const Color _kPinkDeep = Color(0xFFE92879);
+const Color _kBlush = Color(0xFFFFF4F8);
+
+const Map<String, String> _kGradeHelp = {
+  'Like New': 'No scratches at all — looks just out of the box',
+  'Excellent': 'Very light marks, invisible from a foot away',
+  'Good': 'Visible scratches or scuffs, everything works',
+  'Fair': 'Heavy wear or small dents, still fully working',
+};
+
+const Map<PhoneIssue, IconData> _kIssueIcon = {
+  PhoneIssue.screenDamage: Icons.broken_image_outlined,
+  PhoneIssue.batteryWeak: Icons.battery_alert_rounded,
+  PhoneIssue.bodyDamage: Icons.phonelink_erase_rounded,
+  PhoneIssue.partsFaulty: Icons.camera_alt_outlined,
+  PhoneIssue.deadPhone: Icons.power_settings_new_rounded,
+};
+
+const List<String> _kStepTitles = [
+  'Your phone',
+  'Condition',
+  'Photos',
+  'Your price',
+];
+
+const List<String> _kStepSubtitles = [
+  'Pick the exact model so we can price it right.',
+  'Be honest — the final price is confirmed on inspection.',
+  'Clear photos give you a sharper, fairer range.',
+  'We checked your photos. Chitti will verify & send your confirmed range.',
+];
+
+Future<void> showSellYourPhoneSheet(
+  BuildContext context, {
+  bool initialExchange = false,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (_) => const _SellYourPhoneSheet(),
+    builder: (_) => _SellYourPhoneSheet(initialExchange: initialExchange),
   );
 }
 
 class _SellYourPhoneSheet extends StatefulWidget {
-  const _SellYourPhoneSheet();
+  const _SellYourPhoneSheet({this.initialExchange = false});
+
+  final bool initialExchange;
 
   @override
   State<_SellYourPhoneSheet> createState() => _SellYourPhoneSheetState();
@@ -53,14 +93,32 @@ class _SellYourPhoneSheet extends StatefulWidget {
 
 class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
   final _modelCtrl = TextEditingController();
-  final _ageCtrl = TextEditingController();
   final _expectedPriceCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   final _contactCtrl = TextEditingController();
 
-  String _grade = kUsedConditionGrades.first;
-  Uint8List? _photoBytes;
+  int _step = 0;
   bool _sending = false;
+
+  late bool _exchange = widget.initialExchange;
+  String? _brand;
+  UsedPhoneModel? _model;
+  int? _storage;
+  // "My model isn't listed" — free-text model and a manual quote.
+  bool _manualModel = false;
+
+  String _grade = 'Good';
+  final Set<PhoneIssue> _issues = {};
+  final Set<PhoneAccessory> _accessories = {};
+
+  Uint8List? _frontPhoto;
+  Uint8List? _backPhoto;
+
+  // Evaluation state. The report is tied to the photos it read, so a
+  // photo change invalidates it.
+  bool _assessing = false;
+  bool _assessed = false;
+  PhoneVisionReport? _report;
 
   @override
   void initState() {
@@ -69,11 +127,13 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
   }
 
   Future<void> _prefillPhone() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
     try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
       final phone = await AuthService().resolveCustomerPhone(user);
-      if (mounted && phone.isNotEmpty) _contactCtrl.text = phone;
+      if (mounted && phone.isNotEmpty && _contactCtrl.text.isEmpty) {
+        _contactCtrl.text = phone;
+      }
     } catch (_) {
       // Convenience only — never blocks the enquiry.
     }
@@ -82,34 +142,136 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
   @override
   void dispose() {
     _modelCtrl.dispose();
-    _ageCtrl.dispose();
     _expectedPriceCtrl.dispose();
     _notesCtrl.dispose();
     _contactCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _pickPhoto() async {
+  // ── Derived values ─────────────────────────────────────────────
+
+  String get _modelLabel => _manualModel
+      ? _modelCtrl.text.trim()
+      : (_model == null ? '' : '${_model!.name} ${_storage ?? ''}GB');
+
+  /// The grade used for pricing: the customer's answer, lowered to what
+  /// the photo shows if the photo looks worse. Never raised by the AI.
+  String get _effectiveGrade {
+    final ai = _report?.suggestedGrade;
+    if (ai == null) return _grade;
+    final order = kUsedConditionGrades;
+    return order.indexOf(ai) > order.indexOf(_grade) ? ai : _grade;
+  }
+
+  Set<PhoneIssue> get _effectiveIssues => {..._issues, ...?_report?.issues};
+
+  PhoneValuation? _valuationFor(String grade) {
+    if (_manualModel || _brand == null || _model == null || _storage == null) {
+      return null;
+    }
+    return estimateUsedPhone(
+      brand: _brand!,
+      model: _model!,
+      storageGb: _storage!,
+      grade: grade,
+      issues: _effectiveIssues,
+      accessories: _accessories,
+    );
+  }
+
+  PhoneValuation? get _valuation => _valuationFor(_effectiveGrade);
+
+  bool get _stepValid {
+    switch (_step) {
+      case 0:
+        return _manualModel
+            ? _modelCtrl.text.trim().length >= 3
+            : _model != null && _storage != null;
+      case 2:
+        return _frontPhoto != null;
+      default:
+        return true;
+    }
+  }
+
+  // ── Actions ────────────────────────────────────────────────────
+
+  Future<void> _pickPhoto({required bool front}) async {
     // askShape: false — a phone photo always renders in a rectangular
-    // card, so the Circle/Square chooser (which exists for food dishes)
-    // would just be a pointless extra tap here.
+    // card, so the Circle/Square chooser (for food dishes) is skipped.
     final picked = await pickAndCropMenuPhoto(context, askShape: false);
     if (picked != null && mounted) {
-      setState(() => _photoBytes = picked.bytes);
+      setState(() {
+        if (front) {
+          _frontPhoto = picked.bytes;
+        } else {
+          _backPhoto = picked.bytes;
+        }
+        _assessed = false;
+        _report = null;
+      });
+    }
+  }
+
+  void _next() {
+    if (!_stepValid) {
+      _toast(switch (_step) {
+        0 => 'Please select your phone model and storage',
+        2 => 'Please add a front photo of your phone',
+        _ => 'Please complete this step',
+      });
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _step++);
+    if (_step == 3 && !_assessed) _assess();
+  }
+
+  Future<void> _assess() async {
+    final photos = [
+      if (_frontPhoto != null) _frontPhoto!,
+      if (_backPhoto != null) _backPhoto!,
+    ];
+    setState(() => _assessing = true);
+    final report = await PhoneConditionVisionService.instance.assess(
+      photos: photos,
+      declaredModel: _modelLabel,
+    );
+    if (!mounted) return;
+    setState(() {
+      _report = report;
+      _assessing = false;
+      _assessed = true;
+    });
+  }
+
+  Future<String?> _upload(Uint8List bytes, String uid, String tag) async {
+    try {
+      final url = await CloudinaryUploadService().uploadImageBytes(
+        bytes,
+        fileName: '${uid}_${tag}_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        folder: 'sell_phone_enquiries',
+        targetBytes: _kSellPhotoTargetBytes,
+      );
+      // An upload that "succeeds" with an empty URL is the same failure
+      // as a thrown exception, and just as invisible.
+      return url.trim().isEmpty ? null : url;
+    } catch (e) {
+      debugPrint('Sell-phone photo upload failed: $e');
+      return null;
     }
   }
 
   Future<void> _submit() async {
-    if (_modelCtrl.text.trim().isEmpty) {
-      _toast('Please enter your phone model');
-      return;
-    }
+    if (_sending) return;
     if (_contactCtrl.text.trim().length < 10) {
       _toast('Please enter a valid contact number');
       return;
     }
-    if (!await requireRealAuth(context,
-        reason: 'Sign in to sell your phone',)) {
+    if (!await requireRealAuth(
+      context,
+      reason: 'Sign in to sell your phone',
+    )) {
       return;
     }
     final user = FirebaseAuth.instance.currentUser;
@@ -117,44 +279,22 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
 
     setState(() => _sending = true);
     try {
-      // Upload is best-effort: a Cloudinary failure must not lose the
-      // customer's enquiry, so we carry on without the photo rather
-      // than aborting the whole submission.
-      String? photoUrl;
+      // Uploads are best-effort: a Cloudinary failure must not lose the
+      // customer's enquiry. But the failure is RECORDED and shown, so the
+      // shop can tell "no photo sent" from "photo sent and lost".
+      final frontUrl = await _upload(_frontPhoto!, user.uid, 'front');
+      final backUrl = _backPhoto == null
+          ? null
+          : await _upload(_backPhoto!, user.uid, 'back');
+      final photoFailed =
+          frontUrl == null || (_backPhoto != null && backUrl == null);
 
-      // AUDIT FIX (Aug 19 2026, CTO review — "Cloudinary best-effort
-      // upload risk"). Best-effort is still the right call: losing a
-      // customer's enquiry because an image host blipped would be far
-      // worse than losing the photo. What was wrong is that the failure
-      // was INVISIBLE. Admin saw an enquiry with no photo and had no way
-      // to tell "customer chose not to attach one" from "customer
-      // attached one and it vanished" — two situations needing opposite
-      // follow-up. Now the distinction is recorded on the request and
-      // the customer is told, so they can re-send the photo on WhatsApp
-      // instead of assuming the shop already has it.
-      var photoAttemptedButFailed = false;
-      if (_photoBytes != null) {
-        try {
-          photoUrl = await CloudinaryUploadService().uploadImageBytes(
-            _photoBytes!,
-            fileName: '${user.uid}_${DateTime.now().millisecondsSinceEpoch}.jpg',
-            folder: 'sell_phone_enquiries',
-            targetBytes: _kSellPhotoTargetBytes,
-          );
-          // An upload that "succeeds" with an empty URL is the same
-          // failure as a thrown exception, and just as invisible.
-          // (uploadImageBytes returns a non-nullable String, so an
-          // empty string is the only shape this failure can take.)
-          if (photoUrl.trim().isEmpty) {
-            photoUrl = null;
-            photoAttemptedButFailed = true;
-          }
-        } catch (e) {
-          debugPrint('❌ Sell-phone photo upload failed: $e');
-          photoUrl = null;
-          photoAttemptedButFailed = true;
-        }
-      }
+      final v = _valuation;
+      final quoteMin = _exchange ? v?.exchangeMin : v?.minPrice;
+      final quoteMax = _exchange ? v?.exchangeMax : v?.maxPrice;
+      final kindLabel = _exchange ? 'Exchange' : 'Sell';
+      final r = _report;
+      final issues = _effectiveIssues;
 
       final requestId = await ServiceRequestService().createServiceRequest(
         requestType: 'electronics_service',
@@ -164,37 +304,53 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
         details: <String, dynamic>{
           'category': 'mobile',
           'categoryLabel': 'Mobile',
-          'intent': 'sell_used_mobile',
-          'phoneModel': _modelCtrl.text.trim(),
+          'intent': _exchange ? 'exchange_used_mobile' : 'sell_used_mobile',
+          'phoneModel': _modelLabel,
+          if (_brand != null && !_manualModel) 'brand': _brand,
+          if (_storage != null && !_manualModel) 'storageGb': _storage,
           'conditionGrade': _grade,
-          if (_ageCtrl.text.trim().isNotEmpty) 'phoneAge': _ageCtrl.text.trim(),
+          if (_effectiveGrade != _grade) 'assessedGrade': _effectiveGrade,
+          if (issues.isNotEmpty) 'issues': issues.map((i) => i.label).toList(),
+          if (_accessories.isNotEmpty)
+            'accessories': _accessories.map((a) => a.label).toList(),
+          if (quoteMin != null) 'estimateMin': quoteMin,
+          if (quoteMax != null) 'estimateMax': quoteMax,
+          if (r != null) ...{
+            'aiChecked': true,
+            'aiModel': r.modelLabel,
+            'aiScreen': r.screen,
+            'aiBody': r.body,
+            'aiModelMatch': r.matchesModel,
+            if (r.notes.isNotEmpty) 'aiNotes': r.notes,
+          },
           if (_expectedPriceCtrl.text.trim().isNotEmpty)
             'expectedPrice': _expectedPriceCtrl.text.trim(),
-          if (photoUrl != null) 'phonePhotoUrl': photoUrl,
-          if (photoAttemptedButFailed) 'photoUploadFailed': true,
-          'issue': 'Sell old phone: ${_modelCtrl.text.trim()} ($_grade)'
-              '${_expectedPriceCtrl.text.trim().isEmpty ? '' : ' — expects ₹${_expectedPriceCtrl.text.trim()}'}'
+          if (frontUrl != null) 'phonePhotoUrl': frontUrl,
+          if (backUrl != null) 'phoneBackPhotoUrl': backUrl,
+          if (photoFailed) 'photoUploadFailed': true,
+          'issue': '$kindLabel old phone: $_modelLabel ($_effectiveGrade)'
+              '${quoteMin == null ? '' : ' — app estimate ${formatRupees(quoteMin)}–${formatRupees(quoteMax!)}'}'
+              '${issues.isEmpty ? '' : '\nIssues: ${issues.map((i) => i.label).join(', ')}'}'
+              '${_accessories.isEmpty ? '' : '\nHas: ${_accessories.map((a) => a.label).join(', ')}'}'
+              '${r == null ? '' : '\nAI photo check: screen ${r.screen}, body ${r.body}, model match ${r.matchesModel}'}'
+              '${_expectedPriceCtrl.text.trim().isEmpty ? '' : '\nCustomer expects ₹${_expectedPriceCtrl.text.trim()}'}'
               '${_notesCtrl.text.trim().isEmpty ? '' : '\n${_notesCtrl.text.trim()}'}'
-              // Surfaced in the free-text issue line too, not just as a
-              // structured flag — the admin/hero screens render `issue`
-              // today, so this reaches a human without any admin-side
-              // change being required first.
-              '${photoAttemptedButFailed ? '\n⚠️ Customer attached a photo but the upload failed — please request it directly.' : ''}',
+              // Surfaced in the free-text line too — admin/hero screens
+              // render `issue` today, so this reaches a human directly.
+              '${photoFailed ? '\n⚠️ A photo upload failed — please request it from the customer.' : ''}',
         },
       );
 
       if (!mounted) return;
-
-      // Told BEFORE this sheet pops, via the root messenger, so the
-      // notice survives the navigation instead of being disposed with
-      // the sheet. A customer who knows the photo didn't make it will
-      // send it on WhatsApp; a customer who doesn't know assumes the
-      // shop has already seen their cracked screen.
-      if (photoAttemptedButFailed) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      // Captured BEFORE pop: the sheet's own context is dead afterwards,
+      // and pushing with it threw instead of opening the tracker.
+      final navigator = Navigator.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      if (photoFailed) {
+        messenger.showSnackBar(
           const SnackBar(
             content: Text(
-              'Enquiry sent — but your photo could not be uploaded. '
+              'Request sent — but a photo could not be uploaded. '
               'Our team will ask you for it.',
             ),
             backgroundColor: kMobRed,
@@ -203,10 +359,8 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
           ),
         );
       }
-
-      Navigator.pop(context);
-      await Navigator.push(
-        context,
+      navigator.pop();
+      await navigator.push(
         MaterialPageRoute<void>(
           builder: (_) => ServiceRequestTrackingScreen(
             requestId: requestId,
@@ -227,95 +381,356 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
     );
   }
 
+  // ── Layout ─────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding:
           EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: DraggableScrollableSheet(
-        initialChildSize: 0.85,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        expand: false,
-        builder: (context, scrollController) {
-          return DecoratedBox(
-            decoration: const BoxDecoration(
-              color: kMobBg,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-            ),
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: kMobBorder,
-                    borderRadius: BorderRadius.circular(2),
+      child: Container(
+        height: MediaQuery.of(context).size.height * 0.92,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        child: Column(
+          children: [
+            _buildHeader(),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0.04, 0),
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: child,
                   ),
                 ),
+                child: ListView(
+                  key: ValueKey<int>(_step),
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
+                  children: switch (_step) {
+                    0 => _phoneStep(),
+                    1 => _conditionStep(),
+                    2 => _photoStep(),
+                    _ => _evaluationStep(),
+                  },
+                ),
+              ),
+            ),
+            _buildBottomBar(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 10, 12, 14),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [_kBlush, Colors.white],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: kMobBorder,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _exchange ? 'Exchange your phone' : 'Sell your phone',
+                  style: GoogleFonts.outfit(
+                    color: kMobText,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded, color: kMobMuted),
+                onPressed: () => Navigator.pop(context),
+                tooltip: 'Close',
+              ),
+            ],
+          ),
+          Text(
+            'Step ${_step + 1} of 4 · ${_kStepTitles[_step]}',
+            style: GoogleFonts.outfit(
+              color: kMobPink,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: List.generate(4, (i) {
+              return Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  height: 5,
+                  margin: EdgeInsets.only(right: i < 3 ? 6 : 0),
+                  decoration: BoxDecoration(
+                    gradient: i <= _step
+                        ? const LinearGradient(
+                            colors: [kMobPink, _kPinkDeep],
+                          )
+                        : null,
+                    color: i <= _step ? null : kMobBorder,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _kStepSubtitles[_step],
+            style: GoogleFonts.outfit(color: kMobMuted, fontSize: 12.5),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomBar() {
+    final last = _step == 3;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        12 + MediaQuery.of(context).padding.bottom,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          if (_step > 0) ...[
+            SizedBox(
+              height: 52,
+              child: OutlinedButton(
+                onPressed: _sending ? null : () => setState(() => _step--),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: kMobText,
+                  side: const BorderSide(color: kMobBorder),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: const Icon(Icons.arrow_back_rounded),
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: SizedBox(
+              height: 52,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: _stepValid || last
+                        ? const [kMobPink, _kPinkDeep]
+                        : [kMobBorder, kMobBorder],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: ElevatedButton(
+                  onPressed: _sending || (last && _assessing)
+                      ? null
+                      : (last ? _submit : _next),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    disabledBackgroundColor: Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: _sending
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.2,
+                          ),
+                        )
+                      : Text(
+                          last
+                              ? (_exchange
+                                  ? 'Book exchange & pickup'
+                                  : 'Book free pickup')
+                              : (_step == 2 ? 'Check my price' : 'Continue'),
+                          style: GoogleFonts.outfit(
+                            color:
+                                _stepValid || last ? Colors.white : kMobMuted,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Step 1: phone ──────────────────────────────────────────────
+
+  List<Widget> _phoneStep() {
+    final brands = kUsedPhoneCatalog.keys.toList();
+    return [
+      _buildIntentToggle(),
+      _label('Brand'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final b in brands)
+            _chip(
+              b,
+              !_manualModel && _brand == b,
+              () => setState(() {
+                _manualModel = false;
+                if (_brand != b) {
+                  _brand = b;
+                  _model = null;
+                  _storage = null;
+                }
+              }),
+            ),
+        ],
+      ),
+      const SizedBox(height: 18),
+      if (!_manualModel) ...[
+        _label('Model'),
+        _selectorTile(
+          icon: Icons.smartphone_rounded,
+          text: _model?.name ??
+              (_brand == null ? 'Pick a brand first' : 'Select your model'),
+          filled: _model != null,
+          onTap: _brand == null ? null : _openModelSheet,
+        ),
+        if (_model != null) ...[
+          const SizedBox(height: 18),
+          _label('Storage'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final gb in _model!.storages)
+                _chip('$gb GB', _storage == gb,
+                    () => setState(() => _storage = gb)),
+            ],
+          ),
+        ],
+      ] else ...[
+        _label('Model name'),
+        _input(_modelCtrl, 'e.g. Vivo Y20 64GB'),
+      ],
+      const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            foregroundColor: kMobPink,
+          ),
+          onPressed: () => setState(() => _manualModel = !_manualModel),
+          icon: Icon(
+            _manualModel ? Icons.list_rounded : Icons.edit_rounded,
+            size: 16,
+          ),
+          label: Text(
+            _manualModel
+                ? 'Pick from the list instead'
+                : "My model isn't listed",
+            style:
+                GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildIntentToggle() {
+    Widget option(bool exchange, IconData icon, String title, String sub) {
+      final active = _exchange == exchange;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => _exchange = exchange),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: active
+                  ? const LinearGradient(colors: [kMobPink, _kPinkDeep])
+                  : null,
+              color: active ? null : _kBlush,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: active
+                  ? [
+                      BoxShadow(
+                        color: kMobPink.withValues(alpha: 0.28),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              children: [
+                Icon(icon, color: active ? Colors.white : kMobPink, size: 22),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: ListView(
-                    controller: scrollController,
-                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Sell your old phone',
+                        title,
                         style: GoogleFonts.outfit(
-                          color: kMobText,
-                          fontSize: 19,
+                          color: active ? Colors.white : kMobText,
+                          fontSize: 14,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 4),
                       Text(
-                        'Tell us about your phone and we will get back with a price.',
-                        style:
-                            GoogleFonts.outfit(color: kMobMuted, fontSize: 12),
-                      ),
-                      const SizedBox(height: 18),
-                      _field(_modelCtrl, 'Phone model *',
-                          'e.g. iPhone 12 128GB',),
-                      _buildGradePicker(),
-                      _field(_ageCtrl, 'How old is it?', 'e.g. 2 years'),
-                      _field(_expectedPriceCtrl, 'Expected price (₹)',
-                          'Optional',
-                          keyboard: TextInputType.number,),
-                      _field(_notesCtrl, 'Anything else?',
-                          'Bill/box available, any damage…',
-                          maxLines: 3,),
-                      _field(_contactCtrl, 'Contact number *', '9XXXXXXXXX',
-                          keyboard: TextInputType.phone,),
-                      _buildPhotoPicker(),
-                      const SizedBox(height: 22),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: kMobGold,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          onPressed: _sending ? null : _submit,
-                          child: _sending
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(
-                                  'Send Details',
-                                  style: GoogleFonts.outfit(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                        sub,
+                        style: GoogleFonts.outfit(
+                          color: active
+                              ? Colors.white.withValues(alpha: 0.85)
+                              : kMobMuted,
+                          fontSize: 10.5,
                         ),
                       ),
                     ],
@@ -323,154 +738,934 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
                 ),
               ],
             ),
-          );
-        },
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Row(
+        children: [
+          option(false, Icons.payments_rounded, 'Sell', 'Instant cash'),
+          const SizedBox(width: 10),
+          option(true, Icons.swap_horiz_rounded, 'Exchange',
+              'Extra value on a new phone'),
+        ],
       ),
     );
   }
 
-  Widget _buildGradePicker() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+  Future<void> _openModelSheet() async {
+    final models = kUsedPhoneCatalog[_brand] ?? const <UsedPhoneModel>[];
+    final picked = await showModalBottomSheet<UsedPhoneModel>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ModelSearchSheet(brand: _brand!, models: models),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _model = picked;
+        _storage = picked.storages.first;
+      });
+    }
+  }
+
+  // ── Step 2: condition ──────────────────────────────────────────
+
+  List<Widget> _conditionStep() {
+    return [
+      _label('Overall condition'),
+      for (final g in kUsedConditionGrades) _gradeCard(g),
+      const SizedBox(height: 14),
+      _label('Any problems? Tick all that apply'),
+      for (final issue in PhoneIssue.values) _issueTile(issue),
+      const SizedBox(height: 14),
+      _label('What do you still have?'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final a in PhoneAccessory.values)
+            _chip(
+              a.label,
+              _accessories.contains(a),
+              () => setState(() => _accessories.contains(a)
+                  ? _accessories.remove(a)
+                  : _accessories.add(a)),
+            ),
+        ],
+      ),
+    ];
+  }
+
+  Widget _gradeCard(String g) {
+    final active = _grade == g;
+    return GestureDetector(
+      onTap: () => setState(() => _grade = g),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: active ? _kBlush : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: active ? kMobPink : kMobBorder,
+            width: active ? 1.8 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    g,
+                    style: GoogleFonts.outfit(
+                      color: kMobText,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _kGradeHelp[g] ?? '',
+                    style: GoogleFonts.outfit(color: kMobMuted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active ? kMobPink : Colors.transparent,
+                border: Border.all(
+                  color: active ? kMobPink : kMobBorder,
+                  width: 2,
+                ),
+              ),
+              child: active
+                  ? const Icon(Icons.check_rounded,
+                      color: Colors.white, size: 16)
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _issueTile(PhoneIssue issue) {
+    final on = _issues.contains(issue);
+    return GestureDetector(
+      onTap: () =>
+          setState(() => on ? _issues.remove(issue) : _issues.add(issue)),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        decoration: BoxDecoration(
+          color: on ? kMobRed.withValues(alpha: 0.06) : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: on ? kMobRed.withValues(alpha: 0.5) : kMobBorder,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              _kIssueIcon[issue],
+              color: on ? kMobRed : kMobMuted,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                issue.label,
+                style: GoogleFonts.outfit(
+                  color: kMobText,
+                  fontSize: 13,
+                  fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+            Icon(
+              on
+                  ? Icons.check_box_rounded
+                  : Icons.check_box_outline_blank_rounded,
+              color: on ? kMobRed : kMobBorder,
+              size: 22,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Step 3: photos ─────────────────────────────────────────────
+
+  List<Widget> _photoStep() {
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: _photoTile(
+              bytes: _frontPhoto,
+              title: 'Front *',
+              hint: 'Screen switched on',
+              onTap: () => _pickPhoto(front: true),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _photoTile(
+              bytes: _backPhoto,
+              title: 'Back',
+              hint: 'Body and camera',
+              onTap: () => _pickPhoto(front: false),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 18),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: _kBlush,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Tips for the best price',
+              style: GoogleFonts.outfit(
+                color: kMobText,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final tip in const [
+              'Use daylight — no flash glare on the screen',
+              'Turn the screen ON so cracks and spots show',
+              'Fill the frame with the phone',
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.check_circle_rounded,
+                        color: kMobPink, size: 16),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tip,
+                        style:
+                            GoogleFonts.outfit(color: kMobMuted, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _photoTile({
+    required Uint8List? bytes,
+    required String title,
+    required String hint,
+    required VoidCallback onTap,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label(title),
+        InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: AspectRatio(
+            aspectRatio: 0.78,
+            child: Container(
+              decoration: BoxDecoration(
+                color: _kBlush,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: bytes != null
+                      ? kMobPink
+                      : kMobPink.withValues(alpha: 0.35),
+                  width: bytes != null ? 1.8 : 1.2,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: bytes == null
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: kMobPink.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.add_a_photo_rounded,
+                              color: kMobPink, size: 26),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          hint,
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.outfit(
+                              color: kMobMuted, fontSize: 11.5),
+                        ),
+                      ],
+                    )
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.memory(bytes, fit: BoxFit.cover),
+                        Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.55),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              'Change',
+                              style: GoogleFonts.outfit(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── Step 4: evaluation ─────────────────────────────────────────
+
+  List<Widget> _evaluationStep() {
+    return [
+      _estimateHero(),
+      const SizedBox(height: 14),
+      if (_assessed) _findingsCard(),
+      if (_assessed && !_manualModel && _valuation != null) ...[
+        const SizedBox(height: 14),
+        _gradeTable(),
+      ],
+      const SizedBox(height: 18),
+      _label('Contact number *'),
+      _input(_contactCtrl, '9XXXXXXXXX', keyboard: TextInputType.phone),
+      const SizedBox(height: 14),
+      _label('Your expected price (optional)'),
+      _input(_expectedPriceCtrl, '₹', keyboard: TextInputType.number),
+      const SizedBox(height: 14),
+      _label('Anything else?'),
+      _input(_notesCtrl, 'Warranty left, repairs done…', maxLines: 3),
+    ];
+  }
+
+  Widget _estimateHero() {
+    final v = _valuation;
+    final String headline;
+    final String note;
+    if (_assessing) {
+      headline = 'Checking your photos…';
+      note = 'Our AI is looking at the screen and body. A few seconds.';
+    } else if (_manualModel || v == null) {
+      headline = 'Our team will quote';
+      note = 'We will check your model and call you with the best price.';
+    } else {
+      final lo = _exchange ? v.exchangeMin : v.minPrice;
+      final hi = _exchange ? v.exchangeMax : v.maxPrice;
+      headline = '${formatRupees(lo)} – ${formatRupees(hi)}';
+      note = _exchange
+          ? 'Exchange bonus included. Final value confirmed at pickup.'
+          : 'Estimated range. Final price confirmed at free pickup.';
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [kMobPink, _kPinkDeep],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: kMobPink.withValues(alpha: 0.3),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _modelLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  _exchange ? 'EXCHANGE' : 'SELL',
+                  style: GoogleFonts.outfit(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (_assessing)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: LinearProgressIndicator(
+                color: Colors.white,
+                backgroundColor: Colors.white24,
+                minHeight: 4,
+              ),
+            ),
           Text(
-            'Condition',
+            headline,
             style: GoogleFonts.outfit(
-              color: kMobText,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              fontSize: _assessing ? 18 : 28,
+              fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: kUsedConditionGrades.map((g) {
-              final active = _grade == g;
-              return GestureDetector(
-                onTap: () => setState(() => _grade = g),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 8,),
-                  decoration: BoxDecoration(
-                    color: active ? kMobGold : kMobSurface,
-                    borderRadius: BorderRadius.circular(20),
-                    border:
-                        Border.all(color: active ? kMobGold : kMobBorder),
-                  ),
+          const SizedBox(height: 6),
+          Text(
+            note,
+            style: GoogleFonts.outfit(
+              color: Colors.white.withValues(alpha: 0.9),
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.smart_toy_outlined,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
                   child: Text(
-                    g,
+                    'Chitti verify panni final range anuppum. Verified valuation will be sent to your notifications.',
                     style: GoogleFonts.outfit(
-                      color: active ? Colors.white : kMobText,
-                      fontSize: 12,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-              );
-            }).toList(),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildPhotoPicker() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+  Widget _findingsCard() {
+    final r = _report;
+    String nice(String s) => s.replaceAll('_', ' ');
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kMobBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                r == null ? Icons.info_outline_rounded : Icons.auto_awesome,
+                color: kMobPink,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  r == null
+                      ? 'Estimated from your answers'
+                      : 'Photo checked by ${r.modelLabel} AI',
+                  style: GoogleFonts.outfit(
+                    color: kMobText,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (r == null)
+            Text(
+              'The photo check is not available right now, so this range '
+              'uses the details you gave. Your photos are still sent to our team.',
+              style: GoogleFonts.outfit(color: kMobMuted, fontSize: 12),
+            )
+          else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _finding('Screen', nice(r.screen), bad: r.screen == 'cracked'),
+                _finding('Body', nice(r.body),
+                    bad: r.body == 'dents' || r.body == 'back_glass_broken'),
+                _finding('Grade', _effectiveGrade,
+                    bad: _effectiveGrade != _grade),
+              ],
+            ),
+            if (_effectiveGrade != _grade) ...[
+              const SizedBox(height: 8),
+              Text(
+                'The photo looks closer to "$_effectiveGrade" than '
+                '"$_grade", so the range uses that.',
+                style: GoogleFonts.outfit(color: kMobMuted, fontSize: 11.5),
+              ),
+            ],
+            if (r.matchesModel == 'no') ...[
+              const SizedBox(height: 8),
+              Text(
+                'The photo may not match $_modelLabel — our team will verify.',
+                style: GoogleFonts.outfit(
+                  color: kMobRed,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            if (r.notes.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                r.notes,
+                style: GoogleFonts.outfit(color: kMobText, fontSize: 12),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _finding(String k, String v, {required bool bad}) {
+    final c = bad ? kMobRed : kMobGreen;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        '$k: $v',
+        style: GoogleFonts.outfit(
+          color: c,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  /// "How condition changes your price" — the same phone at every grade,
+  /// so the customer sees exactly what each condition is worth.
+  Widget _gradeTable() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _kBlush,
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Photo of your phone (optional)',
+            'How condition changes your price',
             style: GoogleFonts.outfit(
               color: kMobText,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 8),
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: _pickPhoto,
-            child: Container(
-              height: 110,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: kMobSurface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: kMobBorder),
+          const SizedBox(height: 10),
+          for (final g in kUsedConditionGrades)
+            Builder(builder: (_) {
+              final v = _valuationFor(g);
+              if (v == null) return const SizedBox.shrink();
+              final lo = _exchange ? v.exchangeMin : v.minPrice;
+              final hi = _exchange ? v.exchangeMax : v.maxPrice;
+              final current = g == _effectiveGrade;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: current ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  border: current ? Border.all(color: kMobPink) : null,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        current ? '$g  · yours' : g,
+                        style: GoogleFonts.outfit(
+                          color: current ? kMobPink : kMobText,
+                          fontSize: 12.5,
+                          fontWeight:
+                              current ? FontWeight.w800 : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${formatRupees(lo)} – ${formatRupees(hi)}',
+                      style: GoogleFonts.outfit(
+                        color: kMobText,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          if (_effectiveIssues.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Includes deductions for: '
+                '${_effectiveIssues.map((i) => i.label.split(' /').first).join(', ')}',
+                style: GoogleFonts.outfit(color: kMobMuted, fontSize: 11),
               ),
-              clipBehavior: Clip.antiAlias,
-              child: _photoBytes == null
-                  ? const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.add_a_photo_outlined,
-                            color: kMobMuted, size: 26,),
-                        SizedBox(height: 6),
-                        Text('Tap to add a photo',
-                            style: TextStyle(color: kMobMuted, fontSize: 12),),
-                      ],
-                    )
-                  : Image.memory(_photoBytes!, fit: BoxFit.cover),
             ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _field(
+  // ── Small building blocks ──────────────────────────────────────
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          text,
+          style: GoogleFonts.outfit(
+            color: kMobText,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
+
+  Widget _chip(String text, bool active, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: active ? kMobPink : Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: active ? kMobPink : kMobBorder),
+          boxShadow: active
+              ? [
+                  BoxShadow(
+                    color: kMobPink.withValues(alpha: 0.25),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
+        ),
+        child: Text(
+          text,
+          style: GoogleFonts.outfit(
+            color: active ? Colors.white : kMobText,
+            fontSize: 12.5,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _selectorTile({
+    required IconData icon,
+    required String text,
+    required bool filled,
+    required VoidCallback? onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: filled ? _kBlush : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: filled ? kMobPink : kMobBorder),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: filled ? kMobPink : kMobMuted, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                style: GoogleFonts.outfit(
+                  color: filled ? kMobText : kMobMuted,
+                  fontSize: 14.5,
+                  fontWeight: filled ? FontWeight.w700 : FontWeight.w400,
+                ),
+              ),
+            ),
+            Icon(Icons.expand_more_rounded,
+                color: filled ? kMobPink : kMobMuted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _input(
     TextEditingController ctrl,
-    String label,
     String hint, {
     int maxLines = 1,
     TextInputType? keyboard,
   }) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: kMobBorder),
+    );
+    return TextField(
+      controller: ctrl,
+      maxLines: maxLines,
+      keyboardType: keyboard,
+      onChanged: (_) => setState(() {}),
+      style: GoogleFonts.outfit(color: kMobText, fontSize: 14),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: GoogleFonts.outfit(color: kMobMuted, fontSize: 13),
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border.copyWith(
+          borderSide: const BorderSide(color: kMobPink, width: 1.6),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModelSearchSheet extends StatefulWidget {
+  const _ModelSearchSheet({required this.brand, required this.models});
+
+  final String brand;
+  final List<UsedPhoneModel> models;
+
+  @override
+  State<_ModelSearchSheet> createState() => _ModelSearchSheetState();
+}
+
+class _ModelSearchSheetState extends State<_ModelSearchSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _query.trim().toLowerCase();
+    final list = q.isEmpty
+        ? widget.models
+        : widget.models.where((m) => m.name.toLowerCase().contains(q)).toList();
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: kMobBorder),
+    );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: GoogleFonts.outfit(
-              color: kMobText,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
-            controller: ctrl,
-            maxLines: maxLines,
-            keyboardType: keyboard,
-            style: GoogleFonts.outfit(color: kMobText, fontSize: 14),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: GoogleFonts.outfit(color: kMobMuted, fontSize: 12.5),
-              filled: true,
-              fillColor: kMobSurface,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: kMobBorder),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: kMobBorder),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: kMobGold),
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        height: MediaQuery.of(context).size.height * 0.72,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: kMobBorder,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${widget.brand} models',
+                  style: GoogleFonts.outfit(
+                    color: kMobText,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v),
+                style: GoogleFonts.outfit(color: kMobText, fontSize: 14),
+                decoration: InputDecoration(
+                  hintText: 'Search models',
+                  prefixIcon:
+                      const Icon(Icons.search_rounded, color: kMobMuted),
+                  filled: true,
+                  fillColor: _kBlush,
+                  border: border,
+                  enabledBorder: border,
+                  focusedBorder: border.copyWith(
+                    borderSide: const BorderSide(color: kMobPink),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: list.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        "Not listed? Close this and tap \"My model isn't listed\".",
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.outfit(
+                          color: kMobMuted,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      itemCount: list.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (_, i) {
+                        final m = list[i];
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => Navigator.pop(context, m),
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: kMobBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: _kBlush,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(Icons.smartphone_rounded,
+                                      color: kMobPink, size: 20),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        m.name,
+                                        style: GoogleFonts.outfit(
+                                          color: kMobText,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Launched ${m.launchYear} · '
+                                        '${m.storages.map((g) => '${g}GB').join(' / ')}',
+                                        style: GoogleFonts.outfit(
+                                          color: kMobMuted,
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right_rounded,
+                                    color: kMobMuted),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

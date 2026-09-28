@@ -15,16 +15,20 @@ import '../../models/signature_mobile_models.dart';
 import '../../services/signature_mobile_service.dart';
 import 'signature_checkout_sheet.dart';
 import 'signature_order_tracking_sheet.dart';
+import '../../models/mobile_models.dart' show youtubeVideoId;
+import 'listing_video_player.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF131326);
-const Color _card = Color(0xFF1C1C36);
+const Color _bg = Color(0xFFFFF4F8);
+const Color _surface = Color(0xFFFFFFFF);
+const Color _card = Color(0xFFFFFFFF);
+// _card turned white in the light theme, so borders need their own colour.
+const Color _border = Color(0xFFF2D4E0);
 const Color _pink = Color(0xFFFF4FA3);
-const Color _green = Color(0xFF00E676);
-const Color _gold = Color(0xFFFFD600);
-const Color _cyan = Color(0xFF00E5FF);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF8888AA);
+const Color _green = Color(0xFF10B981);
+const Color _gold = Color(0xFFF59E0B);
+const Color _cyan = Color(0xFF3B82F6);
+const Color _text = Color(0xFF35101F);
+const Color _muted = Color(0xFF765060);
 
 class SignatureMobilesScreen extends StatefulWidget {
   final SignatureCategory? initialCategory;
@@ -41,6 +45,8 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   List<SignatureProduct> _products = [];
+  List<SignatureOffer> _offers = const [];
+  final PageController _offerPager = PageController(viewportFraction: 0.9);
   bool _isLoading = true;
 
   final List<String> _brands = [
@@ -56,11 +62,129 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
   void initState() {
     super.initState();
     _loadProducts();
+    _loadOffers();
+  }
+
+  Future<void> _loadOffers() async {
+    final offers = await SignatureMobileService.instance.getActiveOffers();
+    if (mounted) setState(() => _offers = offers);
+  }
+
+  void _playVideo(SignatureProduct p) {
+    final id = youtubeVideoId(p.videoUrl);
+    if (id == null) return;
+    showPremiumVideoModal(
+      context,
+      videoId: id,
+      title: p.name,
+      subtitle: '₹${p.price.toStringAsFixed(0)}',
+    );
+  }
+
+  Widget _buildOffersStrip() {
+    return SizedBox(
+      height: 112,
+      child: PageView.builder(
+        controller: _offerPager,
+        itemCount: _offers.length,
+        itemBuilder: (_, i) {
+          final o = _offers[i];
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFF4FA3), Color(0xFFE92879)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(
+                    color: _pink.withValues(alpha: 0.25),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  if (o.imageUrl != null)
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: 110,
+                      child: Image.network(
+                        o.imageUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        16, 12, o.imageUrl != null ? 120 : 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          o.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.outfit(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (o.subtitle.isNotEmpty)
+                          Text(
+                            o.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.outfit(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              fontSize: 12,
+                            ),
+                          ),
+                        if (o.promoCode != null) ...[
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              'CODE: ${o.promoCode}',
+                              style: GoogleFonts.outfit(
+                                color: _pink,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _offerPager.dispose();
     super.dispose();
   }
 
@@ -122,10 +246,11 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                 ],
               ),
             ),
-            const Divider(color: _card, height: 1),
+            const Divider(color: _border, height: 1),
             Expanded(
               child: StreamBuilder<List<SignatureOrder>>(
-                stream: SignatureMobileService.instance.streamOrdersForCustomer(user.uid),
+                stream: SignatureMobileService.instance
+                    .streamOrdersForCustomer(user.uid),
                 builder: (context, snapshot) {
                   final orders = snapshot.data ?? [];
                   if (orders.isEmpty) {
@@ -147,7 +272,7 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                         decoration: BoxDecoration(
                           color: _surface,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: _card),
+                          border: Border.all(color: _border),
                         ),
                         child: Row(
                           children: [
@@ -156,7 +281,9 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    o.items.isNotEmpty ? o.items.first.productName : 'Order',
+                                    o.items.isNotEmpty
+                                        ? o.items.first.productName
+                                        : 'Order',
                                     style: GoogleFonts.inter(
                                       color: _text,
                                       fontWeight: FontWeight.w700,
@@ -164,7 +291,8 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                                   ),
                                   Text(
                                     'Total: ₹${o.totalAmount.toStringAsFixed(0)} • Status: ${o.status.name.toUpperCase()}',
-                                    style: GoogleFonts.inter(color: _muted, fontSize: 11),
+                                    style: GoogleFonts.inter(
+                                        color: _muted, fontSize: 11),
                                   ),
                                 ],
                               ),
@@ -172,15 +300,19 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                             ElevatedButton(
                               onPressed: () {
                                 Navigator.pop(context);
-                                SignatureOrderTrackingSheet.show(context, orderId: o.orderId);
+                                SignatureOrderTrackingSheet.show(context,
+                                    orderId: o.orderId);
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: _pink,
                                 foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
                               ),
-                              child: const Text('Track', style: TextStyle(fontSize: 12)),
+                              child: const Text('Track',
+                                  style: TextStyle(fontSize: 12)),
                             ),
                           ],
                         ),
@@ -219,12 +351,16 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                       color: _pink.withValues(alpha: 0.15),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.verified_rounded, color: _pink, size: 18),
+                    child: const Icon(Icons.verified_rounded,
+                        color: _pink, size: 18),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     'NJ Tech Signature Verified',
-                    style: GoogleFonts.inter(color: _pink, fontWeight: FontWeight.w700, fontSize: 12),
+                    style: GoogleFonts.inter(
+                        color: _pink,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12),
                   ),
                   const Spacer(),
                   IconButton(
@@ -234,7 +370,7 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                 ],
               ),
             ),
-            const Divider(color: _card, height: 1),
+            const Divider(color: _border, height: 1),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(20),
@@ -249,7 +385,8 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                         product.imageUrl,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const Center(
-                          child: Icon(Icons.phone_android_rounded, color: _pink, size: 48),
+                          child: Icon(Icons.phone_android_rounded,
+                              color: _pink, size: 48),
                         ),
                       ),
                     ),
@@ -269,27 +406,35 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: _card,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           product.condition,
-                          style: GoogleFonts.inter(color: _cyan, fontSize: 11, fontWeight: FontWeight.w700),
+                          style: GoogleFonts.inter(
+                              color: _cyan,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700),
                         ),
                       ),
                       if (product.batteryHealth != null) ...[
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                             color: _green.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             '🔋 ${product.batteryHealth}% Battery Health',
-                            style: GoogleFonts.inter(color: _green, fontSize: 11, fontWeight: FontWeight.w700),
+                            style: GoogleFonts.inter(
+                                color: _green,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -298,7 +443,10 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                       const SizedBox(width: 4),
                       Text(
                         '${product.rating} (${product.reviewCount})',
-                        style: GoogleFonts.inter(color: _text, fontSize: 12, fontWeight: FontWeight.w600),
+                        style: GoogleFonts.inter(
+                            color: _text,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
@@ -328,14 +476,18 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: _green.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             '${product.discountPercent.toInt()}% OFF',
-                            style: GoogleFonts.inter(color: _green, fontSize: 10, fontWeight: FontWeight.w800),
+                            style: GoogleFonts.inter(
+                                color: _green,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800),
                           ),
                         ),
                       ],
@@ -354,7 +506,8 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.shield_rounded, color: _pink, size: 24),
+                        const Icon(Icons.shield_rounded,
+                            color: _pink, size: 24),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -362,11 +515,15 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                             children: [
                               Text(
                                 product.warrantyText,
-                                style: GoogleFonts.inter(color: _text, fontWeight: FontWeight.w700, fontSize: 13),
+                                style: GoogleFonts.inter(
+                                    color: _text,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13),
                               ),
                               Text(
                                 '32-Point Quality Passed • Tested by NJ Tech Center',
-                                style: GoogleFonts.inter(color: _muted, fontSize: 11),
+                                style: GoogleFonts.inter(
+                                    color: _muted, fontSize: 11),
                               ),
                             ],
                           ),
@@ -381,17 +538,23 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                   if (product.highlights.isNotEmpty) ...[
                     Text(
                       'Highlights',
-                      style: GoogleFonts.outfit(color: _text, fontSize: 15, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.outfit(
+                          color: _text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
                     ...product.highlights.map((h) => Padding(
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Row(
                             children: [
-                              const Icon(Icons.check_circle_rounded, color: _green, size: 16),
+                              const Icon(Icons.check_circle_rounded,
+                                  color: _green, size: 16),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text(h, style: GoogleFonts.inter(color: _text, fontSize: 12)),
+                                child: Text(h,
+                                    style: GoogleFonts.inter(
+                                        color: _text, fontSize: 12)),
                               ),
                             ],
                           ),
@@ -406,27 +569,55 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
               padding: const EdgeInsets.all(16),
               decoration: const BoxDecoration(
                 color: _surface,
-                border: Border(top: BorderSide(color: _card)),
+                border: Border(top: BorderSide(color: _border)),
               ),
-              child: SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    SignatureCheckoutSheet.show(context, product: product);
-                  },
-                  icon: const Icon(Icons.flash_on_rounded, color: Colors.white),
-                  label: Text(
-                    'Instant Buy Now • ₹${product.price.toStringAsFixed(0)}',
-                    style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800),
+              child: Row(
+                children: [
+                  if (youtubeVideoId(product.videoUrl) != null) ...[
+                    SizedBox(
+                      height: 50,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _playVideo(product),
+                        icon: const Icon(Icons.play_circle_fill_rounded,
+                            color: _pink),
+                        label: Text('Video',
+                            style: GoogleFonts.inter(
+                                color: _pink, fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: _pink),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: SizedBox(
+                      height: 50,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          SignatureCheckoutSheet.show(context,
+                              product: product);
+                        },
+                        icon: const Icon(Icons.flash_on_rounded,
+                            color: Colors.white),
+                        label: Text(
+                          'Instant Buy Now • ₹${product.price.toStringAsFixed(0)}',
+                          style: GoogleFonts.inter(
+                              fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _pink,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16)),
+                        ),
+                      ),
+                    ),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _pink,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
-                ),
+                ],
               ),
             ),
           ],
@@ -450,7 +641,8 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                 color: _pink.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.phone_iphone_rounded, color: _pink, size: 20),
+              child: const Icon(Icons.phone_iphone_rounded,
+                  color: _pink, size: 20),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -458,7 +650,7 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Signature Mobiles & Spares',
+                    'Signature Allin1',
                     style: GoogleFonts.outfit(
                       color: _text,
                       fontSize: 16,
@@ -467,7 +659,10 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                   ),
                   Text(
                     'NJ Tech Flagship · New & Certified Pre-Owned',
-                    style: GoogleFonts.inter(color: _green, fontSize: 10, fontWeight: FontWeight.w600),
+                    style: GoogleFonts.inter(
+                        color: _green,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -487,6 +682,8 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
           // Search & Filter Header
           _buildSearchAndFilters(),
 
+          if (_offers.isNotEmpty) _buildOffersStrip(),
+
           // Product Grid
           Expanded(
             child: _isLoading
@@ -500,7 +697,8 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                       )
                     : GridView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
                           childAspectRatio: 0.65,
                           crossAxisSpacing: 12,
@@ -538,8 +736,10 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
               ),
-              prefixIcon: const Icon(Icons.search_rounded, color: _muted, size: 18),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              prefixIcon:
+                  const Icon(Icons.search_rounded, color: _muted, size: 18),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             ),
           ),
 
@@ -551,10 +751,14 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
             child: Row(
               children: [
                 _buildCategoryChip('All Items', null),
-                _buildCategoryChip('🌟 New Mobiles', SignatureCategory.newMobile),
-                _buildCategoryChip('🔋 Used Certified', SignatureCategory.usedMobile),
-                _buildCategoryChip('🔌 Accessories', SignatureCategory.accessory),
-                _buildCategoryChip('🛠️ Display & Spares', SignatureCategory.sparePart),
+                _buildCategoryChip(
+                    '🌟 New Mobiles', SignatureCategory.newMobile),
+                _buildCategoryChip(
+                    '🔋 Used Certified', SignatureCategory.usedMobile),
+                _buildCategoryChip(
+                    '🔌 Accessories', SignatureCategory.accessory),
+                _buildCategoryChip(
+                    '🛠️ Display & Spares', SignatureCategory.sparePart),
               ],
             ),
           ),
@@ -580,7 +784,8 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                       style: GoogleFonts.inter(
                         color: isSelected ? _pink : _text,
                         fontSize: 11,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),
                     selected: isSelected,
@@ -629,7 +834,7 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
         decoration: BoxDecoration(
           color: _surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: _card),
+          border: Border.all(color: _border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -638,7 +843,8 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
             Stack(
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(18)),
                   child: Container(
                     height: 110,
                     width: double.infinity,
@@ -647,7 +853,8 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                       p.imageUrl,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => const Center(
-                        child: Icon(Icons.phone_android_rounded, color: _pink, size: 36),
+                        child: Icon(Icons.phone_android_rounded,
+                            color: _pink, size: 36),
                       ),
                     ),
                   ),
@@ -656,7 +863,8 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                   top: 6,
                   left: 6,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.7),
                       borderRadius: BorderRadius.circular(6),
@@ -668,7 +876,9 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                               ? '${p.batteryHealth ?? 90}% BH'
                               : 'SPARE',
                       style: GoogleFonts.inter(
-                        color: p.category == SignatureCategory.newMobile ? _green : _cyan,
+                        color: p.category == SignatureCategory.newMobile
+                            ? _green
+                            : _cyan,
                         fontSize: 9,
                         fontWeight: FontWeight.w800,
                       ),
@@ -724,14 +934,18 @@ class _SignatureMobilesScreenState extends State<SignatureMobilesScreen> {
                       width: double.infinity,
                       height: 28,
                       child: ElevatedButton(
-                        onPressed: () => SignatureCheckoutSheet.show(context, product: p),
+                        onPressed: () =>
+                            SignatureCheckoutSheet.show(context, product: p),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _pink,
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                           padding: EdgeInsets.zero,
                         ),
-                        child: const Text('Buy Now', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                        child: const Text('Buy Now',
+                            style: TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ],

@@ -460,6 +460,25 @@ class GuruOverlayService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Announces a message proactively from Chitti (opens the overlay if closed,
+  /// adds the message to the conversation, and speaks it out via TTS).
+  void announceAssistantMessage(
+    String text, {
+    List<String> suggestions = const [],
+  }) {
+    show();
+    messages.add(
+      GuruChatTurn(
+        role: 'assistant',
+        text: text,
+        suggestions: suggestions,
+      ),
+    );
+    notifyListeners();
+    persist();
+    unawaited(_speak(text));
+  }
+
   /// Lifts the panel back above anything inserted after it.
   ///
   /// FIX (Aug 28 2026 — Nizam: the popup "city popup ku mela kaatama
