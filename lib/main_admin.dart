@@ -67,7 +67,8 @@ import 'widgets/migration_notice_overlay.dart';
 // background messaging pipeline at all).
 @pragma('vm:entry-point')
 Future<void> _adminFirebaseMessagingBackgroundHandler(
-    RemoteMessage message,) async {
+  RemoteMessage message,
+) async {
   debugPrint('[main_admin] Background push received: ${message.messageId}');
 }
 
@@ -88,10 +89,13 @@ Future<void> _syncFcmTokenForAdmin(String uid) async {
       vapidKey: kIsWeb ? WebPushConfig.vapidKey : null,
     );
     if (token != null && token.trim().isNotEmpty) {
-      await FirebaseFirestore.instance.collection('admins').doc(uid).set({
-        'fcmToken': token,
-        'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true),);
+      await FirebaseFirestore.instance.collection('admins').doc(uid).set(
+        {
+          'fcmToken': token,
+          'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
       debugPrint('[FCM] Token synced for admin $uid');
     }
   } catch (e) {
@@ -99,19 +103,24 @@ Future<void> _syncFcmTokenForAdmin(String uid) async {
   }
 
   _adminFcmTokenRefreshSub?.cancel();
-  _adminFcmTokenRefreshSub =
-      FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
-    unawaited(
-      FirebaseFirestore.instance.collection('admins').doc(uid).set({
-        'fcmToken': newToken,
-        'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true),).catchError((Object e) {
-        debugPrint('[FCM] Token refresh write failed for admin $uid: $e');
-      }),
-    );
-  }, onError: (Object e) {
-    debugPrint('[FCM] onTokenRefresh listener error: $e');
-  },);
+  _adminFcmTokenRefreshSub = FirebaseMessaging.instance.onTokenRefresh.listen(
+    (newToken) {
+      unawaited(
+        FirebaseFirestore.instance.collection('admins').doc(uid).set(
+          {
+            'fcmToken': newToken,
+            'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true),
+        ).catchError((Object e) {
+          debugPrint('[FCM] Token refresh write failed for admin $uid: $e');
+        }),
+      );
+    },
+    onError: (Object e) {
+      debugPrint('[FCM] onTokenRefresh listener error: $e');
+    },
+  );
 }
 
 void _initAdminFcmAuthListener() {
@@ -313,9 +322,13 @@ void main() {
 
       final videoDone = Completer<void>();
       if (!hasSeenSplashVideoEver) {
-        runApp(_BootLoadingApp(onVideoFinished: () {
-          if (!videoDone.isCompleted) videoDone.complete();
-        },),);
+        runApp(
+          _BootLoadingApp(
+            onVideoFinished: () {
+              if (!videoDone.isCompleted) videoDone.complete();
+            },
+          ),
+        );
       } else {
         videoDone.complete();
       }
@@ -336,9 +349,11 @@ void main() {
       if (!hasSeenSplashVideoEver) {
         await Hive.initFlutter();
       } else {
-        unawaited(Hive.initFlutter().catchError((Object e) {
-          debugPrint('[main_admin] Background Hive.initFlutter() error: $e');
-        }),);
+        unawaited(
+          Hive.initFlutter().catchError((Object e) {
+            debugPrint('[main_admin] Background Hive.initFlutter() error: $e');
+          }),
+        );
       }
 
       try {
@@ -349,7 +364,8 @@ void main() {
             );
           } catch (initErr) {
             debugPrint(
-                '[main_admin] Options init error: $initErr, attempting native fallback',);
+              '[main_admin] Options init error: $initErr, attempting native fallback',
+            );
             if (Firebase.apps.isEmpty) {
               await Firebase.initializeApp();
             }
@@ -379,18 +395,33 @@ void main() {
         } else {
           debugPrint('[main_admin] Firebase init failed: $e\n$stack');
           if (Firebase.apps.isEmpty) {
-            runApp(_InitErrorApp(
-                '[BUILD-FINGERPRINT-31AUG-1348] Firebase initialization failed:\n$e\n\nSTACK:\n$stack',),);
+            runApp(
+              _InitErrorApp(
+                '[BUILD-FINGERPRINT-31AUG-1348] Firebase initialization failed:\n$e\n\nSTACK:\n$stack',
+              ),
+            );
             return;
           }
         }
       } catch (e, stack) {
         debugPrint('[main_admin] Firebase init failed: $e\n$stack');
         if (Firebase.apps.isEmpty) {
-          runApp(_InitErrorApp(
-              '[BUILD-FINGERPRINT-31AUG-1348] Firebase initialization failed:\n$e\n\nSTACK:\n$stack',),);
+          runApp(
+            _InitErrorApp(
+              '[BUILD-FINGERPRINT-31AUG-1348] Firebase initialization failed:\n$e\n\nSTACK:\n$stack',
+            ),
+          );
           return;
         }
+      }
+      // Repeat launches must not wait for notification listeners, Chitti
+      // bridges, FCM topic setup, and link handlers before painting the
+      // already-authenticated admin home. Those are all safe to attach
+      // after the first frame. Keep the splash gate only for first launch.
+      var adminAppStarted = false;
+      if (hasSeenSplashVideoEver) {
+        runApp(const AdminApp());
+        adminAppStarted = true;
       }
       DbUsageTracker.instance.init('admin');
 
@@ -402,7 +433,8 @@ void main() {
       // session restored from disk).
       if (!kIsWeb) {
         FirebaseMessaging.onBackgroundMessage(
-            _adminFirebaseMessagingBackgroundHandler,);
+          _adminFirebaseMessagingBackgroundHandler,
+        );
       }
       // FIX (Aug 10 2026 — rocket-speed repeat opens): same treatment as
       // Hive.initFlutter() above — first-ever launch still awaits these
@@ -435,9 +467,11 @@ void main() {
       ChittiAccessibilityBridge.instance.onOpenInCallScreen = () {
         final nav = navigatorKey.currentState;
         if (nav == null) return;
-        nav.push(MaterialPageRoute<void>(
-          builder: (_) => const AdminInCallScreen(),
-        ),);
+        nav.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const AdminInCallScreen(),
+          ),
+        );
       };
       // NEW (Sep 2 2026 — launcher "Dialer" shortcut): long-pressing the
       // app icon and tapping "Dialer" jumps straight here instead of
@@ -445,9 +479,11 @@ void main() {
       ChittiAccessibilityBridge.instance.onOpenDialerScreen = () {
         final nav = navigatorKey.currentState;
         if (nav == null) return;
-        nav.push(MaterialPageRoute<void>(
-          builder: (_) => const AdminDialerScreen(),
-        ),);
+        nav.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const AdminDialerScreen(),
+          ),
+        );
       };
       // NEW (Sep 2 2026 — Nizam: "incoming call vantha attend panna
       // screen ila"). Fires as soon as a call starts ringing (see
@@ -456,9 +492,11 @@ void main() {
       ChittiAccessibilityBridge.instance.onIncomingCallRinging = (number) {
         final nav = navigatorKey.currentState;
         if (nav == null) return;
-        nav.push(MaterialPageRoute<void>(
-          builder: (_) => AdminIncomingCallScreen(number: number),
-        ),);
+        nav.push(
+          MaterialPageRoute<void>(
+            builder: (_) => AdminIncomingCallScreen(number: number),
+          ),
+        );
       };
       // NEW (Sep 3 2026 — Nizam: "call atten pannitu line cut anathum 3
       // popup shortcuts....1.messege, 2.redial to same person,
@@ -527,7 +565,8 @@ void main() {
       // admin notification above/below — no new UI needed.
       if (!kIsWeb) {
         unawaited(
-            FirebaseMessaging.instance.subscribeToTopic('chitti_dev_builds'),);
+          FirebaseMessaging.instance.subscribeToTopic('chitti_dev_builds'),
+        );
       }
       // NEW (Sep 5 2026 — Nizam: a GitHub password-reset link tapped in
       // Gmail offered Chrome and the system browser, not this app.)
@@ -544,11 +583,13 @@ void main() {
       FirebaseMessaging.onMessage.listen((message) {
         final notification = message.notification;
         if (notification == null) return;
-        unawaited(AdminAlertNotificationService.showForegroundAlert(
-          title: notification.title ?? 'Allin1 Admin',
-          body: notification.body ?? 'New activity',
-          payloadId: message.messageId ?? DateTime.now().toIso8601String(),
-        ),);
+        unawaited(
+          AdminAlertNotificationService.showForegroundAlert(
+            title: notification.title ?? 'Allin1 Admin',
+            body: notification.body ?? 'New activity',
+            payloadId: message.messageId ?? DateTime.now().toIso8601String(),
+          ),
+        );
       });
 
       // Gate the real-app swap on the video having finished playing (it
@@ -560,7 +601,10 @@ void main() {
       // network call in the common case) is the only thing standing
       // between "app opens" and runApp(AdminApp()) on a repeat launch.
       await videoDone.future;
-      runApp(const AdminApp());
+      if (!adminAppStarted) {
+        runApp(const AdminApp());
+        adminAppStarted = true;
+      }
       // NEW (Aug 12 2026 — "Zero-Budget Escape Hatch"): fire-and-forget,
       // fails open on any error — see MigrationGateService's own header.
       // Also doubles as the source of truth admin writes migrationUrl
@@ -626,8 +670,11 @@ class AdminApp extends StatelessWidget {
     // LocalizationService (en/ta/tg) made available app-wide, same as
     // customer/hero apps — admin had zero language infrastructure
     // before this (see language-system audit).
-    return ChangeNotifierProvider(
-      create: (_) => LocalizationService(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => LocalizationService()),
+        ChangeNotifierProvider(create: (_) => ThemeService()),
+      ],
       child: MaterialApp(
         // NEW (CTO mandate — Admin App Autonomous Agent Support System):
         // wires the app's shared navigatorKey (app_navigator.dart) into
