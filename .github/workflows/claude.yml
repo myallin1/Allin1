@@ -48,6 +48,9 @@ jobs:
           # instead: run `claude setup-token` locally while logged in, then save
           # the printed token as the CLAUDE_CODE_OAUTH_TOKEN repo secret.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Use this workflow's repository-scoped token for GitHub API and
+          # compare calls instead of exchanging the app installation token.
+          github_token: ${{ secrets.GITHUB_TOKEN }}
 
           # This is an optional setting that allows Claude to read CI results on PRs
           additional_permissions: |
