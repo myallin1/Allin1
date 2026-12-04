@@ -36,8 +36,8 @@ jobs:
     # '@antigravity' out in full — accept both so a manually-tagged
     # issue isn't silently ignored by every workflow.
     if: |
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@agy') || contains(github.event.issue.title, '@agy') || contains(github.event.issue.body, '@antigravity') || contains(github.event.issue.title, '@antigravity'))) ||
-      (github.event_name == 'issue_comment' && (contains(github.event.comment.body, '@agy') || contains(github.event.comment.body, '@antigravity')))
+      (github.event_name == 'issues' && github.event.issue.user.login == github.repository_owner && (contains(github.event.issue.body, '@agy') || contains(github.event.issue.title, '@agy') || contains(github.event.issue.body, '@antigravity') || contains(github.event.issue.title, '@antigravity'))) ||
+      (github.event_name == 'issue_comment' && github.event.comment.user.login == github.repository_owner && (contains(github.event.comment.body, '@agy') || contains(github.event.comment.body, '@antigravity')))
     runs-on: ubuntu-latest
     permissions:
       contents: write

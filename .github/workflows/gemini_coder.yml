@@ -48,8 +48,8 @@ jobs:
     # again, both engines can coexist and be aimed deliberately rather
     # than racing each other onto the same issue.
     if: |
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@gemini') || contains(github.event.issue.title, '@gemini'))) ||
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@gemini'))
+      (github.event_name == 'issues' && github.event.issue.user.login == github.repository_owner && (contains(github.event.issue.body, '@gemini') || contains(github.event.issue.title, '@gemini'))) ||
+      (github.event_name == 'issue_comment' && (github.event.comment.user.login == github.repository_owner || (github.event.comment.user.login == 'github-actions[bot]' && github.event.issue.user.login == github.repository_owner)) && contains(github.event.comment.body, '@gemini'))
     runs-on: ubuntu-latest
     env:
       PLAN_ONLY: ${{ contains(github.event.issue.body, 'Do not open a pull request or write any code yet') && !(github.event_name == 'issue_comment' && contains(github.event.comment.body, 'proceed with the plan above')) }}
