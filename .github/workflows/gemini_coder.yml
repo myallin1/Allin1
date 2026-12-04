@@ -69,6 +69,24 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      - name: Check Gemini model response
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          response="$(curl -sS -X POST 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' \
+            -H "x-goog-api-key: ${GEMINI_API_KEY}" \
+            -H 'Content-Type: application/json' \
+            -d '{"contents":[{"parts":[{"text":"Reply with READY"}]}]}')"
+          if jq -e '.error' >/dev/null <<< "$response"; then
+            jq -r '.error | "Gemini API error \(.code): \(.message)"' <<< "$response"
+            exit 1
+          fi
+          if ! jq -e '.candidates[0].content.parts[0].text | length > 0' >/dev/null <<< "$response"; then
+            echo '::error::Gemini API returned no text.'
+            exit 1
+          fi
+          echo 'Gemini API returned text successfully.'
+
       - name: Run Gemini as the coder
         uses: google-github-actions/run-gemini-cli@v0.1.18
         env:
