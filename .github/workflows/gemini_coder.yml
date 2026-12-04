@@ -184,6 +184,18 @@ jobs:
             exit 1
           fi
 
+      - name: Verify coding pull request was opened
+        if: env.PLAN_ONLY != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          count="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("gemini/issue-" + env.ISSUE_NUMBER + "-"))] | length')"
+          if [ "$count" -eq 0 ]; then
+            echo '::error::Gemini finished without opening the requested issue pull request.'
+            exit 1
+          fi
+
       - name: Setup Flutter
         if: env.PLAN_ONLY != 'true'
         uses: subosito/flutter-action@v2
