@@ -52,6 +52,7 @@ jobs:
       (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@gemini'))
     runs-on: ubuntu-latest
     env:
+      PLAN_ONLY: ${{ contains(github.event.issue.body, 'Do not open a pull request or write any code yet') && !(github.event_name == 'issue_comment' && contains(github.event.comment.body, 'proceed with the plan above')) }}
       # Gemini CLI refuses to act in a headless/CI directory unless told
       # it is trusted -- confirmed by a live run of the audit workflow,
       # which exited silently with "Gemini CLI is not running in a
@@ -70,6 +71,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check Gemini model response
+        if: env.PLAN_ONLY != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
@@ -87,7 +89,32 @@ jobs:
           fi
           echo 'Gemini API returned text successfully.'
 
+      - name: Post lightweight Gemini plan
+        if: env.PLAN_ONLY == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          TASK_BODY: ${{ github.event.issue.body }}
+          TASK_COMMENT: ${{ github.event.comment.body }}
+        run: |
+          prompt="You are reviewing a mobile development task. Give a concise plan only: scope, likely files to inspect, risks, and the next approval step. Do not claim you inspected files or performed changes. Task: ${TASK_BODY} ${TASK_COMMENT}"
+          payload="$(jq -n --arg text "$prompt" '{contents:[{parts:[{text:$text}]}]}')"
+          response="$(curl -sS -X POST 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' \
+            -H "x-goog-api-key: ${GEMINI_API_KEY}" -H 'Content-Type: application/json' -d "$payload")"
+          if jq -e '.error' >/dev/null <<< "$response"; then
+            jq -r '.error | "Gemini API error \(.code): \(.message)"' <<< "$response"
+            exit 1
+          fi
+          plan="$(jq -r '[.candidates[0].content.parts[]?.text // empty] | join("\n")' <<< "$response")"
+          if [ -z "$plan" ]; then
+            echo '::error::Gemini did not return a plan.'
+            exit 1
+          fi
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$plan"
+
       - name: Run Gemini as the coder
+        if: env.PLAN_ONLY != 'true'
         uses: google-github-actions/run-gemini-cli@v0.1.18
         env:
           # FIX (Sep 18 2026 — Gemini-engine audit, round 3): the
@@ -158,6 +185,7 @@ jobs:
           fi
 
       - name: Setup Flutter
+        if: env.PLAN_ONLY != 'true'
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.2'
@@ -165,6 +193,7 @@ jobs:
           cache: true
 
       - name: Get dependencies
+        if: env.PLAN_ONLY != 'true'
         run: flutter pub get
 
       # Analyzes ONLY what Gemini actually changed.
@@ -178,6 +207,7 @@ jobs:
       # non-blocking because the PR is already open by this point: this
       # is a report for the human reviewing it, not a gate.
       - name: Analyze only the changed files
+        if: env.PLAN_ONLY != 'true'
         continue-on-error: true
         run: |
           CHANGED="$(git diff --name-only origin/main...HEAD -- '*.dart' | tr '\n' ' ')"
