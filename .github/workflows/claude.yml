@@ -13,10 +13,10 @@ on:
 jobs:
   claude:
     if: |
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      (github.event_name == 'issue_comment' && github.event.comment.user.login == github.repository_owner && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && github.event.comment.user.login == github.repository_owner && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && github.event.review.user.login == github.repository_owner && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && github.event.issue.user.login == github.repository_owner && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
     runs-on: ubuntu-latest
     # FIX (Sep 2 2026, superseding PR #23): contents/pull-requests were
     # read-only, so Claude could plan a fix but never push a branch or
@@ -48,6 +48,15 @@ jobs:
           # instead: run `claude setup-token` locally while logged in, then save
           # the printed token as the CLAUDE_CODE_OAUTH_TOKEN repo secret.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Use this workflow's repository-scoped token for GitHub API and
+          # compare calls instead of exchanging the app installation token.
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+          # Pin the same dated model that the verified Claude review workflow
+          # uses. The unpinned coding default selected claude-sonnet-5-5 in a
+          # live run and returned is_error:true after one turn with zero cost,
+          # so it never produced a plan, edit, or PR.
+          claude_args: '--model claude-haiku-4-5-20251001'
 
           # This is an optional setting that allows Claude to read CI results on PRs
           additional_permissions: |
