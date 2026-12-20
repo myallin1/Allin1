@@ -215,12 +215,21 @@ function initCredential() {
 
 const {execFile} = require('node:child_process');
 
+const PROJECT_PATHS = Object.freeze({
+  allin1: 'C:\\Projects\\Allin1',
+  vendor_assistant: 'C:\\Projects\\vendor_assistant',
+  mobile_cctv: 'C:\\Projects\\mobile_cctv',
+  dadcare_cctv: 'C:\\Projects\\dadcare_cctv',
+});
+
 async function defaultCreateBridgeTask(db, {taskId, prompt, projectId}) {
   const admin = require('../functions/node_modules/firebase-admin');
+  const resolvedProjectId = PROJECT_PATHS[projectId] ? projectId : 'allin1';
   const ref = db.collection('antigravity_bridge_tasks').doc();
   await ref.set({
     prompt,
-    projectId: projectId || 'allin1',
+    projectId: resolvedProjectId,
+    projectPath: PROJECT_PATHS[resolvedProjectId],
     relayTaskId: taskId,
     status: 'pending',
     phase: 'plan',
