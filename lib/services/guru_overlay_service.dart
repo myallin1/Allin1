@@ -147,6 +147,11 @@ class GuruOverlayService extends ChangeNotifier {
   // NEW (CTO mandate — Text-to-Speech): shared TTS engine for the
   // overlay panel, mirroring guru_chat_screen.dart's own instance.
   final FlutterTts _tts = FlutterTts();
+  // TTS calls are fire-and-forget from several action paths. Serialize them
+  // here so a fast follow-up cannot stop the previous utterance halfway
+  // through, and so barge-in can cancel both the current and queued audio.
+  Future<void> _speechTail = Future<void>.value();
+  int _speechGeneration = 0;
   // NEW (CTO mandate — Final Overlay Tool Wiring): the same
   // regex-based service/destination parser guru_chat_screen.dart uses,
   // reused here purely for its VoiceService display-name helpers and
@@ -351,7 +356,18 @@ class GuruOverlayService extends ChangeNotifier {
     }
   }
 
-  Future<void> _speak(String text) async {
+  Future<void> _speak(String text) {
+    final generation = _speechGeneration;
+    _speechTail = _speechTail.then((_) async {
+      if (generation != _speechGeneration) return;
+      await _speakNow(text, generation);
+    }).catchError((Object error, StackTrace stack) {
+      debugPrint('[GuruOverlayService] queued TTS failed: $error');
+    });
+    return _speechTail;
+  }
+
+  Future<void> _speakNow(String text, int generation) async {
     if (!_autoSpeak || text.trim().isEmpty) return;
     final speechText = ChittiSpeechTextService.prepare(text);
     try {
@@ -376,6 +392,7 @@ class GuruOverlayService extends ChangeNotifier {
       }
       await ChittiVoiceService.apply(_tts, locale);
       await _tts.stop();
+      if (generation != _speechGeneration) return;
       // In a hands-free session the mic reopens only once playback has
       // genuinely finished — awaitSpeakCompletion is what makes the
       // future wait for that. Reopening earlier would put the mic over
@@ -398,12 +415,17 @@ class GuruOverlayService extends ChangeNotifier {
         // far beyond any real utterance. Whatever happens, the mic
         // reopens.
         await _tts.awaitSpeakCompletion(true);
-        try {
-          await _tts.speak(speechText).timeout(const Duration(seconds: 20));
-        } on TimeoutException {
-          debugPrint('[GuruOverlayService] TTS completion never fired — '
-              'continuing the conversation anyway.');
-          await _tts.stop();
+        final chunks = _speechChunks(speechText);
+        for (final chunk in chunks) {
+          if (generation != _speechGeneration) return;
+          try {
+            await _tts.speak(chunk).timeout(const Duration(seconds: 20));
+          } on TimeoutException {
+            debugPrint('[GuruOverlayService] TTS completion never fired — '
+                'continuing the conversation anyway.');
+            await _tts.stop();
+            break;
+          }
         }
         if (conversation.afterSpeaking() == ChittiConversationStep.listen) {
           if (conversation.hasPendingTopic) {
@@ -417,10 +439,32 @@ class GuruOverlayService extends ChangeNotifier {
         }
         return;
       }
-      await _tts.speak(speechText);
+      for (final chunk in _speechChunks(speechText)) {
+        if (generation != _speechGeneration) return;
+        await _tts.speak(chunk);
+      }
     } catch (e) {
       debugPrint('[GuruOverlayService] TTS failed: $e');
     }
+  }
+
+  /// Keep long replies interruptible and avoid a single huge Android TTS
+  /// utterance being silently truncated. Sentence boundaries are preferred;
+  /// the hard cap is a fallback for text without punctuation.
+  List<String> _speechChunks(String text) {
+    final normalized = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (normalized.length <= 220) return <String>[normalized];
+    final chunks = <String>[];
+    var remaining = normalized;
+    while (remaining.length > 220) {
+      var cut = remaining.lastIndexOf(RegExp(r'[.!?。！？]'), 220);
+      if (cut < 80) cut = remaining.lastIndexOf(' ', 220);
+      if (cut <= 0) cut = 220;
+      chunks.add(remaining.substring(0, cut + 1).trim());
+      remaining = remaining.substring(cut + 1).trim();
+    }
+    if (remaining.isNotEmpty) chunks.add(remaining);
+    return chunks;
   }
 
   // REMOVED (Aug 28 2026): _applyChittiMaleVoice() lived here AND in
@@ -1372,6 +1416,7 @@ class GuruOverlayService extends ChangeNotifier {
   /// Cuts Chitti off mid-sentence (barge-in), and tells the controller
   /// so the echo guard stops filtering.
   Future<void> stopSpeaking() async {
+    _speechGeneration++;
     conversation.markSpokenDone();
     await _tts.stop();
   }
