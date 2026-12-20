@@ -167,9 +167,16 @@ class _NativeUpdateButtonState extends State<NativeUpdateButton> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: widget.color.withValues(alpha: 0.15),
+            color: widget.color.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: widget.color.withValues(alpha: 0.45)),
+            border: Border.all(color: widget.color.withValues(alpha: 0.75)),
+            boxShadow: [
+              BoxShadow(
+                color: widget.color.withValues(alpha: 0.45),
+                blurRadius: 10,
+                spreadRadius: 1,
+              ),
+            ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
