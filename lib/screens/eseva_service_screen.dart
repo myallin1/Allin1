@@ -26,11 +26,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/localization_service.dart';
 import '../widgets/cached_cloud_image.dart';
 
-const Color _kPink = Color(0xFFFF4FA3);
-const Color _kPurple = Color(0xFF7B6FE0);
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
 // Same shared Allin1 contact number already used by PrintingServiceScreen
 // and ConstructionScreen for this exact "call/WhatsApp to book" pattern.
 const String _kPhoneNumber = '8825812798';
@@ -149,17 +144,23 @@ class EsevaServiceScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.watch<LocalizationService>().t;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final text = colors.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
+    final accent = colors.secondary;
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _kBg,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _kText, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: text, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(t('eseva_mega_title'),
-            style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: _kText),),
+            style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: text),),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -169,7 +170,7 @@ class EsevaServiceScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(t('What we help you with'),
-                  style: GoogleFonts.outfit(color: _kMuted, fontSize: 13, fontWeight: FontWeight.w600),),
+                  style: GoogleFonts.outfit(color: muted, fontSize: 13, fontWeight: FontWeight.w600),),
               const SizedBox(height: 14),
               GridView.builder(
                 shrinkWrap: true,
@@ -185,10 +186,10 @@ class EsevaServiceScreen extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               Text(t('Ready to apply? Reach us directly:'),
-                  style: GoogleFonts.outfit(color: _kText, fontSize: 13, fontWeight: FontWeight.w700),),
+                  style: GoogleFonts.outfit(color: text, fontSize: 13, fontWeight: FontWeight.w700),),
               const SizedBox(height: 6),
               Text(_kPhoneNumber,
-                  style: GoogleFonts.outfit(color: _kPink, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1),),
+                  style: GoogleFonts.outfit(color: accent, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1),),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -242,6 +243,10 @@ class _EsevaTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.watch<LocalizationService>().t;
     final translatedLabel = t(service.labelKey);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final text = colors.onSurface;
+    final accent = colors.secondary;
 
     return Material(
       color: Colors.transparent,
@@ -265,7 +270,7 @@ class _EsevaTile extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
-                  BoxShadow(color: _kPink.withValues(alpha: 0.2), blurRadius: 10, offset: const Offset(0, 4)),
+                  BoxShadow(color: accent.withValues(alpha: 0.2), blurRadius: 10, offset: const Offset(0, 4)),
                 ],
               ),
               child: CachedCloudImage(
@@ -273,20 +278,20 @@ class _EsevaTile extends StatelessWidget {
                 loadingBuilder: (_, child, progress) => progress == null
                     ? child
                     : ColoredBox(
-                        color: _kPink.withValues(alpha: 0.08),
-                        child: const Center(
+                        color: accent.withValues(alpha: 0.08),
+                        child: Center(
                           child: SizedBox(
                             width: 18, height: 18,
-                            child: CircularProgressIndicator(color: _kPink, strokeWidth: 2),
+                            child: CircularProgressIndicator(color: accent, strokeWidth: 2),
                           ),
                         ),
                       ),
                 errorBuilder: (_, __, ___) => DecoratedBox(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [_kPink, _kPurple],
+                      colors: [accent, colors.primary],
                     ),
                   ),
                   child: Icon(service.icon, color: Colors.white, size: 26),
@@ -299,7 +304,7 @@ class _EsevaTile extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.outfit(color: _kText, fontSize: 10.5, fontWeight: FontWeight.w600, height: 1.2),
+              style: GoogleFonts.outfit(color: text, fontSize: 10.5, fontWeight: FontWeight.w600, height: 1.2),
             ),
           ],
         ),

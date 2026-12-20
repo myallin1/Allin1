@@ -14,6 +14,13 @@ import '../../widgets/tasks/daily_streak_tracker.dart';
 import '../../widgets/tasks/nj_coins_balance_card.dart';
 import '../../widgets/tasks/task_list_item.dart';
 
+extension _EarningsHubTheme on BuildContext {
+  Color get earningsBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get earningsSurface => Theme.of(this).cardColor;
+  Color get earningsText => Theme.of(this).colorScheme.onSurface;
+  Color get earningsMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+}
+
 class EarningsHubScreen extends StatelessWidget {
   const EarningsHubScreen({super.key});
 
@@ -39,26 +46,25 @@ class _EarningsHubContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A12),
+      backgroundColor: context.earningsBackground,
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
             // App Bar
             SliverAppBar(
               floating: true,
-              backgroundColor: const Color(0xFF12121E),
+              backgroundColor: context.earningsSurface,
               title: Text(
                 '💰 Smart Earnings Hub',
                 style: GoogleFonts.outfit(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFFEEEEF5),
+                  color: context.earningsText,
                 ),
               ),
               actions: [
                 IconButton(
-                  icon:
-                      const Icon(Icons.info_outline, color: Color(0xFF7777A0)),
+                  icon: Icon(Icons.info_outline, color: context.earningsMuted),
                   onPressed: () => _showHowItWorks(context),
                 ),
               ],
@@ -120,6 +126,7 @@ class _EarningsHubContent extends StatelessWidget {
                 if (taskProvider.error != null) {
                   return SliverToBoxAdapter(
                     child: _buildErrorState(
+                      context,
                       taskProvider.error!,
                       () => taskProvider.refresh(),
                     ),
@@ -182,13 +189,13 @@ class _EarningsHubContent extends StatelessWidget {
                   selected: isSelected,
                   selectedColor: const Color(0xFFFFBB00).withValues(alpha: 0.2),
                   checkmarkColor: const Color(0xFFFFBB00),
-                  backgroundColor: const Color(0xFF1A1A2A),
+                  backgroundColor: context.earningsSurface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
                     side: BorderSide(
                       color: isSelected
                           ? const Color(0xFFFFBB00)
-                          : const Color(0xFF7777A0),
+                          : context.earningsMuted,
                     ),
                   ),
                   onSelected: (selected) {
@@ -220,16 +227,16 @@ class _EarningsHubContent extends StatelessWidget {
                   'No tasks available',
                   style: GoogleFonts.outfit(
                     fontSize: 16,
-                    color: const Color(0xFFEEEEF5),
+                    color: context.earningsText,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Check back later for new opportunities!',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF7777A0),
+                    color: context.earningsMuted,
                   ),
                 ),
               ],
@@ -256,7 +263,8 @@ class _EarningsHubContent extends StatelessWidget {
   }
 
   // ── Error State ─────────────────────────────────────────────
-  Widget _buildErrorState(String error, VoidCallback onRetry) {
+  Widget _buildErrorState(
+      BuildContext context, String error, VoidCallback onRetry,) {
     return Padding(
       padding: const EdgeInsets.all(32),
       child: Center(
@@ -268,16 +276,16 @@ class _EarningsHubContent extends StatelessWidget {
               'Failed to load tasks',
               style: GoogleFonts.outfit(
                 fontSize: 16,
-                color: const Color(0xFFEEEEF5),
+                color: context.earningsText,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               error,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: Color(0xFF7777A0),
+                color: context.earningsMuted,
               ),
               textAlign: TextAlign.center,
             ),
@@ -315,14 +323,14 @@ class _EarningsHubContent extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2A),
+        backgroundColor: context.earningsSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
-        title: const Text(
+        title: Text(
           'How NJ Coins Work',
           style: TextStyle(
-            color: Color(0xFFEEEEF5),
+            color: context.earningsText,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -358,9 +366,9 @@ class _EarningsHubContent extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
+            child: Text(
               'Close',
-              style: TextStyle(color: Color(0xFF7777A0)),
+              style: TextStyle(color: context.earningsMuted),
             ),
           ),
         ],
@@ -411,16 +419,16 @@ class _HowItWorksStep extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
-                  color: Color(0xFFEEEEF5),
+                style: TextStyle(
+                  color: context.earningsText,
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
               ),
               Text(
                 description,
-                style: const TextStyle(
-                  color: Color(0xFF7777A0),
+                style: TextStyle(
+                  color: context.earningsMuted,
                   fontSize: 11,
                 ),
               ),

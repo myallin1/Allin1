@@ -6,13 +6,16 @@ import '../../config/hero_skill_catalog.dart';
 import '../../services/cloudinary_upload_service.dart';
 import '../../widgets/cached_cloud_image.dart';
 
-const _bg = Color(0xFF121212);
-const _surface = Color(0xFF1E1E1E);
-const _text = Colors.white;
-const _muted = Color(0xFF9E9E9E);
-const _pink = Color(0xFFFF4FA3);
 const _green = Color(0xFF00C853);
 const _red = Color(0xFFFF5252);
+
+extension _AdminHeroTheme on BuildContext {
+  Color get heroBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get heroSurface => Theme.of(this).cardColor;
+  Color get heroText => Theme.of(this).colorScheme.onSurface;
+  Color get heroMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+  Color get heroAccent => Theme.of(this).colorScheme.secondary;
+}
 
 class AdminHeroDetailsScreen extends StatelessWidget {
   final String uid;
@@ -74,7 +77,7 @@ class AdminHeroDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildFieldRow(String label, String value) {
+  Widget _buildFieldRow(BuildContext context, String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -82,11 +85,11 @@ class AdminHeroDetailsScreen extends StatelessWidget {
         children: [
           Expanded(
             flex: 2,
-            child: Text(label, style: GoogleFonts.outfit(color: _muted, fontSize: 13, fontWeight: FontWeight.w500)),
+           child: Text(label, style: GoogleFonts.outfit(color: context.heroMuted, fontSize: 13, fontWeight: FontWeight.w500)),
           ),
           Expanded(
             flex: 3,
-            child: Text(value, style: GoogleFonts.outfit(color: _text, fontSize: 14, fontWeight: FontWeight.w600)),
+             child: Text(value, style: GoogleFonts.outfit(color: context.heroText, fontSize: 14, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -100,9 +103,9 @@ class AdminHeroDetailsScreen extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.heroSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _muted.withValues(alpha: 0.1)),
+        border: Border.all(color: context.heroMuted.withValues(alpha: 0.1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,17 +115,17 @@ class AdminHeroDetailsScreen extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(label, style: GoogleFonts.outfit(color: _text, fontSize: 16, fontWeight: FontWeight.bold)),
+                Text(label, style: GoogleFonts.outfit(color: context.heroText, fontSize: 16, fontWeight: FontWeight.bold)),
                 if (numberValue != 'N/A' && numberValue.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: _pink.withValues(alpha: 0.1),
+                      color: context.heroAccent.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       numberValue,
-                      style: GoogleFonts.outfit(color: _pink, fontWeight: FontWeight.bold, fontSize: 13),
+                      style: GoogleFonts.outfit(color: context.heroAccent, fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                   ),
               ],
@@ -168,14 +171,14 @@ class AdminHeroDetailsScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _muted.withValues(alpha: 0.2)),
+                  border: Border.all(color: context.heroMuted.withValues(alpha: 0.2)),
                 ),
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.image_not_supported_rounded, color: _muted, size: 32),
+                      Icon(Icons.image_not_supported_rounded, color: context.heroMuted, size: 32),
                       const SizedBox(height: 8),
-                      Text('No photo uploaded', style: GoogleFonts.outfit(color: _muted, fontSize: 12)),
+                      Text('No photo uploaded', style: GoogleFonts.outfit(color: context.heroMuted, fontSize: 12)),
                     ],
                   ),
                 ),
@@ -192,15 +195,15 @@ class AdminHeroDetailsScreen extends StatelessWidget {
     final hasSelfie = selfieUrl != null && selfieUrl.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.heroBackground,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.heroSurface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: _text, size: 18),
+          icon: Icon(Icons.arrow_back_ios_new, color: context.heroText, size: 18),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Hero Verification', style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.bold, fontSize: 18)),
+        title: Text('Hero Verification', style: GoogleFonts.outfit(color: context.heroText, fontWeight: FontWeight.bold, fontSize: 18)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
@@ -216,7 +219,7 @@ class AdminHeroDetailsScreen extends StatelessWidget {
                   height: 120,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: _pink, width: 3),
+                    border: Border.all(color: context.heroAccent, width: 3),
                     // FIX (Aug 18 2026 bandwidth audit): raw NetworkImage
                     // re-downloaded this hero's selfie from Cloudinary
                     // every time admin opened their profile — every
@@ -234,7 +237,7 @@ class AdminHeroDetailsScreen extends StatelessWidget {
                           )
                         : null,
                   ),
-                  child: !hasSelfie ? const Icon(Icons.person, size: 50, color: _muted) : null,
+                  child: !hasSelfie ? Icon(Icons.person, size: 50, color: context.heroMuted) : null,
                 ),
               ),
             ),
@@ -242,13 +245,13 @@ class AdminHeroDetailsScreen extends StatelessWidget {
             Text(
               _val('name'),
               textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(color: _text, fontSize: 24, fontWeight: FontWeight.bold),
+              style: GoogleFonts.outfit(color: context.heroText, fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
             Text(
               _val('phone'),
               textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(color: _muted, fontSize: 16),
+              style: GoogleFonts.outfit(color: context.heroMuted, fontSize: 16),
             ),
             const SizedBox(height: 16),
             Center(
@@ -257,7 +260,7 @@ class AdminHeroDetailsScreen extends StatelessWidget {
                 icon: const Icon(Icons.call, color: Colors.white, size: 18),
                 label: const Text('Call Hero'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _pink,
+                  backgroundColor: context.heroAccent,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -268,30 +271,30 @@ class AdminHeroDetailsScreen extends StatelessWidget {
             const SizedBox(height: 32),
 
             // Personal & Vehicle Info Section
-            Text('REGISTRATION DETAILS', style: GoogleFonts.outfit(color: _muted, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+            Text('REGISTRATION DETAILS', style: GoogleFonts.outfit(color: context.heroMuted, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: _surface,
+                color: context.heroSurface,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
                 children: [
-                  _buildFieldRow('Email', _val('email')),
+                  _buildFieldRow(context, 'Email', _val('email')),
                   const Divider(color: Colors.black26),
                   // FIX (Aug 29 2026 — Nizam: "admin ku send pannavendiya
                   // proof and needed column mis aagirukku"). dob and
                   // address are mandatory on the registration form — a
                   // hero cannot submit without them — but this, admin's
                   // own full-KYC review screen, never showed either.
-                  _buildFieldRow('Date of Birth', _val('dob')),
+                  _buildFieldRow(context, 'Date of Birth', _val('dob')),
                   const Divider(color: Colors.black26),
-                  _buildFieldRow('Address', _val('address')),
+                  _buildFieldRow(context, 'Address', _val('address')),
                   const Divider(color: Colors.black26),
-                  _buildFieldRow('City', getCityLabel(_val('city', 'erode'))),
+                  _buildFieldRow(context, 'City', getCityLabel(_val('city', 'erode'))),
                   const Divider(color: Colors.black26),
-                  _buildFieldRow('Preferred Area', _val('preferredWorkLocation', 'Anywhere')),
+                  _buildFieldRow(context, 'Preferred Area', _val('preferredWorkLocation', 'Anywhere')),
                   const Divider(color: Colors.black26),
                   // SKILL HEROES (Aug 29 2026, found on re-audit). A trade
                   // applicant's own vehicleType is literally the
@@ -303,23 +306,24 @@ class AdminHeroDetailsScreen extends StatelessWidget {
                   // an electrician correctly.
                   if (_skills.isNotEmpty) ...[
                     _buildFieldRow(
+                       context,
                       'Trades',
                       _skills.map(heroSkillLabel).join(', '),
                     ),
                   ] else ...[
-                    _buildFieldRow('Vehicle Type', _val('vehicleType')),
+                    _buildFieldRow(context, 'Vehicle Type', _val('vehicleType')),
                     const Divider(color: Colors.black26),
-                    _buildFieldRow('Vehicle No.', _val('vehicleNumber')),
+                    _buildFieldRow(context, 'Vehicle No.', _val('vehicleNumber')),
                   ],
                   const Divider(color: Colors.black26),
-                  _buildFieldRow('Onboarding', _val('onboardingMethod')),
+                  _buildFieldRow(context, 'Onboarding', _val('onboardingMethod')),
                 ],
               ),
             ),
             const SizedBox(height: 32),
 
             // KYC Documents Section
-            Text('KYC DOCUMENTS', style: GoogleFonts.outfit(color: _muted, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+            Text('KYC DOCUMENTS', style: GoogleFonts.outfit(color: context.heroMuted, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
             const SizedBox(height: 12),
             _buildDocumentCard(context, 'Aadhaar Card', 'Aadhaar No.', _val('aadhaarNumber'), 'aadhaarDocUrl'),
             _buildDocumentCard(context, 'PAN Card', 'PAN No.', _val('panNumber'), 'panDocUrl'),
@@ -338,7 +342,7 @@ class AdminHeroDetailsScreen extends StatelessWidget {
           ? Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: _bg,
+                color: context.heroBackground,
                 boxShadow: [
                   BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 10, offset: const Offset(0, -5)),
                 ],

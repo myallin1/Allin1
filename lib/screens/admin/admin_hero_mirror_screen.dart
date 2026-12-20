@@ -3,15 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _gold = Color(0xFFFFBB00);
 const Color _green = Color(0xFF00C853);
 const Color _red = Color(0xFFFF5252);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x1AFFFFFF);
 
 class AdminHeroMirrorScreen extends StatelessWidget {
   const AdminHeroMirrorScreen({
@@ -50,6 +44,13 @@ class AdminHeroMirrorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final text = colors.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
+    final surface = colors.surface;
+    final border = theme.dividerColor;
     final name = _valueFor(['name', 'displayName'], fallback: 'Hero');
     final phone = _valueFor(['phone', 'phoneNumber', 'mobile']);
     final email = _valueFor(['email']);
@@ -64,10 +65,10 @@ class AdminHeroMirrorScreen extends StatelessWidget {
     final createdAt = _timestampLabel(['createdAt', 'approvedAt', 'lastUpdated']);
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _surface,
-        foregroundColor: _text,
+        backgroundColor: surface,
+        foregroundColor: text,
         elevation: 0,
         title: Text(
           'Hero Mirror',
@@ -82,9 +83,9 @@ class AdminHeroMirrorScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: _card,
+              color: surface,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: _border),
+              border: Border.all(color: border),
             ),
             child: Row(
               children: [
@@ -105,7 +106,7 @@ class AdminHeroMirrorScreen extends StatelessWidget {
                       Text(
                         name,
                         style: GoogleFonts.outfit(
-                          color: _text,
+                          color: text,
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
                         ),
@@ -113,7 +114,7 @@ class AdminHeroMirrorScreen extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         phone,
-                        style: const TextStyle(color: _muted, fontSize: 13),
+                        style: TextStyle(color: muted, fontSize: 13),
                       ),
                     ],
                   ),
@@ -160,8 +161,8 @@ class AdminHeroMirrorScreen extends StatelessWidget {
                 heroData.entries
                     .map((entry) => '${entry.key}: ${entry.value}')
                     .join('\n'),
-                style: const TextStyle(
-                  color: _muted,
+                style: TextStyle(
+                  color: muted,
                   fontSize: 12,
                   height: 1.4,
                   fontFamily: 'monospace',
@@ -193,12 +194,14 @@ class _MirrorSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _surface,
+        color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _border),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,7 +209,7 @@ class _MirrorSection extends StatelessWidget {
           Text(
             title,
             style: GoogleFonts.outfit(
-              color: _text,
+              color: text,
               fontSize: 15,
               fontWeight: FontWeight.w800,
             ),
@@ -238,6 +241,10 @@ class _MirrorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -247,8 +254,8 @@ class _MirrorRow extends StatelessWidget {
             width: 110,
             child: Text(
               label,
-              style: const TextStyle(
-                color: _muted,
+              style: TextStyle(
+                color: muted,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -258,7 +265,7 @@ class _MirrorRow extends StatelessWidget {
             child: SelectableText(
               value,
               style: TextStyle(
-                color: mono ? _red : _text,
+                color: mono ? _red : text,
                 fontSize: 12,
                 fontFamily: mono ? 'monospace' : null,
                 fontWeight: mono ? FontWeight.w600 : FontWeight.w500,

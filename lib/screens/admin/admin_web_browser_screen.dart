@@ -69,13 +69,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
+import '../../services/admin_webview_session.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/admin_apk_download_progress_sheet.dart';
 
-const Color _bg = Color(0xFF0E0E1A);
-const Color _surface = Color(0xFF1A1A2E);
-const Color _text = Color(0xFFE8E8F0);
-const Color _muted = Color(0xFF8A8AA3);
 
 /// The in-app browser tab.
 ///
@@ -89,6 +86,7 @@ class AdminWebBrowserScreen extends StatefulWidget {
     this.initialUrl,
     this.visible = true,
     this.showAppBar = true,
+    this.sessionKey,
   });
 
   /// Opens this immediately, beating the remembered page. Used when the
@@ -100,6 +98,11 @@ class AdminWebBrowserScreen extends StatefulWidget {
   /// False when embedded as a segment of another screen that already
   /// has its own AppBar.
   final bool showAppBar;
+
+  /// Gives an embedded browser its own controller and URL bookmark. The
+  /// normal Web tab keeps its historical shared session; embedded tools such
+  /// such as ChatGPT must never inherit that page.
+  final String? sessionKey;
 
   static const String homePage = 'https://github.com/myallin1/Allin1';
 
@@ -166,8 +169,10 @@ class AdminWebBrowserScreen extends StatefulWidget {
 
   /// Steps the browser back if it has history — same contract as
   /// GitHubEmbeddedScreen.goBackIfPossible, for the parent's PopScope.
-  static Future<bool> goBackIfPossible() async {
-    final c = _AdminWebBrowserScreenState._sharedController;
+  static Future<bool> goBackIfPossible({String? sessionKey}) async {
+    final c = sessionKey == null
+        ? _AdminWebBrowserScreenState._sharedController
+        : _AdminWebBrowserScreenState._sessionControllers[sessionKey];
     if (c == null) return false;
     try {
       if (await c.canGoBack()) {
@@ -189,6 +194,7 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
   /// Survives this screen being popped or its tab being hidden. Dies
   /// with the process, which is what [_kLastUrl] is for.
   static WebViewController? _sharedController;
+  static final Map<String, WebViewController> _sessionControllers = {};
 
   /// The mounted State, so a link handed over while the browser is
   /// already on screen loads immediately instead of waiting for a
@@ -196,6 +202,10 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
   static _AdminWebBrowserScreenState? _live;
 
   static const String _kLastUrl = 'admin_browser_last_url';
+
+  String? get _sessionKey => widget.sessionKey;
+  String get _lastUrlKey =>
+      _sessionKey == null ? _kLastUrl : 'admin_browser_${_sessionKey}_last_url';
 
   late final WebViewController _controller;
   final TextEditingController _urlField = TextEditingController();
@@ -207,6 +217,7 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
   final FocusNode _urlFocus = FocusNode();
 
   bool _loading = true;
+  String? _loadError;
   bool _editingUrl = false;
   bool _refreshing = false;
 
@@ -246,7 +257,9 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
       }
     });
 
-    final existing = _sharedController;
+    final existing = _sessionKey == null
+        ? _sharedController
+        : _sessionControllers[_sessionKey];
     final isFresh = existing == null;
     _controller = existing ?? WebViewController();
 
@@ -262,6 +275,7 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
             if (!mounted) return;
             setState(() {
               _loading = true;
+              _loadError = null;
               _currentUrl = url;
               if (!_editingUrl) _urlField.text = _pretty(url);
             });
@@ -273,6 +287,7 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
             if (!mounted) return;
             setState(() {
               _loading = false;
+              _loadError = null;
               _refreshing = false;
               _refreshTimeout?.cancel();
               _currentUrl = url;
@@ -292,6 +307,9 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
               if (mounted) {
                 setState(() {
                   _loading = false;
+                  _loadError = error.description.isEmpty
+                      ? 'Preview could not load'
+                      : error.description;
                   _refreshing = false;
                   _refreshTimeout?.cancel();
                 });
@@ -324,8 +342,10 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
               return NavigationDecision.navigate;
             }
             unawaited(
-              launchUrl(Uri.parse(request.url),
-                  mode: LaunchMode.externalApplication,),
+              launchUrl(
+                Uri.parse(request.url),
+                mode: LaunchMode.externalApplication,
+              ),
             );
             return NavigationDecision.prevent;
           },
@@ -333,22 +353,14 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
       );
 
     if (isFresh) {
-      _sharedController = _controller;
-      unawaited(_restoreOrLoad());
-
-      // Same reasoning as the GitHub tab: a login can redirect across
-      // sibling domains (github.com -> githubusercontent.com right
-      // after auth) which Android's WebView treats as a third-party
-      // cookie context. Only needs doing on the controller that is
-      // actually created.
-      final platform = _controller.platform;
-      if (platform is AndroidWebViewController) {
-        unawaited(
-          AndroidWebViewCookieManager(
-            const PlatformWebViewCookieManagerCreationParams(),
-          ).setAcceptThirdPartyCookies(platform, true),
-        );
+      if (_sessionKey == null) {
+        _sharedController = _controller;
+      } else {
+        _sessionControllers[_sessionKey!] = _controller;
       }
+      // Configure third-party cookies and clean mobile Chrome UA BEFORE the
+      // initial loadRequest leaves the WebView so OAuth requests never race.
+      unawaited(_configureSessionAndLoad());
     } else {
       // Re-entering an already-loaded page: nothing is in flight, so
       // don't leave a spinner waiting for an onPageFinished that will
@@ -357,14 +369,18 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
       unawaited(_syncUrlFromController());
     }
 
-    _live = this;
-    unawaited(_consumePending());
+    if (_sessionKey == null) {
+      _live = this;
+      unawaited(_consumePending());
+    }
   }
 
   @override
   void didUpdateWidget(AdminWebBrowserScreen old) {
     super.didUpdateWidget(old);
-    if (widget.visible) unawaited(_consumePending());
+    if (_sessionKey == null && widget.visible) {
+      unawaited(_consumePending());
+    }
   }
 
   /// Loads the waiting link, if there is one, and clears it so it can
@@ -451,6 +467,14 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
     }
   }
 
+  Future<void> _configureSessionAndLoad() async {
+    await AdminWebViewSession.configureController(
+      _controller,
+      useChromeUserAgent: _sessionKey != null,
+    );
+    await _restoreOrLoad();
+  }
+
   Future<void> _restoreOrLoad() async {
     // AUDIT FIX: this reads prefs, so it finishes AFTER a synchronous
     // handoff load and used to overwrite it with the remembered page —
@@ -460,24 +484,34 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
     if (target == null || target.trim().isEmpty) {
       try {
         final prefs = await SharedPreferences.getInstance();
-        final saved = prefs.getString(_kLastUrl);
-        target = (saved != null && saved.trim().isNotEmpty)
-            ? saved
-            : AdminWebBrowserScreen.homePage;
+        final saved = prefs.getString(_lastUrlKey);
+        final cleaned = AdminWebViewSession.sanitizePersistableUrl(
+          saved,
+          sessionKey: _sessionKey,
+        );
+        target = cleaned ?? _homeUrl;
       } catch (_) {
-        target = AdminWebBrowserScreen.homePage;
+        target = _homeUrl;
       }
     }
     await _controller.loadRequest(Uri.parse(target));
   }
 
+  String get _homeUrl => widget.sessionKey == 'chatgpt'
+      ? 'https://chatgpt.com/'
+      : AdminWebBrowserScreen.homePage;
+
   Future<void> _rememberUrl(String url) async {
-    // about:blank and data: URLs are transient states, not places —
-    // remembering one would restore a blank screen on next launch.
-    if (!url.startsWith('http')) return;
+    // Skip transient OAuth / error / about:blank URLs and strip one-shot
+    // chatgpt auth flags so cold restarts never replay a stale login step.
+    final persistable = AdminWebViewSession.sanitizePersistableUrl(
+      url,
+      sessionKey: _sessionKey,
+    );
+    if (persistable == null) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_kLastUrl, url);
+      await prefs.setString(_lastUrlKey, persistable);
     } catch (_) {
       // Losing the bookmark is not worth surfacing to the admin.
     }
@@ -506,7 +540,8 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
         RegExp(r'^[\w.-]+\.\w{2,}(/.*)?$').hasMatch(input);
     if (looksLikeHost) return Uri.parse('https://$input');
     return Uri.parse(
-        'https://www.google.com/search?q=${Uri.encodeQueryComponent(input)}',);
+      'https://www.google.com/search?q=${Uri.encodeQueryComponent(input)}',
+    );
   }
 
   Future<void> _go(String raw) async {
@@ -541,11 +576,37 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
   Widget build(BuildContext context) {
     final body = Column(
       children: [
-        _addressBar(),
+        _addressBar(context),
         if (_loading)
           LinearProgressIndicator(
             minHeight: 2,
             value: _progress > 0 && _progress < 100 ? _progress / 100 : null,
+          ),
+        if (_loadError != null)
+          Container(
+            width: double.infinity,
+            color: const Color(0xFF4A2028),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline_rounded,
+                    color: Color(0xFFFF9A9A), size: 15),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'Preview unavailable — ${_loadError!}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.outfit(
+                        color: const Color(0xFFFFD7D7), fontSize: 11),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => unawaited(_controller.reload()),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
           ),
         Expanded(
           // THE BATTERY FIX, and it is this one line as much as the
@@ -590,7 +651,7 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
                       ),
                   ],
                 )
-              : const ColoredBox(color: _bg),
+              : ColoredBox(color: context.colors.background),
         ),
       ],
     );
@@ -605,15 +666,18 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
         if (shouldPop && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.background,
         appBar: AppBar(
-          backgroundColor: _bg,
+          backgroundColor: context.colors.background,
           elevation: 0,
-          iconTheme: const IconThemeData(color: _text),
+          iconTheme: IconThemeData(color: context.colors.appBarForeground),
           title: Text(
             'Browser',
             style: GoogleFonts.outfit(
-                color: _text, fontWeight: FontWeight.w700, fontSize: 16,),
+              color: context.colors.appBarForeground,
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
+            ),
           ),
         ),
         body: body,
@@ -621,14 +685,14 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
     );
   }
 
-  Widget _addressBar() {
+  Widget _addressBar(BuildContext context) {
     return Container(
-      color: _bg,
+      color: context.colors.background,
       padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back_rounded, color: _muted, size: 20),
+            icon: Icon(Icons.arrow_back_rounded, color: context.colors.mutedText, size: 20),
             tooltip: 'Back',
             onPressed: () async {
               if (await _controller.canGoBack()) await _controller.goBack();
@@ -638,23 +702,31 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
             child: Container(
               height: 38,
               decoration: BoxDecoration(
-                color: _surface,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(19),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 children: [
                   Icon(
-                    _currentUrl.startsWith('https://')
-                        ? Icons.lock_rounded
-                        : Icons.lock_open_rounded,
+                    _loadError != null
+                        ? Icons.error_outline_rounded
+                        : _loading
+                            ? Icons.sync_rounded
+                            : _currentUrl.startsWith('https://')
+                                ? Icons.lock_rounded
+                                : Icons.lock_open_rounded,
                     size: 13,
                     // Not decoration: this is the one signal that says
                     // whether a password typed on this page is going
                     // somewhere encrypted.
-                    color: _currentUrl.startsWith('https://')
-                        ? const Color(0xFF00C853)
-                        : const Color(0xFFFF6B35),
+                    color: _loadError != null
+                        ? const Color(0xFFFF6B6B)
+                        : _loading
+                            ? const Color(0xFFFFC857)
+                            : _currentUrl.startsWith('https://')
+                                ? const Color(0xFF00C853)
+                                : const Color(0xFFFF6B35),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -665,13 +737,13 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
                       textInputAction: TextInputAction.go,
                       keyboardType: TextInputType.url,
                       autocorrect: false,
-                      style: GoogleFonts.outfit(color: _text, fontSize: 12.5),
+                      style: GoogleFonts.outfit(color: context.colors.text, fontSize: 12.5),
                       decoration: InputDecoration(
                         isDense: true,
                         border: InputBorder.none,
                         hintText: 'Search or type a link',
                         hintStyle:
-                            GoogleFonts.outfit(color: _muted, fontSize: 12.5),
+                            GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12.5),
                       ),
                     ),
                   ),
@@ -684,13 +756,13 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
           // no stopLoading anywhere in webview_flutter 4.x, so the
           // honest fix is to not pretend: one reload button, always.
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: _muted, size: 20),
+            icon: Icon(Icons.refresh_rounded, color: context.colors.mutedText, size: 20),
             tooltip: 'Reload',
             onPressed: () => unawaited(_controller.reload()),
           ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert_rounded, color: _muted, size: 20),
-            color: _surface,
+            icon: Icon(Icons.more_vert_rounded, color: context.colors.mutedText, size: 20),
+            color: context.colors.surface,
             onSelected: (v) async {
               switch (v) {
                 case 'forward':
@@ -698,20 +770,25 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
                     await _controller.goForward();
                   }
                 case 'home':
-                  await _controller
-                      .loadRequest(Uri.parse(AdminWebBrowserScreen.homePage));
+                  await _controller.loadRequest(Uri.parse(_homeUrl));
                 case 'external':
                   if (_currentUrl.isNotEmpty) {
-                    await launchUrl(Uri.parse(_currentUrl),
-                        mode: LaunchMode.externalApplication,);
+                    await launchUrl(
+                      Uri.parse(_currentUrl),
+                      mode: LaunchMode.externalApplication,
+                    );
                   }
               }
             },
             itemBuilder: (_) => [
-              _menuItem('forward', Icons.arrow_forward_rounded, 'Forward'),
-              _menuItem('home', Icons.home_rounded, 'Home'),
+              _menuItem(context, 'forward', Icons.arrow_forward_rounded, 'Forward'),
+              _menuItem(context, 'home', Icons.home_rounded, 'Home'),
               _menuItem(
-                  'external', Icons.open_in_new_rounded, 'Open in Chrome',),
+                context,
+                'external',
+                Icons.open_in_new_rounded,
+                'Open in Chrome',
+              ),
             ],
           ),
         ],
@@ -719,14 +796,14 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
     );
   }
 
-  PopupMenuItem<String> _menuItem(String value, IconData icon, String label) =>
+  PopupMenuItem<String> _menuItem(BuildContext context, String value, IconData icon, String label) =>
       PopupMenuItem<String>(
         value: value,
         child: Row(
           children: [
-            Icon(icon, size: 16, color: _muted),
+            Icon(icon, size: 16, color: context.colors.mutedText),
             const SizedBox(width: 10),
-            Text(label, style: GoogleFonts.outfit(color: _text, fontSize: 13)),
+            Text(label, style: GoogleFonts.outfit(color: context.colors.text, fontSize: 13)),
           ],
         ),
       );

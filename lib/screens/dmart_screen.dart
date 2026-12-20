@@ -52,11 +52,6 @@ import 'grocery_order_screen.dart';
 // Erode store's storefront URL differs from the general DMart Ready URL.
 const String kDmartUrl = 'https://www.dmart.in/';
 
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
-const Color _kPink = Color(0xFFFF4FA3);
-
 class DmartScreen extends StatefulWidget {
   const DmartScreen({super.key});
 
@@ -213,26 +208,31 @@ class _DmartScreenState extends State<DmartScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
+    final accent = theme.colorScheme.secondary;
+
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _kBg,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: _kText, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              color: text, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'DMart',
           style: GoogleFonts.outfit(
-              color: _kText, fontWeight: FontWeight.w800, fontSize: 18),
+              color: text, fontWeight: FontWeight.w800, fontSize: 18),
         ),
         centerTitle: true,
         actions: [
           IconButton(
-            icon:
-                const Icon(Icons.open_in_new_rounded, color: _kMuted, size: 20),
+            icon: Icon(Icons.open_in_new_rounded, color: muted, size: 20),
             tooltip: 'Open in browser',
             onPressed: () => _openInBrowser(context),
           ),
@@ -244,7 +244,7 @@ class _DmartScreenState extends State<DmartScreen> {
       // a new FAB on top.
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _processing ? null : _captureAndAddItem,
-        backgroundColor: _kPink,
+        backgroundColor: accent,
         icon: _processing
             ? const SizedBox(
                 width: 16,
@@ -252,11 +252,13 @@ class _DmartScreenState extends State<DmartScreen> {
                 child: CircularProgressIndicator(
                     strokeWidth: 2, color: Colors.white),
               )
-            : const Icon(Icons.camera_alt_rounded, color: Colors.white),
+            : Icon(Icons.camera_alt_rounded,
+                color: theme.colorScheme.onSecondary),
         label: Text(
           _processing ? 'Reading...' : 'I Need This',
           style: GoogleFonts.outfit(
-              color: Colors.white, fontWeight: FontWeight.w700),
+              color: theme.colorScheme.onSecondary,
+              fontWeight: FontWeight.w700),
         ),
       ),
     );

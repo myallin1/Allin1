@@ -18,15 +18,16 @@ class _FareManagementScreenState extends State<FareManagementScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   
   // Theme Colors
-  static const Color _bg = Color(0xFF0A0A1A);
-  static const Color _surface = Color(0xFF12121E);
-  static const Color _card = Color(0xFF1A1A2E);
   static const Color _primary = Color(0xFFE05555); // Admin Primary Red
   static const Color _secondary = Color(0xFFF5C542); // Admin Secondary Yellow
   static const Color _green = Color(0xFF00C853);
-  static const Color _text = Color(0xFFEEEEF5);
-  static const Color _muted = Color(0xFF7777A0);
-  static const Color _border = Color(0x1AFFFFFF);
+
+  Color get _background => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).cardColor;
+  Color get _card => Theme.of(context).cardColor;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _border => Theme.of(context).colorScheme.outlineVariant;
 
   bool _isLoading = true;
   
@@ -181,7 +182,7 @@ class _FareManagementScreenState extends State<FareManagementScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: _background,
       appBar: AppBar(
         title: Text(
           'Fare Management',
@@ -189,10 +190,10 @@ class _FareManagementScreenState extends State<FareManagementScreen> {
         ),
         backgroundColor: _surface,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: _text),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: _muted),
+            icon: Icon(Icons.refresh, color: _muted),
             onPressed: () {
               setState(() => _isLoading = true);
               _fetchFares();
@@ -331,9 +332,9 @@ class _FareManagementScreenState extends State<FareManagementScreen> {
           // Header
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
+      decoration: BoxDecoration(
               color: _surface,
-              borderRadius: BorderRadius.only(
+              borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(20),
                 topRight: Radius.circular(20),
               ),
@@ -343,7 +344,7 @@ class _FareManagementScreenState extends State<FareManagementScreen> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: _bg,
+                    color: _background,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(icon, color: _secondary, size: 24),
@@ -455,7 +456,7 @@ class _FareManagementScreenState extends State<FareManagementScreen> {
             suffixText: suffix,
             suffixStyle: GoogleFonts.outfit(color: _secondary, fontWeight: FontWeight.bold),
             filled: true,
-            fillColor: _bg,
+            fillColor: _background,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide.none,

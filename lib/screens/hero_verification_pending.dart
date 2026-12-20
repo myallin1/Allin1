@@ -66,16 +66,23 @@ class _HeroVerificationPendingScreenState
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final text = colors.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
+    final accent = colors.secondary;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A12),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0A0A12),
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
           'Verification Pending',
           style: GoogleFonts.outfit(
-            color: Colors.white,
+            color: text,
             fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
@@ -92,36 +99,36 @@ class _HeroVerificationPendingScreenState
               width: 120,
               height: 120,
               margin: const EdgeInsets.only(bottom: 24),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
                   // T1: was [Color(0xFFFFBB00), Color(0xFFFF6B35)] — orange eradicated
-                  colors: [Color(0xFFFF4FA3), Color(0xFFBE2A7A)],
+                  colors: [accent, colors.primary],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 boxShadow: [
                   BoxShadow(
                     // T1: shadow now matches NJ Pink
-                    color: Color(0x4AFF4FA3),
+                    color: accent.withValues(alpha: 0.3),
                     blurRadius: 20,
                     offset: Offset(0, 10),
                   ),
                 ],
               ),
-              child: const Column(
+              child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
                     Icons.verified_user,
-                    color: Colors.white,
+                    color: colors.onSecondary,
                     size: 48,
                   ),
                   SizedBox(height: 8),
                   Text(
                     'Pending Review',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: colors.onSecondary,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
@@ -131,11 +138,11 @@ class _HeroVerificationPendingScreenState
             ),
 
             // Status Message
-            const Text(
+            Text(
               'Your registration has been submitted and is awaiting admin approval.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Color(0xFFEEEEF5),
+                color: text,
                 fontSize: 16,
                 height: 1.5,
               ),
@@ -146,13 +153,13 @@ class _HeroVerificationPendingScreenState
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1A2A),
+                color: colors.surface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: const Color(0xFFFFBB00).withValues(alpha: 0.3),
+                  color: colors.secondary.withValues(alpha: 0.3),
                 ),
               ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -167,7 +174,7 @@ class _HeroVerificationPendingScreenState
                   Text(
                     '• Send your documents (Aadhar, PAN, License) to Admin via WhatsApp\n• Call for immediate verification\n• Keep your phone available for confirmation',
                     style: TextStyle(
-                      color: Color(0xFFEEEEF5),
+                      color: text,
                       fontSize: 14,
                       height: 1.8,
                     ),
@@ -178,10 +185,10 @@ class _HeroVerificationPendingScreenState
             const SizedBox(height: 32),
 
             // Action Buttons
-            const Text(
+            Text(
               'Quick Actions',
               style: TextStyle(
-                color: Color(0xFFEEEEF5),
+                color: text,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -230,8 +237,8 @@ class _HeroVerificationPendingScreenState
                     ),
                     style: ElevatedButton.styleFrom(
                       // T3: was Colors.blue — NJ Pink brand fix
-                      backgroundColor: const Color(0xFFFF4FA3),
-                      foregroundColor: Colors.white,
+                      backgroundColor: accent,
+                      foregroundColor: colors.onSecondary,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -247,13 +254,13 @@ class _HeroVerificationPendingScreenState
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1A2A),
+                color: colors.surface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: const Color(0xFF00C853).withValues(alpha: 0.3),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(
                     Icons.info_outline,
@@ -265,7 +272,7 @@ class _HeroVerificationPendingScreenState
                      child: Text(
                        "Tip: You can check back in 2-4 hours for approval status, or we'll notify you via SMS once approved.",
                        style: TextStyle(
-                         color: Color(0xFFBBBBBB),
+                         color: muted,
                          fontSize: 14,
                        ),
                      ),

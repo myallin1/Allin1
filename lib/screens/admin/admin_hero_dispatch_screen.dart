@@ -8,16 +8,11 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/admin_ride_dispatch_service.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/allin1_map_widget.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _green = Color(0xFF00C853);
 const Color _red = Color(0xFFFF5252);
-const Color _pink = Color(0xFFFF4FA3);
 
 // TODO(Phase 2): Replace with real dispatch-center / pickup coordinates once geocoding is wired up.
 const LatLng _erodeCenter = LatLng(11.3410, 77.7172);
@@ -33,7 +28,6 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tabController;
   List<Map<String, dynamic>> _onlineHeroes = [];
-  LatLng? _selectedHeroLocation;
   String? _selectedHeroId;
   String? _selectedHeroName;
   String? _selectedHeroPhone;
@@ -161,7 +155,7 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
           });
         }
       },
-      onError: (e) {
+      onError: (Object e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Live tracking error: $e'), backgroundColor: Colors.red),
@@ -243,7 +237,7 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
     final isAvailable = hero['isAvailable'] == true;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _surface,
+      backgroundColor: context.colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -268,7 +262,7 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text((hero['name'] as String?) ?? 'Hero',
-                          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 16),),
+                          style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w700, fontSize: 16),),
                       Text(
                         '${hero['vehicleType'] ?? 'bike'} • ${isAvailable ? 'Available' : 'On a task'}',
                         style: TextStyle(color: isAvailable ? _green : _red, fontSize: 12),
@@ -287,7 +281,7 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: _pink),
+                  style: ElevatedButton.styleFrom(backgroundColor: context.colors.accent),
                   onPressed: () {
                     Navigator.pop(ctx);
                     _selectHero(hero);
@@ -316,22 +310,21 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
       _selectedHeroId = hero['heroId'] as String?;
       _selectedHeroName = hero['name'] as String?;
       _selectedHeroPhone = hero['phone'] as String?;
-      _selectedHeroLocation = LatLng((hero['lat'] as num).toDouble(), (hero['lng'] as num).toDouble());
     });
 
     _showDispatchDialog();
   }
 
   void _showDispatchDialog() {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setSheetState) => Container(
           padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(
-            color: _surface,
+          decoration: BoxDecoration(
+            color: context.colors.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Column(
@@ -344,7 +337,7 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: _pink.withValues(alpha: 0.2),
+                      color: context.colors.accent.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
                     ),
                     child: Center(
@@ -352,7 +345,7 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
                         _selectedHeroName?.isNotEmpty ?? false
                             ? _selectedHeroName![0].toUpperCase()
                             : 'H',
-                        style: const TextStyle(color: _pink, fontSize: 18, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: context.colors.accent, fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -361,7 +354,7 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_selectedHeroName ?? 'Hero', style: const TextStyle(color: _text, fontWeight: FontWeight.bold)),
+                        Text(_selectedHeroName ?? 'Hero', style: TextStyle(color: context.colors.text, fontWeight: FontWeight.bold)),
                         const Text('Available Now', style: TextStyle(color: _green, fontSize: 12)),
                       ],
                     ),
@@ -379,59 +372,59 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
                 ],
               ),
               const SizedBox(height: 16),
-              const Divider(color: Colors.white24),
+              Divider(color: context.colors.border),
               const SizedBox(height: 12),
-              Text('Customer Details', style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700)),
+              Text('Customer Details', style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
               TextField(
                 controller: _nameCtrl,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
+                style: TextStyle(color: context.colors.text),
+                decoration: InputDecoration(
                   labelText: 'Customer Name',
-                  labelStyle: TextStyle(color: Colors.grey),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
                   filled: true,
-                  fillColor: _card,
+                  fillColor: context.colors.surface,
                 ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
+                style: TextStyle(color: context.colors.text),
+                decoration: InputDecoration(
                   labelText: 'Customer Phone',
-                  labelStyle: TextStyle(color: Colors.grey),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
                   filled: true,
-                  fillColor: _card,
+                  fillColor: context.colors.surface,
                 ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _pickupCtrl,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
+                style: TextStyle(color: context.colors.text),
+                decoration: InputDecoration(
                   labelText: 'Pickup Address',
-                  labelStyle: TextStyle(color: Colors.grey),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
                   filled: true,
-                  fillColor: _card,
+                  fillColor: context.colors.surface,
                 ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _dropCtrl,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
+                style: TextStyle(color: context.colors.text),
+                decoration: InputDecoration(
                   labelText: 'Drop Address',
-                  labelStyle: TextStyle(color: Colors.grey),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
                   filled: true,
-                  fillColor: _card,
+                  fillColor: context.colors.surface,
                 ),
               ),
               const SizedBox(height: 10),
               DropdownButton<String>(
                 value: _selectedCategory,
-                dropdownColor: _card,
-                style: const TextStyle(color: Colors.white),
+                dropdownColor: context.colors.surface,
+                style: TextStyle(color: context.colors.text),
                 isExpanded: true,
                 // FIX (per Nizam's request — "bike,car,auto,truck,
                 // lorry,heros nu yellarayum admin gps valiya map
@@ -447,7 +440,7 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: _pink),
+                  style: ElevatedButton.styleFrom(backgroundColor: context.colors.accent),
                   onPressed: _isLoading
                       ? null
                       : () async {
@@ -508,9 +501,9 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
   @override
   Widget build(BuildContext context) {
     if (_heroesLoading) {
-      return const Scaffold(
-        backgroundColor: _bg,
-        body: Center(child: CircularProgressIndicator(color: _pink)),
+      return Scaffold(
+        backgroundColor: context.colors.background,
+        body: Center(child: CircularProgressIndicator(color: context.colors.accent)),
       );
     }
 
@@ -535,10 +528,10 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
         : _onlineHeroes;
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
-        title: const Text('Dispatch Heroes', style: TextStyle(color: _text, fontWeight: FontWeight.bold)),
+        backgroundColor: context.colors.surface,
+        title: Text('Dispatch Heroes', style: TextStyle(color: context.colors.appBarForeground, fontWeight: FontWeight.bold)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(96),
           child: Column(
@@ -555,31 +548,31 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
                       label: const Text('Online Heroes'),
                       selected: _filter == 'online',
                       onSelected: (_) => _setFilter('online'),
-                      selectedColor: _pink.withValues(alpha: 0.25),
-                      labelStyle: TextStyle(color: _filter == 'online' ? _pink : _muted, fontSize: 12),
-                      backgroundColor: _card,
+                      selectedColor: context.colors.accent.withValues(alpha: 0.25),
+                      labelStyle: TextStyle(color: _filter == 'online' ? context.colors.accent : context.colors.mutedText, fontSize: 12),
+                      backgroundColor: context.colors.surface,
                     ),
                     const SizedBox(width: 8),
                     ChoiceChip(
                       label: const Text('All Heroes'),
                       selected: _filter == 'all',
                       onSelected: (_) => _setFilter('all'),
-                      selectedColor: _pink.withValues(alpha: 0.25),
-                      labelStyle: TextStyle(color: _filter == 'all' ? _pink : _muted, fontSize: 12),
-                      backgroundColor: _card,
+                      selectedColor: context.colors.accent.withValues(alpha: 0.25),
+                      labelStyle: TextStyle(color: _filter == 'all' ? context.colors.accent : context.colors.mutedText, fontSize: 12),
+                      backgroundColor: context.colors.surface,
                     ),
                     if (_filter == 'all' && _allHeroesLoading) ...[
                       const SizedBox(width: 10),
-                      const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _pink)),
+                      SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: context.colors.accent)),
                     ],
                   ],
                 ),
               ),
               TabBar(
                 controller: _tabController,
-                indicatorColor: _pink,
-                labelColor: _pink,
-                unselectedLabelColor: _muted,
+                indicatorColor: context.colors.accent,
+                labelColor: context.colors.accent,
+                unselectedLabelColor: context.colors.mutedText,
                 tabs: const [
                   Tab(icon: Icon(Icons.list_rounded), text: 'List'),
                   Tab(icon: Icon(Icons.map_rounded), text: 'Map'),
@@ -614,7 +607,7 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
             Center(
               child: Text(
                 _filter == 'all' ? 'No approved heroes found' : 'No heroes online',
-                style: const TextStyle(color: _muted),
+                style: TextStyle(color: context.colors.mutedText),
               ),
             )
           else
@@ -626,9 +619,9 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
                     final isOnline = !(_filter == 'all') || (hero['isOnline'] == true);
                     final isAvailable = hero['isAvailable'] == true;
                     final distanceKm = hero['distanceKm'] as double?;
-                    final statusColor = !isOnline ? _muted : (isAvailable ? _green : _red);
+                    final statusColor = !isOnline ? context.colors.mutedText : (isAvailable ? _green : _red);
                     return Card(
-                      color: _card,
+                      color: context.colors.surface,
                       margin: const EdgeInsets.symmetric(vertical: 4),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       child: ListTile(
@@ -644,12 +637,12 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
                             style: TextStyle(color: statusColor),
                           ),
                         ),
-                        title: Text((hero['name'] as String?) ?? 'Hero', style: const TextStyle(color: _text)),
+                        title: Text((hero['name'] as String?) ?? 'Hero', style: TextStyle(color: context.colors.text)),
                         subtitle: Text(
                           distanceKm != null
                               ? '${hero['vehicleType'] ?? 'bike'} • ${distanceKm.toStringAsFixed(1)}km away'
                               : '${hero['vehicleType'] ?? 'bike'}',
-                          style: const TextStyle(color: _muted, fontSize: 11),
+                          style: TextStyle(color: context.colors.mutedText, fontSize: 11),
                         ),
                         // NEW (per Nizam's request — "name ku pakkathula
                         // call button irukanum, atha thotta antha hero
@@ -680,7 +673,7 @@ class _AdminHeroDispatchScreenState extends State<AdminHeroDispatchScreen>
                     );
                   },
                 ),
-          if (_onlineHeroes.isEmpty) const Center(child: Text('Loading heroes...', style: TextStyle(color: _muted))) else Container(
+          if (_onlineHeroes.isEmpty) Center(child: Text('Loading heroes...', style: TextStyle(color: context.colors.mutedText))) else Container(
                   margin: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),

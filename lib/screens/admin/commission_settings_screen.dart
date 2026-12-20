@@ -23,6 +23,9 @@ class CommissionSettingsScreen extends StatefulWidget {
 class _CommissionSettingsScreenState extends State<CommissionSettingsScreen> {
   final PlatformSettingsService _settingsService = PlatformSettingsService();
 
+  Color get _accent => Theme.of(context).colorScheme.primary;
+  Color get _onSurface => Theme.of(context).colorScheme.onSurface;
+
   bool _isLoading = true;
   bool _isSaving = false;
   String? _error;
@@ -356,8 +359,8 @@ class _CommissionSettingsScreenState extends State<CommissionSettingsScreen> {
           'Commission & Fee Settings',
           style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF1A1A2E),
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        foregroundColor: _onSurface,
         actions: [
           // Revenue Master Plan: entry point to the Hero Wallet recharge
           // post-verify queue, per Nizam's instruction. Placed here
@@ -420,7 +423,7 @@ class _CommissionSettingsScreenState extends State<CommissionSettingsScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Icon(icon, color: const Color(0xFF16213E)),
+          Icon(icon, color: _accent),
           const SizedBox(width: 8),
           // FIX (UI standardization, Aug 11 2026): section headers are
           // 16sp app-wide, distinct from 18sp app-bar titles.
@@ -429,7 +432,7 @@ class _CommissionSettingsScreenState extends State<CommissionSettingsScreen> {
             style: GoogleFonts.outfit(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFF16213E),
+              color: _onSurface,
             ),
           ),
         ],
@@ -481,7 +484,7 @@ class _CommissionSettingsScreenState extends State<CommissionSettingsScreen> {
                 style: GoogleFonts.outfit(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF16213E),
+                  color: _onSurface,
                 ),
               ),
             ),
@@ -796,8 +799,8 @@ class _CommissionSettingsScreenState extends State<CommissionSettingsScreen> {
                 : const Icon(Icons.save),
             label: Text(_isSaving ? 'Saving...' : 'Save Settings'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF16213E),
-              foregroundColor: Colors.white,
+              backgroundColor: _accent,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),
           ),

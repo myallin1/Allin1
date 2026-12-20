@@ -19,14 +19,8 @@ import '../../models/service_request_model.dart';
 import '../../utils/service_request_labels.dart';
 import '../../widgets/manual_refresh_header.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF0D0D18);
-const Color _card = Color(0xFF141420);
 const Color _pink = Color(0xFFFF4FA3);
 const Color _gold = Color(0xFFF5C542);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x267B6FE0);
 
 const List<String> _kFoodOrderRequestTypes = ['custom_food_order', 'catalog_food_order'];
 
@@ -88,12 +82,15 @@ class _AdminFoodOrdersScreenState extends State<AdminFoodOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: theme.colorScheme.surface,
         elevation: 0,
-        title: Text('Food Orders', style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600)),
+        title: Text('Food Orders', style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w600)),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -104,24 +101,24 @@ class _AdminFoodOrdersScreenState extends State<AdminFoodOrdersScreen> {
               lastSyncedAt: _syncedAt,
               loading: _loading,
               onRefresh: _fetch,
-              textColor: _muted,
+              textColor: muted,
             ),
             const SizedBox(height: 12),
             Text(
               '${_orders.length} order(s) loaded (Food Genie + shop menu orders combined)',
-              style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+               style: GoogleFonts.outfit(color: muted, fontSize: 12),
             ),
             const SizedBox(height: 12),
             Expanded(
               child: _loading && _orders.isEmpty
-                  ? const Center(child: CircularProgressIndicator(color: _pink))
+                           ? const Center(child: CircularProgressIndicator(color: _pink))
                   : _orders.isEmpty
                       ? Center(
-                          child: Text('No food orders yet.', style: GoogleFonts.outfit(color: _muted, fontSize: 13)),
+                           child: Text('No food orders yet.', style: GoogleFonts.outfit(color: muted, fontSize: 13)),
                         )
                       : ListView.builder(
                           itemCount: _orders.length,
-                          itemBuilder: (context, i) => _orderTile(_orders[i]),
+                           itemBuilder: (context, i) => _orderTile(context, _orders[i]),
                         ),
             ),
           ],
@@ -130,7 +127,10 @@ class _AdminFoodOrdersScreenState extends State<AdminFoodOrdersScreen> {
     );
   }
 
-  Widget _orderTile(ServiceRequestModel request) {
+  Widget _orderTile(BuildContext context, ServiceRequestModel request) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     final requestType = request.requestType.isNotEmpty ? request.requestType : 'custom_food_order';
     final details = request.rawDetails;
     final status = request.status.isNotEmpty ? request.status : 'pending';
@@ -145,7 +145,7 @@ class _AdminFoodOrdersScreenState extends State<AdminFoodOrdersScreen> {
           ? details['sellerName'] as String
           : 'Shop order';
       final items = (details['items'] as List<dynamic>?) ?? [];
-      itemsLabel = items.whereType<Map>().map((it) => '${it['quantity'] ?? 1} × ${it['name'] ?? 'Item'}').join(', ');
+      itemsLabel = items.whereType<Map<dynamic, dynamic>>().map((it) => '${it['quantity'] ?? 1} × ${it['name'] ?? 'Item'}').join(', ');
     } else {
       final shop = (details['restaurantOrPreference'] as String?)?.trim();
       shopLabel = (shop != null && shop.isNotEmpty) ? shop : 'Custom food order';
@@ -155,7 +155,7 @@ class _AdminFoodOrdersScreenState extends State<AdminFoodOrdersScreen> {
       final itemsRaw = details['items'];
       if (itemsRaw is List) {
         itemsLabel = itemsRaw
-            .whereType<Map>()
+            .whereType<Map<dynamic, dynamic>>()
             .map((it) => '${it['qty'] ?? 1} × ${it['name'] ?? 'Item'}')
             .join(', ');
       } else {
@@ -167,9 +167,9 @@ class _AdminFoodOrdersScreenState extends State<AdminFoodOrdersScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
+         border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,7 +179,7 @@ class _AdminFoodOrdersScreenState extends State<AdminFoodOrdersScreen> {
             children: [
               Expanded(
                 child: Text(shopLabel,
-                    style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 14),
+                     style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w700, fontSize: 14),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,),
               ),
@@ -194,10 +194,10 @@ class _AdminFoodOrdersScreenState extends State<AdminFoodOrdersScreen> {
             ],
           ),
           const SizedBox(height: 4),
-          Text('Customer: $customerName', style: GoogleFonts.outfit(color: _muted, fontSize: 11.5)),
+           Text('Customer: $customerName', style: GoogleFonts.outfit(color: muted, fontSize: 11.5)),
           if (itemsLabel.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(itemsLabel, style: GoogleFonts.outfit(color: _muted, fontSize: 12), maxLines: 2, overflow: TextOverflow.ellipsis),
+             Text(itemsLabel, style: GoogleFonts.outfit(color: muted, fontSize: 12), maxLines: 2, overflow: TextOverflow.ellipsis),
           ],
           const SizedBox(height: 6),
           Text(

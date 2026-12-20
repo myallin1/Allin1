@@ -23,13 +23,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _card = Color(0xFF1A1A2E);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _amber = Color(0xFFFFB300);
 const Color _green = Color(0xFF00C853);
-const Color _border = Color(0xFF2A2A40);
 
 class AdminCallServicesScreen extends StatelessWidget {
   const AdminCallServicesScreen({super.key});
@@ -58,15 +53,19 @@ class AdminCallServicesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: text),
         title: Text(
           'Call Services',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 16),
+          style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w700, fontSize: 16),
         ),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -79,7 +78,7 @@ class AdminCallServicesScreen extends StatelessWidget {
           if (snapshot.hasError) {
             return Center(
               child: Text('Could not load call services.',
-                  style: GoogleFonts.outfit(color: _muted),),
+                  style: GoogleFonts.outfit(color: muted),),
             );
           }
           if (!snapshot.hasData) {
@@ -95,7 +94,7 @@ class AdminCallServicesScreen extends StatelessWidget {
                   'fills in on its own whenever Chitti acts on something '
                   'during an in-app call.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.outfit(color: _muted, fontSize: 12.5, height: 1.4),
+                  style: GoogleFonts.outfit(color: muted, fontSize: 12.5, height: 1.4),
                 ),
               ),
             );
@@ -118,6 +117,11 @@ class _CallCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final text = colors.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
     final data = doc.data();
     final status = (data['status'] as String?) ?? 'new';
     final name = (data['customerName'] as String?)?.trim();
@@ -136,10 +140,12 @@ class _CallCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: _card,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: status == 'new' ? _amber.withValues(alpha: 0.4) : _border,
+          color: status == 'new'
+              ? _amber.withValues(alpha: 0.4)
+              : theme.dividerColor,
         ),
       ),
       child: Padding(
@@ -153,7 +159,7 @@ class _CallCard extends StatelessWidget {
                   child: Text(
                     (name?.isNotEmpty ?? false) ? name! : (phone ?? 'Unknown caller'),
                     style: GoogleFonts.outfit(
-                      color: _text,
+                      color: text,
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
                     ),
@@ -182,7 +188,7 @@ class _CallCard extends StatelessWidget {
             if (endedAt != null) ...[
               const SizedBox(height: 2),
               Text(_ago(endedAt),
-                  style: GoogleFonts.outfit(color: _muted, fontSize: 11),),
+                  style: GoogleFonts.outfit(color: muted, fontSize: 11),),
             ],
             const SizedBox(height: 10),
             for (final intent in intents) _IntentLine(intent: intent),
@@ -195,7 +201,7 @@ class _CallCard extends StatelessWidget {
                     TextButton(
                       onPressed: () => doc.reference.update({'status': 'seen'}),
                       child: Text('Mark seen',
-                          style: GoogleFonts.outfit(color: _muted, fontSize: 12),),
+                          style: GoogleFonts.outfit(color: muted, fontSize: 12),),
                     ),
                   TextButton(
                     onPressed: () => doc.reference.update({'status': 'resolved'}),
@@ -228,6 +234,10 @@ class _IntentLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
     final actionType = (intent['actionType'] as String?) ?? 'unknown';
     final detail = intent['detail'] as Map<String, dynamic>? ?? const {};
     // A short, human-readable rendering of whatever arguments the tool
@@ -256,7 +266,7 @@ class _IntentLine extends StatelessWidget {
                 Text(
                   actionType.replaceAll('_', ' '),
                   style: GoogleFonts.outfit(
-                    color: _text,
+                    color: text,
                     fontWeight: FontWeight.w700,
                     fontSize: 12.5,
                   ),
@@ -264,7 +274,7 @@ class _IntentLine extends StatelessWidget {
                 if (detailText.isNotEmpty)
                   Text(
                     detailText,
-                    style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+                    style: GoogleFonts.outfit(color: muted, fontSize: 11),
                   ),
               ],
             ),
@@ -282,11 +292,14 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.color ??
+        theme.colorScheme.onSurface.withValues(alpha: 0.7);
     final (color, label) = switch (status) {
       'new' => (_amber, 'New'),
-      'seen' => (_muted, 'Seen'),
+      'seen' => (muted, 'Seen'),
       'resolved' => (_green, 'Resolved'),
-      _ => (_muted, status),
+      _ => (muted, status),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

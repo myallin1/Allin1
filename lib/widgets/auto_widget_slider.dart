@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'on_screen.dart';
 
 class AutoWidgetSlider extends StatefulWidget {
   final List<Widget> children;
@@ -30,11 +31,15 @@ class _AutoWidgetSliderState extends State<AutoWidgetSlider> {
 
   void _startTimer() {
     _timer = Timer.periodic(widget.duration, (timer) {
-      if (mounted && widget.children.isNotEmpty) {
-        setState(() {
-          _currentIndex = (_currentIndex + 1) % widget.children.length;
-        });
-      }
+      // Skip the setState entirely when this tile is scrolled out of the
+      // viewport or sits in a muted (inactive) tab — see on_screen.dart.
+      // The dashboard builds ~71 of these at once, so an unguarded tick
+      // here is what made the home screen feel heavy.
+      if (!mounted || widget.children.isEmpty) return;
+      if (!widgetIsOnScreen(context)) return;
+      setState(() {
+        _currentIndex = (_currentIndex + 1) % widget.children.length;
+      });
     });
   }
 

@@ -28,13 +28,16 @@ import 'package:share_plus/share_plus.dart';
 import '../../services/firestore_usage_tracking.dart';
 import '../../services/guru_admin_api_service.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _card = Color(0xFF141420);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x267B6FE0);
 const Color _purple = Color(0xFFB21FFF);
 const Color _green = Color(0xFF4ADE80);
+
+extension _ChittiConversationsTheme on BuildContext {
+  Color get conversationsBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get conversationsSurface => Theme.of(this).cardColor;
+  Color get conversationsText => Theme.of(this).colorScheme.onSurface;
+  Color get conversationsMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+  Color get conversationsBorder => Theme.of(this).colorScheme.outlineVariant;
+}
 
 class ChittiConversationsScreen extends StatelessWidget {
   const ChittiConversationsScreen({super.key});
@@ -42,14 +45,17 @@ class ChittiConversationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.conversationsBackground,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.conversationsBackground,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.conversationsText),
         title: Text(
           'Call Conversations',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 16),
+          style: GoogleFonts.outfit(
+              color: context.conversationsText,
+              fontWeight: FontWeight.w700,
+              fontSize: 16,),
         ),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -66,7 +72,8 @@ class ChittiConversationsScreen extends StatelessWidget {
                 child: Text(
                   'Could not load conversations:\n${snap.error}',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                  style: GoogleFonts.outfit(
+                      color: context.conversationsMuted, fontSize: 12),
                 ),
               ),
             );
@@ -83,7 +90,10 @@ class ChittiConversationsScreen extends StatelessWidget {
                   'No screened calls yet.\n\nOnce Chitti answers a call, what was said '
                   'appears here with a short summary.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.outfit(color: _muted, fontSize: 13, height: 1.4),
+                  style: GoogleFonts.outfit(
+                      color: context.conversationsMuted,
+                      fontSize: 13,
+                      height: 1.4,),
                 ),
               ),
             );
@@ -206,9 +216,9 @@ class _ConversationCardState extends State<_ConversationCard> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.conversationsSurface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.conversationsBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,7 +239,7 @@ class _ConversationCardState extends State<_ConversationCard> {
                         child: Text(
                           caller,
                           style: GoogleFonts.outfit(
-                            color: _text,
+                            color: context.conversationsText,
                             fontWeight: FontWeight.w700,
                             fontSize: 13.5,
                           ),
@@ -242,7 +252,7 @@ class _ConversationCardState extends State<_ConversationCard> {
                         ),
                       Icon(
                         _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                        color: _muted,
+                        color: context.conversationsMuted,
                         size: 20,
                       ),
                     ],
@@ -252,7 +262,8 @@ class _ConversationCardState extends State<_ConversationCard> {
                       padding: const EdgeInsets.only(top: 2, left: 23),
                       child: Text(
                         _formatWhen(ts),
-                        style: GoogleFonts.outfit(color: _muted, fontSize: 10.5),
+                        style: GoogleFonts.outfit(
+                            color: context.conversationsMuted, fontSize: 10.5,),
                       ),
                     ),
                   if (headline.isNotEmpty)
@@ -260,7 +271,10 @@ class _ConversationCardState extends State<_ConversationCard> {
                       padding: const EdgeInsets.only(top: 8, left: 23),
                       child: Text(
                         headline,
-                        style: GoogleFonts.outfit(color: _text, fontSize: 12.5, height: 1.35),
+                        style: GoogleFonts.outfit(
+                            color: context.conversationsText,
+                            fontSize: 12.5,
+                            height: 1.35,),
                       ),
                     ),
                 ],
@@ -268,7 +282,7 @@ class _ConversationCardState extends State<_ConversationCard> {
             ),
           ),
           if (_expanded) ...[
-            const Divider(color: _border, height: 1),
+            Divider(color: context.conversationsBorder, height: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               child: Column(
@@ -277,7 +291,7 @@ class _ConversationCardState extends State<_ConversationCard> {
                   Text(
                     'WHAT WAS SAID',
                     style: GoogleFonts.outfit(
-                      color: _muted,
+                      color: context.conversationsMuted,
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1,
@@ -288,7 +302,10 @@ class _ConversationCardState extends State<_ConversationCard> {
                     Text(
                       'Chitti greeted the caller, but nothing the caller said was '
                       'captured on this call.',
-                      style: GoogleFonts.outfit(color: _muted, fontSize: 12, height: 1.4),
+                      style: GoogleFonts.outfit(
+                          color: context.conversationsMuted,
+                          fontSize: 12,
+                          height: 1.4,),
                     )
                   else
                     ...body.split('\n').where((l) => l.trim().isNotEmpty).map(_speechLine),
@@ -318,7 +335,10 @@ class _ConversationCardState extends State<_ConversationCard> {
                   Text(
                     'FOLLOW-UP',
                     style: GoogleFonts.outfit(
-                      color: _muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1,
+                      color: context.conversationsMuted,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -334,19 +354,24 @@ class _ConversationCardState extends State<_ConversationCard> {
                       ),
                       child: Text(
                         (d['followupPlan'] as String).trim(),
-                        style: GoogleFonts.outfit(color: _text, fontSize: 12, height: 1.4),
+                        style: GoogleFonts.outfit(
+                            color: context.conversationsText,
+                            fontSize: 12,
+                            height: 1.4,),
                       ),
                     ),
                   TextField(
                     controller: _noteCtrl,
                     minLines: 2,
                     maxLines: 4,
-                    style: const TextStyle(color: _text, fontSize: 12.5),
+                    style: TextStyle(
+                        color: context.conversationsText, fontSize: 12.5,),
                     decoration: InputDecoration(
                       hintText: 'What did the customer say? (your note after listening)',
-                      hintStyle: const TextStyle(color: _muted, fontSize: 12),
+                      hintStyle: TextStyle(
+                          color: context.conversationsMuted, fontSize: 12,),
                       filled: true,
-                      fillColor: _bg,
+                      fillColor: context.conversationsBackground,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     ),
                   ),
@@ -426,7 +451,10 @@ class _ConversationCardState extends State<_ConversationCard> {
             ),
           Text(
             body,
-            style: GoogleFonts.outfit(color: _text, fontSize: 12.5, height: 1.4),
+            style: GoogleFonts.outfit(
+                color: context.conversationsText,
+                fontSize: 12.5,
+                height: 1.4,),
           ),
         ],
       ),
@@ -446,17 +474,19 @@ class _ConversationCardState extends State<_ConversationCard> {
       },
       child: Row(
         children: [
-          const Icon(Icons.folder_open_rounded, color: _muted, size: 13),
+          Icon(Icons.folder_open_rounded,
+              color: context.conversationsMuted, size: 13),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
               '$label: ${path.split('/').last}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.outfit(color: _muted, fontSize: 10.5),
+              style: GoogleFonts.outfit(
+                  color: context.conversationsMuted, fontSize: 10.5,),
             ),
           ),
-          const Icon(Icons.copy_rounded, color: _muted, size: 12),
+          Icon(Icons.copy_rounded, color: context.conversationsMuted, size: 12),
         ],
       ),
     );

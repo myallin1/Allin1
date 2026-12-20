@@ -33,8 +33,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../config/app_variant.dart';
 import '../../services/chitti/chitti_enquiry_service.dart';
+import '../../services/theme_context_extensions.dart';
 
 /// The two looks this screen has to live in.
 @immutable
@@ -48,26 +48,6 @@ class _Palette {
     required this.border,
     required this.accent,
   });
-
-  factory _Palette.of(String variant) => variant == 'seller'
-      ? const _Palette(
-          bg: Color(0xFFF7FAF8),
-          surface: Color(0xFFFFFFFF),
-          card: Color(0xFFFFFFFF),
-          text: Color(0xFF1A1A1A),
-          muted: Color(0xFF6B7280),
-          border: Color(0x14000000),
-          accent: Color(0xFF11998E),
-        )
-      : const _Palette(
-          bg: Color(0xFF0A0A1A),
-          surface: Color(0xFF12121E),
-          card: Color(0xFF1A1A2E),
-          text: Color(0xFFEEEEF5),
-          muted: Color(0xFF7777A0),
-          border: Color(0x1AFFFFFF),
-          accent: Color(0xFF11998E),
-        );
 
   final Color bg;
   final Color surface;
@@ -101,7 +81,16 @@ class _ChittiEnquiriesScreenState extends State<ChittiEnquiriesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = _Palette.of(currentAppVariant);
+    final colors = context.colors;
+    final p = _Palette(
+      bg: colors.background,
+      surface: colors.surface,
+      card: colors.elevatedSurface,
+      text: colors.text,
+      muted: colors.mutedText,
+      border: colors.border,
+      accent: colors.accent,
+    );
 
     return Scaffold(
       backgroundColor: p.bg,

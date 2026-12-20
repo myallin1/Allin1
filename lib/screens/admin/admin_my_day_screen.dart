@@ -30,10 +30,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/chitti/chitti_commitment_alarms.dart';
 import '../../services/chitti/chitti_commitment_service.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _card = Color(0xFF16162A);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _purple = Color(0xFFB21FFF);
 const Color _green = Color(0xFF4ADE80);
 const Color _amber = Color(0xFFFFB020);
@@ -47,6 +43,11 @@ class AdminMyDayScreen extends StatefulWidget {
 
 class _AdminMyDayScreenState extends State<AdminMyDayScreen> {
   final _service = ChittiCommitmentService.instance;
+
+  Color get _bg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _card => Theme.of(context).cardColor;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
 
   @override
   void initState() {
@@ -84,7 +85,7 @@ class _AdminMyDayScreenState extends State<AdminMyDayScreen> {
       appBar: AppBar(
         backgroundColor: _bg,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+         iconTheme: IconThemeData(color: _text),
         title: Text('My Day',
             style: GoogleFonts.outfit(
                 color: _text, fontWeight: FontWeight.w700, fontSize: 16,),),
@@ -132,7 +133,7 @@ class _AdminMyDayScreenState extends State<AdminMyDayScreen> {
         padding: const EdgeInsets.only(top: 60),
         child: Column(
           children: [
-            const Icon(Icons.check_circle_outline_rounded,
+             Icon(Icons.check_circle_outline_rounded,
                 color: _muted, size: 40,),
             const SizedBox(height: 12),
             Text('Nothing on the list.',
@@ -182,7 +183,7 @@ class _AdminMyDayScreenState extends State<AdminMyDayScreen> {
             InkWell(
               onTap: () => _service.markDone(c.id),
               customBorder: const CircleBorder(),
-              child: const Padding(
+               child: Padding(
                 padding: EdgeInsets.all(4),
                 child: Icon(Icons.radio_button_unchecked_rounded,
                     color: _muted, size: 22,),
@@ -223,7 +224,7 @@ class _AdminMyDayScreenState extends State<AdminMyDayScreen> {
             ),
             PopupMenuButton<String>(
               color: _card,
-              icon: const Icon(Icons.more_vert_rounded, color: _muted, size: 19),
+               icon: Icon(Icons.more_vert_rounded, color: _muted, size: 19),
               onSelected: (v) {
                 switch (v) {
                   case 'later':

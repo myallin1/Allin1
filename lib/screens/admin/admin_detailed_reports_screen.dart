@@ -19,38 +19,35 @@ import 'admin_db_usage_screen.dart';
 import 'admin_location_demand_screen.dart';
 import 'admin_usage_billing_screen.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF0D0D18);
-const Color _card = Color(0xFF141420);
 const Color _pink = Color(0xFFFF4FA3);
 const Color _gold = Color(0xFFF5C542);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x267B6FE0);
 const Color _warn = Color(0xFFFF5252);
 
 class AdminDetailedReportsScreen extends StatelessWidget {
   const AdminDetailedReportsScreen({super.key});
 
   Future<bool> _confirmDeepRead(BuildContext context, String reportName, String detail) async {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     final result = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _card,
+        backgroundColor: theme.colorScheme.surface,
         icon: const Icon(Icons.warning_amber_rounded, color: _warn, size: 32),
         title: Text(
           'Deep Database Read',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700),
+          style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w700),
         ),
         content: Text(
           '$reportName $detail\n\nOnly continue if you genuinely need this data right now — '
           'opening it uses Firestore reads.',
-          style: GoogleFonts.outfit(color: _muted, fontSize: 13),
+          style: GoogleFonts.outfit(color: muted, fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: GoogleFonts.outfit(color: _muted)),
+            child: Text('Cancel', style: GoogleFonts.outfit(color: muted)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -77,14 +74,17 @@ class AdminDetailedReportsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: theme.colorScheme.surface,
         elevation: 0,
         title: Text(
           'DB & Detailed Report',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600),
+          style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w600),
         ),
       ),
       body: ListView(
@@ -94,7 +94,7 @@ class AdminDetailedReportsScreen extends StatelessWidget {
             'These reports read a larger amount of data than the usual '
             'screens — each one asks you to confirm before it actually '
             'reads anything, so app usage stays light unless you really need one.',
-            style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+            style: GoogleFonts.outfit(color: muted, fontSize: 12),
           ),
           const SizedBox(height: 16),
           _reportTile(
@@ -151,15 +151,18 @@ class AdminDetailedReportsScreen extends StatelessWidget {
     required String subtitle,
     required VoidCallback onTap,
   }) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          color: _card,
+          color: theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _border),
+          border: Border.all(color: theme.dividerColor),
         ),
         child: Row(
           children: [
@@ -171,14 +174,14 @@ class AdminDetailedReportsScreen extends StatelessWidget {
                 children: [
                   Text(label,
                       style: GoogleFonts.outfit(
-                          color: _text, fontSize: 14, fontWeight: FontWeight.w700,),),
+                          color: text, fontSize: 14, fontWeight: FontWeight.w700,),),
                   const SizedBox(height: 2),
                   Text(subtitle,
-                      style: GoogleFonts.outfit(color: _muted, fontSize: 11),),
+                      style: GoogleFonts.outfit(color: muted, fontSize: 11),),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: _muted, size: 18),
+            Icon(Icons.chevron_right_rounded, color: muted, size: 18),
           ],
         ),
       ),

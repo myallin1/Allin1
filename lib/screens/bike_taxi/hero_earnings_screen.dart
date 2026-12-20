@@ -39,13 +39,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/hero_wallet_service.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/admin/cached_analytics_view.dart';
 
-const Color _bg = Color(0xFFFFF7FB);
-const Color _card = Colors.white;
-const Color _pink = Color(0xFFFF4FA3);
-const Color _text = Color(0xFF1A1A2E);
-const Color _muted = Color(0xFF8F5A78);
 const Color _green = Color(0xFF00C853);
 // Deductions / negative net (Aug 17 2026 earnings-summary fix).
 const Color _red = Color(0xFFFF5252);
@@ -143,8 +139,10 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
     return {'earnings': earnings, 'sessions': sessions};
   }
 
-  List<Map<String, dynamic>> _rowsOf(raw) =>
-      (raw as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  List<Map<String, dynamic>> _rowsOf(Object? raw) =>
+      ((raw as List?) ?? const <dynamic>[])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
 
   /// Coerce a cached numeric field to double WITHOUT asserting its type.
   ///
@@ -155,7 +153,7 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
   /// double are distinct and the cast throws — meaning this screen could
   /// be correct in the PWA and broken in the installed app from the same
   /// source line. Handles num, numeric String, and null.
-  static double _amountOf(value) {
+  static double _amountOf(Object? value) {
     if (value is num) return value.toDouble();
     if (value is String) return double.tryParse(value) ?? 0;
     return 0;
@@ -164,15 +162,15 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.background,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text(
           'Earnings & Online Time',
           style: GoogleFonts.outfit(
-            color: _text,
+            color: context.colors.appBarForeground,
             fontWeight: FontWeight.w800,
             fontSize: 18,
           ),
@@ -191,14 +189,14 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
         extraActions: [_buildDateControls()],
         builder: (context, data) {
           final earnings =
-              _rowsOf(data['earnings'] ?? const []).where((r) {
+              _rowsOf(data['earnings'] ?? const <dynamic>[]).where((r) {
             final ms = r['timestampMs'] as int?;
             if (ms == null) return false;
             final t = DateTime.fromMillisecondsSinceEpoch(ms);
             return !t.isBefore(_window.from) && t.isBefore(_window.to);
           }).toList();
           final sessions =
-              _rowsOf(data['sessions'] ?? const []).where((r) {
+              _rowsOf(data['sessions'] ?? const <dynamic>[]).where((r) {
             final ms = r['startedAtMs'] as int?;
             if (ms == null) return false;
             final t = DateTime.fromMillisecondsSinceEpoch(ms);
@@ -267,7 +265,7 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
                     child: _statCard(
                       label: 'Online Time',
                       value: _fmtDuration(totalOnlineMinutes),
-                      color: _pink,
+                      color: context.colors.accent,
                       icon: Icons.timer_rounded,
                     ),
                   ),
@@ -307,14 +305,14 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
                   'Tap Fetch once to reload from the server — if it stays '
                   'like this, report it.',
                   style: GoogleFonts.outfit(
-                      color: _muted, fontSize: 11.5, height: 1.4,),
+                      color: context.colors.mutedText, fontSize: 11.5, height: 1.4,),
                 ),
               ],
               const SizedBox(height: 14),
               Text(
                 'RECENT EARNINGS (${earnings.length})',
                 style: GoogleFonts.outfit(
-                  color: _muted,
+                  color: context.colors.mutedText,
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.1,
@@ -323,7 +321,7 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
               const SizedBox(height: 8),
               if (earnings.isEmpty)
                 Text('Nothing in this window.',
-                    style: GoogleFonts.outfit(color: _muted, fontSize: 12),)
+                    style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12),)
               else
                 for (final r in earnings.take(50)) _earningRow(r),
             ],
@@ -350,7 +348,7 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
@@ -362,14 +360,14 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
           Text(
             value,
             style: GoogleFonts.outfit(
-              color: _text,
+              color: context.colors.text,
               fontSize: 20,
               fontWeight: FontWeight.w900,
             ),
           ),
           Text(
             label,
-            style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+            style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11),
           ),
         ],
       ),
@@ -392,24 +390,24 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: _pink.withValues(alpha: 0.12)),
+        border: Border.all(color: context.colors.accent.withValues(alpha: 0.12)),
       ),
       child: Row(
         children: [
           Expanded(
             child: Text(
               positive ? 'Ride/task earning' : 'Wallet debit',
-              style: GoogleFonts.outfit(color: _text, fontSize: 12.5),
+              style: GoogleFonts.outfit(color: context.colors.text, fontSize: 12.5),
             ),
           ),
-          Text(when, style: GoogleFonts.outfit(color: _muted, fontSize: 11)),
+          Text(when, style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11)),
           const SizedBox(width: 10),
           Text(
             '${positive ? '+' : ''}₹${amount.toStringAsFixed(2)}',
             style: GoogleFonts.outfit(
-              color: positive ? _green : _muted,
+              color: positive ? _green : context.colors.mutedText,
               fontWeight: FontWeight.w800,
               fontSize: 12.5,
             ),
@@ -438,7 +436,7 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
         const SizedBox(height: 8),
         Text(
           'Showing: $_windowLabel',
-          style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),
+          style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11.5),
         ),
       ],
     );
@@ -454,16 +452,16 @@ class _HeroEarningsScreenState extends State<HeroEarningsScreen> {
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: selected ? _pink : _card,
+            color: selected ? context.colors.accent : context.colors.surface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? _pink : _muted.withValues(alpha: 0.3),
+              color: selected ? context.colors.accent : context.colors.mutedText.withValues(alpha: 0.3),
             ),
           ),
           child: Text(
             label,
             style: GoogleFonts.outfit(
-              color: selected ? Colors.white : _muted,
+              color: selected ? context.colors.appBarForeground : context.colors.mutedText,
               fontWeight: FontWeight.w700,
               fontSize: 12.5,
             ),

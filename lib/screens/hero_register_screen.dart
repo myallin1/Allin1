@@ -27,6 +27,7 @@ import '../services/cloudinary_upload_service.dart';
 import '../services/hero_onboarding_cache.dart';
 import '../services/hero_payment_qr_service.dart';
 import '../services/localization_service.dart';
+import '../services/theme_context_extensions.dart';
 import '../services/location_service.dart';
 import '../widgets/hero_qr_pick_crop.dart';
 import '../widgets/tutorial_videos_section.dart';
@@ -45,14 +46,14 @@ import 'selfie_capture_screen.dart';
 // that Google-login heroes saw first. Nizam asked for a single merged
 // form using the light theme he liked — repainted the palette below,
 // widget structure/logic unchanged.
-const Color _bg    = Color(0xFFFFF6FA);
-const Color _card  = Color(0xFFFFEAF3);
+const Color _bg = Color(0xFFFFF6FA);
+const Color _card = Color(0xFFFFEAF3);
 const Color _green = Color(0xFF00A84A);
-const Color _gold  = Color(0xFFB8860B);
+const Color _gold = Color(0xFFB8860B);
 const Color _njPink = Color(0xFFFF4FA3); // NJ TECH brand pink
-const Color _text  = Color(0xFF201A22);
+const Color _text = Color(0xFF201A22);
 const Color _muted = Color(0xFF8C7A88);
-const Color _red   = Color(0xFFE0245E);
+const Color _red = Color(0xFFE0245E);
 
 /// Result of the concurrent document-upload pass — carries both the
 /// successful URLs and a human-readable list of anything that failed,
@@ -203,14 +204,14 @@ class HeroRegisterScreen extends StatefulWidget {
 }
 
 class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
-  final _nameController        = TextEditingController();
-  final _phoneController       = TextEditingController();
-  final _dobController         = TextEditingController(); // T1: D.O.B
-  final _addressController     = TextEditingController(); // T1: Address
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _dobController = TextEditingController(); // T1: D.O.B
+  final _addressController = TextEditingController(); // T1: Address
   final _licenseNumberController = TextEditingController();
   final _vehicleNumberController = TextEditingController();
-  final _aadhaarController     = TextEditingController(); // T1: Aadhaar No
-  final _panController         = TextEditingController(); // T1: PAN No
+  final _aadhaarController = TextEditingController(); // T1: Aadhaar No
+  final _panController = TextEditingController(); // T1: PAN No
   // FIX: Nizam wants heroes to state which Erode-area locality they want
   // to work in, using free-text keywords (e.g. "Perundurai, Bhavani Road")
   // so admin can see where hero coverage clusters vs. where customer
@@ -241,7 +242,10 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
       if (position == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not get your location. Pick your city manually instead.'), backgroundColor: _red),
+            const SnackBar(
+                content: Text(
+                    'Could not get your location. Pick your city manually instead.'),
+                backgroundColor: _red),
           );
           await _pickCityManually();
         }
@@ -250,17 +254,9 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
       final cityName = await LocationService().getCityFromCoordinates(
         LatLng(position.latitude, position.longitude),
       );
-      final matched = cityName == null
-          ? null
-          : (() {
-              final normalized = cityName.trim().toLowerCase();
-              for (final c in kSupportedCities) {
-                if (normalized.contains(c.slug) || c.slug.contains(normalized)) return c.slug;
-              }
-              return null;
-            })();
+      final matched = citySlugFromName(cityName);
       if (mounted) {
-        setState(() => _selectedCity = matched ?? kDefaultCity);
+        setState(() => _selectedCity = matched);
         _scheduleDraftSave();
       }
     } finally {
@@ -288,13 +284,16 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
               const SizedBox(height: 12),
               Text(
                 'Select your city',
-                style: GoogleFonts.outfit(color: _text, fontSize: 15, fontWeight: FontWeight.w700),
+                style: GoogleFonts.outfit(
+                    color: _text, fontSize: 15, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               ...kSupportedCities.map(
                 (c) => ListTile(
                   title: Text(c.label, style: GoogleFonts.outfit(color: _text)),
-                  trailing: _selectedCity == c.slug ? const Icon(Icons.check_circle_rounded, color: _njPink) : null,
+                  trailing: _selectedCity == c.slug
+                      ? const Icon(Icons.check_circle_rounded, color: _njPink)
+                      : null,
                   onTap: () => Navigator.pop(sheetContext, c.slug),
                 ),
               ),
@@ -309,6 +308,7 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
       _scheduleDraftSave();
     }
   }
+
   String? _selectedVehicleType;
 
   /// Which half of the category picker is showing. Defaults to
@@ -479,7 +479,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
     if (_currentStep == 0 && _selectedCity == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please set your city first — tap the location button or "Choose city manually".'),
+          content: Text(
+              'Please set your city first — tap the location button or "Choose city manually".'),
         ),
       );
       return;
@@ -582,7 +583,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                child: Text('Back', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
+                child: Text('Back',
+                    style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
               ),
             ),
           if (_currentStep > 0 && !isLastStep) const SizedBox(width: 12),
@@ -598,7 +600,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                child: Text('Next', style: GoogleFonts.outfit(fontWeight: FontWeight.w800)),
+                child: Text('Next',
+                    style: GoogleFonts.outfit(fontWeight: FontWeight.w800)),
               ),
             ),
         ],
@@ -613,7 +616,7 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
   // hero_verification_pending.dart already has the real number
   // correctly filled in; reused here rather than guessing.
   static const String _adminWhatsApp = '919597879191';
-  static const String _adminPhone    = '+919597879191';
+  static const String _adminPhone = '+919597879191';
 
   // NEW (Aug 12 2026 — Nizam: "form submit agalaina data yellame close
   // agi again hero va front page ku kutitu varuthu, ithu too worst"):
@@ -713,7 +716,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
       _vehicleNumberController.text = (d['vehicleNumber'] as String?) ?? '';
       _aadhaarController.text = (d['aadhaar'] as String?) ?? '';
       _panController.text = (d['pan'] as String?) ?? '';
-      _preferredLocationController.text = (d['preferredLocation'] as String?) ?? '';
+      _preferredLocationController.text =
+          (d['preferredLocation'] as String?) ?? '';
       if (!mounted) return;
       setState(() {
         _selectedCity = d['city'] as String?;
@@ -721,7 +725,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
         // Reopen the picker on the half the saved category lives in, so
         // a half-finished electrician application doesn't come back
         // showing the vehicle list with nothing selected.
-        _heroKind = _categoryFor(_selectedVehicleType)?.kind ?? _HeroKind.vehicle;
+        _heroKind =
+            _categoryFor(_selectedVehicleType)?.kind ?? _HeroKind.vehicle;
         _agreedEmergencyResponder = (d['agreed'] as bool?) ?? false;
       });
     } catch (e) {
@@ -915,7 +920,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not pick photo: $e'), backgroundColor: _red),
+        SnackBar(
+            content: Text('Could not pick photo: $e'), backgroundColor: _red),
       );
     }
   }
@@ -1033,28 +1039,30 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
     final urls = <String, String>{};
     final failures = <String>[];
 
-    await Future.wait(jobs.entries.map((entry) async {
-      final file = entry.value;
-      if (file == null || file.bytes == null) {
-        failures.add(_docLabels[entry.key] ?? entry.key);
-        return;
-      }
-      try {
-        final url = await CloudinaryUploadService().uploadImageBytes(
-          file.bytes!,
-          fileName: '${entry.key}_${file.name}',
-          folder: 'hero_documents/$uid',
-          // Higher than the 100KB default — these are ID/license
-          // documents admin must actually read to verify a hero, so a
-          // bit more room keeps printed text legible.
-          targetBytes: CloudinaryUploadService.kDocumentTargetBytes,
-        );
-        urls[entry.key] = url;
-      } catch (e) {
-        debugPrint('[HeroRegister] ${entry.key} upload failed: $e');
-        failures.add('${_docLabels[entry.key] ?? entry.key} ($e)');
-      }
-    }),);
+    await Future.wait(
+      jobs.entries.map((entry) async {
+        final file = entry.value;
+        if (file == null || file.bytes == null) {
+          failures.add(_docLabels[entry.key] ?? entry.key);
+          return;
+        }
+        try {
+          final url = await CloudinaryUploadService().uploadImageBytes(
+            file.bytes!,
+            fileName: '${entry.key}_${file.name}',
+            folder: 'hero_documents/$uid',
+            // Higher than the 100KB default — these are ID/license
+            // documents admin must actually read to verify a hero, so a
+            // bit more room keeps printed text legible.
+            targetBytes: CloudinaryUploadService.kDocumentTargetBytes,
+          );
+          urls[entry.key] = url;
+        } catch (e) {
+          debugPrint('[HeroRegister] ${entry.key} upload failed: $e');
+          failures.add('${_docLabels[entry.key] ?? entry.key} ($e)');
+        }
+      }),
+    );
 
     return _DocUploadResult(urls: urls, failures: failures);
   }
@@ -1065,8 +1073,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
     // all of them together — exactly the same "every field must pass"
     // gate as before, just distributed across the step keys instead of
     // one.
-    final firstInvalidStep = _allStepFormKeys
-        .indexWhere((k) => k.currentState?.validate() == false);
+    final firstInvalidStep =
+        _allStepFormKeys.indexWhere((k) => k.currentState?.validate() == false);
     if (firstInvalidStep != -1) {
       // FIX (Sep 21 2026 — re-audit): the old single-page form never
       // needed this — every field's red error text was already on
@@ -1118,7 +1126,10 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
     if (_selectedCity == null) {
       _goToStep(0);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please set your city first — tap the location button or "Choose city manually".'), backgroundColor: _red),
+        const SnackBar(
+            content: Text(
+                'Please set your city first — tap the location button or "Choose city manually".'),
+            backgroundColor: _red),
       );
       return;
     }
@@ -1176,7 +1187,7 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
         _setSubmitError(
           'Sign-in',
           'Sign-in was cancelled or blocked. Your details are saved — '
-          'just tap Submit again to retry.',
+              'just tap Submit again to retry.',
         );
         return;
       }
@@ -1214,8 +1225,7 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
       //
       // skills is the new list dispatch matches on. See
       // lib/config/hero_skill_catalog.dart for why it is a list.
-      final vehicleType =
-          isSkillHero ? kSkillWorkerVehicleType : categoryKey;
+      final vehicleType = isSkillHero ? kSkillWorkerVehicleType : categoryKey;
 
       // FIX (duplicate-hero prevention, P4): heroes/{uid} is keyed by
       // Firebase Auth uid, so the same person signing in via 2 different
@@ -1245,22 +1255,21 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
       // real hero being unable to sign up at all.
       if (enteredPhone.isNotEmpty) {
         try {
-        final existing = await FirebaseFirestore.instance
-            .collection('heroes')
-            .where('phone', isEqualTo: enteredPhone)
-            .limit(1)
-            .get();
-        final duplicate = existing.docs
-            .any((doc) => doc.id != user.uid);
-        if (duplicate) {
-          _setSubmitError(
-            'Contact Number',
-            'This phone number is already registered as a Hero. '
-            'Please log in with your existing account instead, or use a '
-            'different number.',
-          );
-          return;
-        }
+          final existing = await FirebaseFirestore.instance
+              .collection('heroes')
+              .where('phone', isEqualTo: enteredPhone)
+              .limit(1)
+              .get();
+          final duplicate = existing.docs.any((doc) => doc.id != user.uid);
+          if (duplicate) {
+            _setSubmitError(
+              'Contact Number',
+              'This phone number is already registered as a Hero. '
+                  'Please log in with your existing account instead, or use a '
+                  'different number.',
+            );
+            return;
+          }
         } catch (e) {
           // Check could not run — proceed rather than blocking a real
           // hero. See the comment above this block for the reasoning.
@@ -1268,198 +1277,206 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
         }
       }
 
-       // Upload the 3 mandatory doc photos + the live selfie.
-       // UPDATED (Aug 12 2026 — pre-build audit): documents and selfie
-       // now upload CONCURRENTLY (they were strictly sequential, so the
-       // hero waited for the sum of 4 compress+upload round trips). All
-       // 4 are independent, so Future.wait cuts the critical path
-       // dramatically.
-       if (mounted) {
-         setState(() => _submissionStatus = 'Processing and uploading your documents…');
-       }
-       final uploads = await Future.wait(<Future<Object>>[
-         _uploadPickedDocPhotos(user.uid),
-         _uploadSelfiePhoto(user.uid),
-       ]);
-       final docResult = uploads[0] as _DocUploadResult;
-       final docUrls = docResult.urls;
-       final selfieUrl = uploads[1] as Map<String, String>;
+      // Upload the 3 mandatory doc photos + the live selfie.
+      // UPDATED (Aug 12 2026 — pre-build audit): documents and selfie
+      // now upload CONCURRENTLY (they were strictly sequential, so the
+      // hero waited for the sum of 4 compress+upload round trips). All
+      // 4 are independent, so Future.wait cuts the critical path
+      // dramatically.
+      if (mounted) {
+        setState(() =>
+            _submissionStatus = 'Processing and uploading your documents…');
+      }
+      final uploads = await Future.wait(<Future<Object>>[
+        _uploadPickedDocPhotos(user.uid),
+        _uploadSelfiePhoto(user.uid),
+      ]);
+      final docResult = uploads[0] as _DocUploadResult;
+      final docUrls = docResult.urls;
+      final selfieUrl = uploads[1] as Map<String, String>;
 
-       // FIX (Aug 12 2026 — pre-build audit): previously ANY failed
-       // document upload was silently skipped and the registration
-       // committed anyway, putting a hero into Admin's approval queue
-       // with missing/absent proof photos and nobody aware of it. Since
-       // all 3 documents + the selfie are MANDATORY by policy (enforced
-       // in the validation block above), a failure here must abort the
-       // submission and say exactly which file failed — not quietly
-       // produce a half-registered hero.
-       final allFailures = <String>[
-         ...docResult.failures,
-         if (selfieUrl.isEmpty) 'Live selfie',
-       ];
-       if (allFailures.isNotEmpty) {
-         _setSubmitError(
-           'Document upload',
-           'These could not be uploaded: ${allFailures.join(', ')}. '
-           'Nothing has been submitted yet — check your connection and '
-           'tap Submit again, or re-attach the affected photo.',
-         );
-         return;
-       }
+      // FIX (Aug 12 2026 — pre-build audit): previously ANY failed
+      // document upload was silently skipped and the registration
+      // committed anyway, putting a hero into Admin's approval queue
+      // with missing/absent proof photos and nobody aware of it. Since
+      // all 3 documents + the selfie are MANDATORY by policy (enforced
+      // in the validation block above), a failure here must abort the
+      // submission and say exactly which file failed — not quietly
+      // produce a half-registered hero.
+      final allFailures = <String>[
+        ...docResult.failures,
+        if (selfieUrl.isEmpty) 'Live selfie',
+      ];
+      if (allFailures.isNotEmpty) {
+        _setSubmitError(
+          'Document upload',
+          'These could not be uploaded: ${allFailures.join(', ')}. '
+              'Nothing has been submitted yet — check your connection and '
+              'tap Submit again, or re-attach the affected photo.',
+        );
+        return;
+      }
 
-       // Save to heroes collection AND mark users/{uid}.isSetupComplete —
-       // FIX (Aug 8 2026 — root cause of "already-registered pending hero
-       // sent back to the registration form"): these used to be two
-       // independent await FirebaseFirestore....set() calls. If the app
-       // was killed, lost connection, or the second call simply failed
-       // right after the first one succeeded, heroes/{uid} would already
-       // have a real 'pending' application while users/{uid}.isSetupComplete
-       // stayed false/missing forever — and _HeroSetupGate in
-       // main_hero.dart reads isSetupComplete FIRST, so that hero got
-       // routed straight back to a blank registration form on every
-       // reopen, even though admin could already see and approve them.
-       // A WriteBatch makes both writes succeed or fail together, so that
-       // particular desync can no longer happen for a brand-new
-       // submission (main_hero.dart also got an independent self-heal
-       // fallback for any hero who already hit this before today).
-       //
-       // FIX (Aug 8 2026): added SetOptions(merge:true) on the heroes
-       // write — this used to be a full overwrite, which would silently
-       // wipe out any fields hero_login_screen.dart's earlier identity-
-       // sync had already set on this same doc (created at first sign-in,
-       // before this form is ever reached). merge:true makes this a true
-       // "fill in the rest" write instead of a blind replace. Paired with
-       // the firestore.rules fix on the heroes/{heroId} update rule,
-       // which was rejecting this exact write with permission-denied
-       // because the pre-created stub doc has no approvalStatus field yet.
-       if (mounted) setState(() => _submissionStatus = 'Saving your registration…');
-       final registrationBatch = FirebaseFirestore.instance.batch();
-       final heroDocRef =
-           FirebaseFirestore.instance.collection('heroes').doc(user.uid);
-       registrationBatch.set(heroDocRef, {
-         'heroId': user.uid,
-         'uid': user.uid,
-         'name': _nameController.text.trim(),
-         // FIX (audit: customer/hero number wiring — heroes/{uid} was only
-         // ever getting 'phone' written here, never 'phoneNumber', even
-         // though hero_profile_tab.dart and other screens read
-         // heroData['phoneNumber'] from this same collection. Matches the
-         // dual-field convention (both kept in sync) already used on
-         // users/{uid} a few lines below and in hero_login_screen.dart's
-         // _syncHeroIdentityFields.
-         'phone': user.phoneNumber ?? _phoneController.text.trim(),
-         'phoneNumber': user.phoneNumber ?? _phoneController.text.trim(),
-         'email': user.email ?? '',
-         // T1: New fields per CEO directive
-         'dob': _dobController.text.trim(),
-         'address': _addressController.text.trim(),
-         'aadhaarNumber': _aadhaarController.text.trim(),
-         'panNumber': _panController.text.trim(),
-         'preferredWorkLocation': _preferredLocationController.text.trim(),
-         // Multi-city: hero's GPS-detected operating city — feeds
-         // dispatch matching so this hero only receives pings for
-         // rides/orders in their own city. Admin can also reassign a
-         // hero's city later from the admin app if needed.
-         'city': _selectedCity ?? kDefaultCity,
-         'vehicleType': vehicleType,
-         'heroCategory': categoryKey,
-         'vehicleCategoryLabel': vehicleCategoryLabel,
-         // Empty list for a vehicle hero, so the field always exists and
-         // heroHasSkill()'s membership test never has to special-case a
-         // missing key.
-         kHeroSkillsField: isSkillHero
-             ? <String>[categoryKey]
-             : const <String>[],
-         // Written ONLY for skill heroes. A vehicle hero must keep
-         // getting no serviceAccess map at all — hero_service_access's
-         // "absent means allowed" default is what lets that file ship
-         // onto a live fleet without changing anyone's workload, and
-         // writing a map here for everyone would quietly retire it.
-         if (isSkillHero || isEmergencyOnly)
-           kHeroServiceAccessField: skillHeroServiceAccess(),
-         'isEmergencyHelper': true,
-         'sosNetworkAcceptedAt': FieldValue.serverTimestamp(),
-         'licenseNumber': _licenseNumberController.text.trim(),
-         // Empty string (not omitted) for a skill hero, matching
-         // licenseNumber's own convention just above — the field always
-         // exists on the doc, so admin screens reading it never have to
-         // special-case a missing key.
-         'vehicleNumber': _vehicleNumberController.text.trim(),
-         // FIX: doc photo URLs, uploaded above — was previously always
-         // absent ("no document URLs — hero sends physical docs via
-         // WhatsApp"). WhatsApp is still available as a fallback (see
-         // the Step 2 WhatsApp card below), but now admin can also see
-         // an actual photo here to cross-check against the typed
-         // numbers before approving.
-         ...docUrls,
-         ...selfieUrl,
-         'approvalStatus': 'pending',
-         'status': 'offline',
-         'onboardingMethod': docUrls.isEmpty ? 'manual_whatsapp' : 'in_app_upload',
-         'createdAt': FieldValue.serverTimestamp(),
-       }, SetOptions(merge: true),);
+      // Save to heroes collection AND mark users/{uid}.isSetupComplete —
+      // FIX (Aug 8 2026 — root cause of "already-registered pending hero
+      // sent back to the registration form"): these used to be two
+      // independent await FirebaseFirestore....set() calls. If the app
+      // was killed, lost connection, or the second call simply failed
+      // right after the first one succeeded, heroes/{uid} would already
+      // have a real 'pending' application while users/{uid}.isSetupComplete
+      // stayed false/missing forever — and _HeroSetupGate in
+      // main_hero.dart reads isSetupComplete FIRST, so that hero got
+      // routed straight back to a blank registration form on every
+      // reopen, even though admin could already see and approve them.
+      // A WriteBatch makes both writes succeed or fail together, so that
+      // particular desync can no longer happen for a brand-new
+      // submission (main_hero.dart also got an independent self-heal
+      // fallback for any hero who already hit this before today).
+      //
+      // FIX (Aug 8 2026): added SetOptions(merge:true) on the heroes
+      // write — this used to be a full overwrite, which would silently
+      // wipe out any fields hero_login_screen.dart's earlier identity-
+      // sync had already set on this same doc (created at first sign-in,
+      // before this form is ever reached). merge:true makes this a true
+      // "fill in the rest" write instead of a blind replace. Paired with
+      // the firestore.rules fix on the heroes/{heroId} update rule,
+      // which was rejecting this exact write with permission-denied
+      // because the pre-created stub doc has no approvalStatus field yet.
+      if (mounted)
+        setState(() => _submissionStatus = 'Saving your registration…');
+      final registrationBatch = FirebaseFirestore.instance.batch();
+      final heroDocRef =
+          FirebaseFirestore.instance.collection('heroes').doc(user.uid);
+      registrationBatch.set(
+        heroDocRef,
+        {
+          'heroId': user.uid,
+          'uid': user.uid,
+          'name': _nameController.text.trim(),
+          // FIX (audit: customer/hero number wiring — heroes/{uid} was only
+          // ever getting 'phone' written here, never 'phoneNumber', even
+          // though hero_profile_tab.dart and other screens read
+          // heroData['phoneNumber'] from this same collection. Matches the
+          // dual-field convention (both kept in sync) already used on
+          // users/{uid} a few lines below and in hero_login_screen.dart's
+          // _syncHeroIdentityFields.
+          'phone': user.phoneNumber ?? _phoneController.text.trim(),
+          'phoneNumber': user.phoneNumber ?? _phoneController.text.trim(),
+          'email': user.email ?? '',
+          // T1: New fields per CEO directive
+          'dob': _dobController.text.trim(),
+          'address': _addressController.text.trim(),
+          'aadhaarNumber': _aadhaarController.text.trim(),
+          'panNumber': _panController.text.trim(),
+          'preferredWorkLocation': _preferredLocationController.text.trim(),
+          // Multi-city: hero's GPS-detected operating city — feeds
+          // dispatch matching so this hero only receives pings for
+          // rides/orders in their own city. Admin can also reassign a
+          // hero's city later from the admin app if needed.
+          'city': _selectedCity ?? kDefaultCity,
+          'vehicleType': vehicleType,
+          'heroCategory': categoryKey,
+          'vehicleCategoryLabel': vehicleCategoryLabel,
+          // Empty list for a vehicle hero, so the field always exists and
+          // heroHasSkill()'s membership test never has to special-case a
+          // missing key.
+          kHeroSkillsField:
+              isSkillHero ? <String>[categoryKey] : const <String>[],
+          // Written ONLY for skill heroes. A vehicle hero must keep
+          // getting no serviceAccess map at all — hero_service_access's
+          // "absent means allowed" default is what lets that file ship
+          // onto a live fleet without changing anyone's workload, and
+          // writing a map here for everyone would quietly retire it.
+          if (isSkillHero || isEmergencyOnly)
+            kHeroServiceAccessField: skillHeroServiceAccess(),
+          'isEmergencyHelper': true,
+          'sosNetworkAcceptedAt': FieldValue.serverTimestamp(),
+          'licenseNumber': _licenseNumberController.text.trim(),
+          // Empty string (not omitted) for a skill hero, matching
+          // licenseNumber's own convention just above — the field always
+          // exists on the doc, so admin screens reading it never have to
+          // special-case a missing key.
+          'vehicleNumber': _vehicleNumberController.text.trim(),
+          // FIX: doc photo URLs, uploaded above — was previously always
+          // absent ("no document URLs — hero sends physical docs via
+          // WhatsApp"). WhatsApp is still available as a fallback (see
+          // the Step 2 WhatsApp card below), but now admin can also see
+          // an actual photo here to cross-check against the typed
+          // numbers before approving.
+          ...docUrls,
+          ...selfieUrl,
+          'approvalStatus': 'pending',
+          'status': 'offline',
+          'onboardingMethod':
+              docUrls.isEmpty ? 'manual_whatsapp' : 'in_app_upload',
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
 
-       // FIX: main_hero.dart's _HeroSetupGate decides whether to show this
-       // registration form again by reading users/{uid}.isSetupComplete —
-       // this write was missing, so a hero who submitted here would be
-       // sent right back to an empty registration form on their next app
-       // open (before admin even had a chance to approve them), instead
-       // of the pending-status tracker. Mirrors what
-       // AuthService.completeProfileSetup does for the customer/Google
-       // path. Now part of the same batch as the heroes/{uid} write above
-       // — see the batch comment for why.
-       final usersDocRef =
-           FirebaseFirestore.instance.collection('users').doc(user.uid);
-       registrationBatch.set(
-         usersDocRef,
-         {
-           'phone': user.phoneNumber ?? _phoneController.text.trim(),
-           'phoneNumber': user.phoneNumber ?? _phoneController.text.trim(),
-           'role': 'hero',
-           'isSetupComplete': true,
-           'setupCompletedAt': FieldValue.serverTimestamp(),
-         },
-         SetOptions(merge: true),
-       );
+      // FIX: main_hero.dart's _HeroSetupGate decides whether to show this
+      // registration form again by reading users/{uid}.isSetupComplete —
+      // this write was missing, so a hero who submitted here would be
+      // sent right back to an empty registration form on their next app
+      // open (before admin even had a chance to approve them), instead
+      // of the pending-status tracker. Mirrors what
+      // AuthService.completeProfileSetup does for the customer/Google
+      // path. Now part of the same batch as the heroes/{uid} write above
+      // — see the batch comment for why.
+      final usersDocRef =
+          FirebaseFirestore.instance.collection('users').doc(user.uid);
+      registrationBatch.set(
+        usersDocRef,
+        {
+          'phone': user.phoneNumber ?? _phoneController.text.trim(),
+          'phoneNumber': user.phoneNumber ?? _phoneController.text.trim(),
+          'role': 'hero',
+          'isSetupComplete': true,
+          'setupCompletedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
 
-       // FIX (Aug 12 2026 — same "stuck forever" audit as the Cloudinary
-       // timeout above): Firestore's WriteBatch.commit() Future only
-       // resolves after the server acknowledges the write, so a long
-       // connectivity drop right here could hang just as badly as the
-       // upload did. This timeout guarantees the try/finally below
-       // always completes within a bounded time, so _isSubmitting is
-       // guaranteed to reset and the Submit button always becomes
-       // pressable again — no more permanent lockout on a bad network.
-       await registrationBatch.commit().timeout(
-         const Duration(seconds: 20),
-         onTimeout: () => throw Exception(
-           'Could not reach the server — check your connection and try again.',
-         ),
-       );
+      // FIX (Aug 12 2026 — same "stuck forever" audit as the Cloudinary
+      // timeout above): Firestore's WriteBatch.commit() Future only
+      // resolves after the server acknowledges the write, so a long
+      // connectivity drop right here could hang just as badly as the
+      // upload did. This timeout guarantees the try/finally below
+      // always completes within a bounded time, so _isSubmitting is
+      // guaranteed to reset and the Submit button always becomes
+      // pressable again — no more permanent lockout on a bad network.
+      await registrationBatch.commit().timeout(
+            const Duration(seconds: 20),
+            onTimeout: () => throw Exception(
+              'Could not reach the server — check your connection and try again.',
+            ),
+          );
 
-       // NEW (Aug 12 2026 — Affiliate QR Generator): increments the
-       // referring code's signup counter if this hero came in from an
-       // affiliate link; a no-op otherwise. Fire-and-forget — never
-       // blocks or fails registration.
-       unawaited(AffiliateService.instance.completeConversion(
-         uid: user.uid,
-         name: _nameController.text.trim(),
-         phone: user.phoneNumber ?? _phoneController.text.trim(),
-         email: user.email ?? '',
-         city: _selectedCity ?? kDefaultCity,
-         role: 'hero',
-       ),);
+      // NEW (Aug 12 2026 — Affiliate QR Generator): increments the
+      // referring code's signup counter if this hero came in from an
+      // affiliate link; a no-op otherwise. Fire-and-forget — never
+      // blocks or fails registration.
+      unawaited(
+        AffiliateService.instance.completeConversion(
+          uid: user.uid,
+          name: _nameController.text.trim(),
+          phone: user.phoneNumber ?? _phoneController.text.trim(),
+          email: user.email ?? '',
+          city: _selectedCity ?? kDefaultCity,
+          role: 'hero',
+        ),
+      );
 
-       // NEW (Aug 12 2026 — Local Cache Strategy): the moment the batch
-       // above actually lands, cache 'pending' locally so the NEXT app
-       // boot (this device, this browser/PWA) can route straight to
-       // HeroPendingScreen with zero Firestore read — see
-       // hero_onboarding_cache.dart and main_hero.dart's _HeroSetupGate.
-       unawaited(HeroOnboardingCache.setPending());
+      // NEW (Aug 12 2026 — Local Cache Strategy): the moment the batch
+      // above actually lands, cache 'pending' locally so the NEXT app
+      // boot (this device, this browser/PWA) can route straight to
+      // HeroPendingScreen with zero Firestore read — see
+      // hero_onboarding_cache.dart and main_hero.dart's _HeroSetupGate.
+      unawaited(HeroOnboardingCache.setPending());
 
-       // Submission fully landed — the draft has served its purpose and
-       // must not resurface on any future visit to this form.
-       unawaited(_clearDraft());
+      // Submission fully landed — the draft has served its purpose and
+      // must not resurface on any future visit to this form.
+      unawaited(_clearDraft());
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1485,7 +1502,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
       }
     } on FirebaseAuthException catch (e) {
       // Task 4: Typed Firebase Auth error — prints exact code to console
-      debugPrint('[HeroRegister] FirebaseAuthException: ${e.code} — ${e.message}');
+      debugPrint(
+          '[HeroRegister] FirebaseAuthException: ${e.code} — ${e.message}');
       _setSubmitError(
         'Sign-in',
         'Auth error (${e.code}): ${e.message ?? e.toString()}',
@@ -1537,7 +1555,9 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
           color: _card,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: photo != null ? _green.withValues(alpha: 0.5) : _muted.withValues(alpha: 0.3),
+            color: photo != null
+                ? _green.withValues(alpha: 0.5)
+                : _muted.withValues(alpha: 0.3),
           ),
         ),
         child: Row(
@@ -1545,7 +1565,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
             if (photo != null && photo.bytes != null)
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: Image.memory(photo.bytes!, width: 36, height: 36, fit: BoxFit.cover),
+                child: Image.memory(photo.bytes!,
+                    width: 36, height: 36, fit: BoxFit.cover),
               )
             else
               const Icon(Icons.add_a_photo_outlined, color: _muted, size: 20),
@@ -1584,7 +1605,9 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
           color: _card,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: _selfieBytes != null ? _green.withValues(alpha: 0.5) : _muted.withValues(alpha: 0.3),
+            color: _selfieBytes != null
+                ? _green.withValues(alpha: 0.5)
+                : _muted.withValues(alpha: 0.3),
           ),
         ),
         child: Row(
@@ -1592,14 +1615,17 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
             if (_selfieBytes != null)
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: Image.memory(_selfieBytes!, width: 36, height: 36, fit: BoxFit.cover),
+                child: Image.memory(_selfieBytes!,
+                    width: 36, height: 36, fit: BoxFit.cover),
               )
             else
               const Icon(Icons.camera_alt_outlined, color: _muted, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                _selfieBytes != null ? (_selfieFileName ?? 'Selfie captured') : 'Take a live selfie (required)',
+                _selfieBytes != null
+                    ? (_selfieFileName ?? 'Selfie captured')
+                    : 'Take a live selfie (required)',
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.outfit(
                   color: _selfieBytes != null ? _text : _muted,
@@ -1752,7 +1778,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                       color: _njPink.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.menu_book_rounded, color: _njPink, size: 18),
+                    child: const Icon(Icons.menu_book_rounded,
+                        color: _njPink, size: 18),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1770,7 +1797,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                         const SizedBox(height: 2),
                         Text(
                           t('hero_guide_hint'),
-                          style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+                          style:
+                              GoogleFonts.outfit(color: _muted, fontSize: 11),
                         ),
                       ],
                     ),
@@ -1778,7 +1806,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                   AnimatedRotation(
                     turns: _guideExpanded ? 0.5 : 0,
                     duration: const Duration(milliseconds: 180),
-                    child: const Icon(Icons.keyboard_arrow_down_rounded, color: _njPink),
+                    child: const Icon(Icons.keyboard_arrow_down_rounded,
+                        color: _njPink),
                   ),
                 ],
               ),
@@ -1786,17 +1815,22 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
           ),
           AnimatedCrossFade(
             duration: const Duration(milliseconds: 200),
-            crossFadeState:
-                _guideExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+            crossFadeState: _guideExpanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
             firstChild: const SizedBox(width: double.infinity),
             secondChild: Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _guideStep(1, t('hero_guide_s1_title'), t('hero_guide_s1_body'), Icons.person_rounded),
-                  _guideStep(2, t('hero_guide_s2_title'), t('hero_guide_s2_body'), Icons.badge_rounded),
-                  _guideStep(3, t('hero_guide_s3_title'), t('hero_guide_s3_body'), Icons.verified_rounded, isLast: true),
+                  _guideStep(1, t('hero_guide_s1_title'),
+                      t('hero_guide_s1_body'), Icons.person_rounded),
+                  _guideStep(2, t('hero_guide_s2_title'),
+                      t('hero_guide_s2_body'), Icons.badge_rounded),
+                  _guideStep(3, t('hero_guide_s3_title'),
+                      t('hero_guide_s3_body'), Icons.verified_rounded,
+                      isLast: true),
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -1807,7 +1841,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.lightbulb_outline_rounded, color: _gold, size: 16),
+                        const Icon(Icons.lightbulb_outline_rounded,
+                            color: _gold, size: 16),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1847,7 +1882,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
               Container(
                 width: 26,
                 height: 26,
-                decoration: const BoxDecoration(color: _njPink, shape: BoxShape.circle),
+                decoration:
+                    const BoxDecoration(color: _njPink, shape: BoxShape.circle),
                 alignment: Alignment.center,
                 child: Text(
                   '$number',
@@ -1942,9 +1978,7 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                 : Colors.white.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected
-                  ? _njPink
-                  : Colors.white.withValues(alpha: 0.10),
+              color: selected ? _njPink : Colors.white.withValues(alpha: 0.10),
               width: selected ? 2 : 1,
             ),
           ),
@@ -1957,7 +1991,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                   width: 32,
                   height: 32,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.help_outline, size: 32),
+                  errorBuilder: (_, __, ___) =>
+                      const Icon(Icons.help_outline, size: 32),
                 ),
               ),
               const SizedBox(height: 8),
@@ -2024,9 +2059,7 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
         ),
         const SizedBox(height: 16),
         Text(
-          _heroKind == _HeroKind.skill
-              ? 'Your trade'
-              : 'Hero Category',
+          _heroKind == _HeroKind.skill ? 'Your trade' : 'Hero Category',
           style: GoogleFonts.outfit(
             color: _text,
             fontSize: 14,
@@ -2123,82 +2156,84 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
     return PopScope(
       canPop: !_isSubmitting,
       child: Stack(
-      children: [
-        _buildForm(context),
-        if (_isSubmitting)
-          Positioned.fill(
-            child: AbsorbPointer(
-              child: ColoredBox(
-                color: Colors.black.withValues(alpha: 0.45),
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 28, vertical: 24,),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 24,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(
-                          strokeWidth: 3,
-                          color: _njPink,
-                        ),
-                        const SizedBox(height: 16),
-                        // UPDATED (Aug 12 2026 — UI/UX re-audit): now
-                        // reflects the real current stage
-                        // (_submissionStatus, set at each step of
-                        // _submitRegistration) instead of one static
-                        // line for the whole flow — the hero can see
-                        // concrete progress, never just a frozen spinner.
-                        Text(
-                          _submissionStatus,
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.outfit(
-                            color: _text,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
+        children: [
+          _buildForm(context),
+          if (_isSubmitting)
+            Positioned.fill(
+              child: AbsorbPointer(
+                child: ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 24,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.colors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.2),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Please wait — do not close or go back',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.outfit(
-                            color: _muted,
-                            fontSize: 11,
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(
+                            strokeWidth: 3,
+                            color: _njPink,
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 16),
+                          // UPDATED (Aug 12 2026 — UI/UX re-audit): now
+                          // reflects the real current stage
+                          // (_submissionStatus, set at each step of
+                          // _submitRegistration) instead of one static
+                          // line for the whole flow — the hero can see
+                          // concrete progress, never just a frozen spinner.
+                          Text(
+                            _submissionStatus,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.outfit(
+                              color: context.colors.text,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Please wait — do not close or go back',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.outfit(
+                              color: context.colors.mutedText,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
       ),
     );
   }
 
   Widget _buildForm(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.background,
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
           'Hero Registration',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.bold),
+          style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.bold),
         ),
       ),
       body: Column(
@@ -2278,8 +2313,9 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
               label: 'Contact Number',
               icon: Icons.phone_rounded,
               keyboardType: TextInputType.phone,
-              validator: (v) =>
-                  v!.trim().length < 10 ? 'Enter a valid 10-digit number' : null,
+              validator: (v) => v!.trim().length < 10
+                  ? 'Enter a valid 10-digit number'
+                  : null,
             ),
             const SizedBox(height: 12),
             // T1: Date of Birth — text entry (dd/mm/yyyy)
@@ -2314,22 +2350,43 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
               borderRadius: BorderRadius.circular(12),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  color: _selectedCity != null ? _njPink.withValues(alpha: 0.12) : _card,
+                  color: _selectedCity != null
+                      ? _njPink.withValues(alpha: 0.12)
+                      : _card,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _selectedCity != null ? _njPink : _muted.withValues(alpha: 0.3)),
+                  border: Border.all(
+                      color: _selectedCity != null
+                          ? _njPink
+                          : _muted.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
-                    if (_detectingCity) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _njPink)) else Icon(_selectedCity != null ? Icons.check_circle_rounded : Icons.my_location_rounded, color: _njPink, size: 18),
+                    if (_detectingCity)
+                      const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: _njPink))
+                    else
+                      Icon(
+                          _selectedCity != null
+                              ? Icons.check_circle_rounded
+                              : Icons.my_location_rounded,
+                          color: _njPink,
+                          size: 18),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         _selectedCity != null
                             ? 'City: ${cityLabelFor(_selectedCity!)}'
                             : 'Use my current location (required)',
-                        style: GoogleFonts.outfit(color: _text, fontSize: 14, fontWeight: FontWeight.w600),
+                        style: GoogleFonts.outfit(
+                            color: _text,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
@@ -2347,7 +2404,10 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                 onPressed: _pickCityManually,
                 child: Text(
                   'Choose city manually',
-                  style: GoogleFonts.outfit(color: _njPink, fontSize: 11, fontWeight: FontWeight.w700),
+                  style: GoogleFonts.outfit(
+                      color: _njPink,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -2411,7 +2471,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
               ),
               child: Text(
                 _categoryGuidance(_selectedVehicleType),
-                style: GoogleFonts.outfit(color: _text, fontSize: 12.5, height: 1.4),
+                style: GoogleFonts.outfit(
+                    color: _text, fontSize: 12.5, height: 1.4),
               ),
             ),
             const SizedBox(height: 12),
@@ -2471,9 +2532,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                 label: 'Vehicle Registration Number',
                 icon: Icons.pin_rounded,
                 textCapitalization: TextCapitalization.characters,
-                validator: (v) => v!.trim().isEmpty
-                    ? 'Vehicle number is required'
-                    : null,
+                validator: (v) =>
+                    v!.trim().isEmpty ? 'Vehicle number is required' : null,
               ),
               const SizedBox(height: 12),
             ],
@@ -2482,8 +2542,9 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
               label: 'Aadhaar Number',
               icon: Icons.fingerprint_rounded,
               keyboardType: TextInputType.number,
-              validator: (v) =>
-                  v!.trim().length != 12 ? 'Enter valid 12-digit Aadhaar' : null,
+              validator: (v) => v!.trim().length != 12
+                  ? 'Enter valid 12-digit Aadhaar'
+                  : null,
             ),
             const SizedBox(height: 8),
             _docPhotoTile(
@@ -2615,8 +2676,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF25D366)
-                              .withValues(alpha: 0.18),
+                          color:
+                              const Color(0xFF25D366).withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Text(
@@ -2722,7 +2783,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.error_outline_rounded, color: _red, size: 18),
+                        const Icon(Icons.error_outline_rounded,
+                            color: _red, size: 18),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -2739,7 +2801,8 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                     const SizedBox(height: 6),
                     Text(
                       _submitError!,
-                      style: GoogleFonts.outfit(color: _text, fontSize: 12, height: 1.45),
+                      style: GoogleFonts.outfit(
+                          color: _text, fontSize: 12, height: 1.45),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -2773,7 +2836,9 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
                         width: 22,
                         height: 22,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2.5, color: Colors.white,),
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
                       )
                     : Text(
                         'Submit Registration →',
@@ -2828,13 +2893,13 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
       maxLines: maxLines,
-      style: GoogleFonts.outfit(color: _text, fontSize: 14),
+      style: GoogleFonts.outfit(color: context.colors.text, fontSize: 14),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: GoogleFonts.outfit(color: _muted, fontSize: 13),
-        prefixIcon: Icon(icon, color: _muted, size: 20),
+        labelStyle: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 13),
+        prefixIcon: Icon(icon, color: context.colors.mutedText, size: 20),
         filled: true,
-        fillColor: _card,
+        fillColor: context.colors.surface,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
@@ -2845,13 +2910,13 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: _njPink, width: 1.5),
         ),
-        errorStyle: const TextStyle(color: _red, fontSize: 11),
+        errorStyle: TextStyle(color: _red, fontSize: 11),
       ),
       validator: validator,
     );
   }
 
-   Widget _buildEmergencyResponderAgreement() {
+  Widget _buildEmergencyResponderAgreement() {
     return InkWell(
       onTap: () {
         setState(() {
@@ -2866,12 +2931,12 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
         decoration: BoxDecoration(
           color: _agreedEmergencyResponder
               ? _green.withValues(alpha: 0.16)
-              : _card,
+              : context.colors.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: _agreedEmergencyResponder
                 ? _green
-                : Colors.white.withValues(alpha: 0.1),
+                : context.colors.border,
             width: _agreedEmergencyResponder ? 1.6 : 1,
           ),
         ),
@@ -2895,7 +2960,7 @@ class _HeroRegisterScreenState extends State<HeroRegisterScreen> {
               child: Text(
                 'I agree to act as an Emergency First Responder (SOS Network) in my area.',
                 style: GoogleFonts.outfit(
-                  color: _text,
+                  color: context.colors.text,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   height: 1.35,
@@ -3016,14 +3081,14 @@ class _HeroCategoryCard extends StatelessWidget {
           // screen entirely, which is the only fix that is actually
           // guaranteed. A flat brand pink reads as "selected" exactly
           // as clearly as the two-tone gradient did.
-          color: _selected ? _njPink : Colors.white,
+          color: _selected ? _njPink : context.colors.surface,
           border: Border.all(
             color: _selected ? _njPink : _njPink.withValues(alpha: 0.18),
             width: _selected ? 1.6 : 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: (_selected ? _njPink : Colors.black)
+              color: (_selected ? _njPink : context.colors.border)
                   .withValues(alpha: _selected ? 0.28 : 0.06),
               blurRadius: _selected ? 22 : 12,
               offset: const Offset(0, 10),
@@ -3080,7 +3145,7 @@ class _HeroCategoryCard extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.outfit(
-                color: _selected ? Colors.white : _text,
+                color: _selected ? Colors.white : context.colors.text,
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
               ),
@@ -3092,9 +3157,8 @@ class _HeroCategoryCard extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.outfit(
-                color: _selected
-                    ? Colors.white.withValues(alpha: 0.78)
-                    : _muted,
+                color:
+                    _selected ? Colors.white.withValues(alpha: 0.78) : context.colors.mutedText,
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
               ),

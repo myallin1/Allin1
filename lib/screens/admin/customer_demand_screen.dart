@@ -28,16 +28,11 @@ import '../../services/db_usage_tracker.dart';
 import '../../services/usage_tracking_service.dart';
 import '../../widgets/admin/cached_analytics_view.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 const Color _red = Color(0xFFFF5252);
 const Color _purple = Color(0xFF6C63FF);
 const Color _cyan = Color(0xFF00B8D4);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 
 class CustomerDemandScreen extends StatefulWidget {
   const CustomerDemandScreen({super.key});
@@ -48,6 +43,11 @@ class CustomerDemandScreen extends StatefulWidget {
 
 class _CustomerDemandScreenState extends State<CustomerDemandScreen> {
   bool _backfilling = false;
+
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _card => Theme.of(context).cardColor;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
 
   /// One document read per Fetch tap — see CachedAnalyticsView.
   Future<Map<String, dynamic>> _fetchDemand() async {
@@ -74,7 +74,7 @@ class _CustomerDemandScreenState extends State<CustomerDemandScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _card,
+         backgroundColor: Theme.of(context).cardColor,
         title: Text('Rebuild from history?',
             style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800),),
         content: Text(
@@ -147,7 +147,7 @@ class _CustomerDemandScreenState extends State<CustomerDemandScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: _surface,
         title: Text(
@@ -206,7 +206,7 @@ class _CustomerDemandScreenState extends State<CustomerDemandScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.insights_rounded, color: _muted, size: 48),
+                    Icon(Icons.insights_rounded, color: _muted, size: 48),
                     const SizedBox(height: 14),
                     Text(
                       'No demand data yet.',

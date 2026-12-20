@@ -21,9 +21,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const Color _card = Color(0xFF16162A);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _purple = Color(0xFFB21FFF);
 const Color _green = Color(0xFF4ADE80);
 const Color _whatsapp = Color(0xFF25D366);
@@ -36,7 +33,7 @@ Future<void> showAdminPostCallSheet(BuildContext context, String number) {
   if (trimmed.isEmpty) return Future<void>.value();
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: _card,
+    backgroundColor: Theme.of(context).colorScheme.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -77,6 +74,8 @@ class _PostCallSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).colorScheme.onSurface;
+    final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
@@ -87,7 +86,7 @@ class _PostCallSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: _muted.withValues(alpha: 0.4),
+                color: muted.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -95,13 +94,13 @@ class _PostCallSheet extends StatelessWidget {
             Text(
               'Call ended',
               style: GoogleFonts.outfit(
-                  color: _muted, fontSize: 12.5, fontWeight: FontWeight.w500,),
+                  color: muted, fontSize: 12.5, fontWeight: FontWeight.w500,),
             ),
             const SizedBox(height: 4),
             Text(
               number,
               style: GoogleFonts.outfit(
-                  color: _text, fontSize: 20, fontWeight: FontWeight.w700,),
+                  color: text, fontSize: 20, fontWeight: FontWeight.w700,),
             ),
             const SizedBox(height: 22),
             Row(
@@ -150,6 +149,7 @@ class _Action extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).colorScheme.onSurface;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -169,7 +169,7 @@ class _Action extends StatelessWidget {
         Text(
           label,
           style: GoogleFonts.outfit(
-              color: _text, fontSize: 12.5, fontWeight: FontWeight.w600,),
+              color: text, fontSize: 12.5, fontWeight: FontWeight.w600,),
         ),
       ],
     );

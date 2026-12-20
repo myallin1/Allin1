@@ -18,13 +18,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/food_models.dart';
 import '../services/app_minimizer_service.dart';
 import '../services/food_seller_service.dart';
+import '../services/session_service.dart';
 
-const Color _bg = Color(0xFFF7FAF8);
-const Color _card = Color(0xFFFFFFFF);
 const Color _teal = Color(0xFF11998E);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
 
 class SellerElectronicsDashboardScreen extends StatefulWidget {
   const SellerElectronicsDashboardScreen({super.key});
@@ -85,31 +81,37 @@ class _SellerElectronicsDashboardScreenState
         if (didPop) return;
         _handleBackPress();
       },
-      child: _buildBody(),
+      child: _buildBody(context),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(BuildContext context) {
+    final theme = Theme.of(context);
+    final bg = theme.scaffoldBackgroundColor;
+    final card = theme.colorScheme.surface;
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
+    final border = theme.dividerColor;
     if (_loading) {
-      return const Scaffold(
-        backgroundColor: _bg,
+      return Scaffold(
+        backgroundColor: bg,
         body: Center(child: CircularProgressIndicator(color: _teal)),
       );
     }
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: bg,
       appBar: AppBar(
-        backgroundColor: _card,
+        backgroundColor: card,
         elevation: 0,
         title: Text(
           _seller?.name ?? 'Electronics Shop',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600),
+          style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w600),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.logout_rounded, color: _muted),
+            icon: Icon(Icons.logout_rounded, color: muted),
             onPressed: () async {
-              await FirebaseAuth.instance.signOut();
+              await SessionService().clearSession();
               if (context.mounted) {
                 Navigator.of(context)
                     .pushNamedAndRemoveUntil('/', (route) => false);
@@ -127,9 +129,9 @@ class _SellerElectronicsDashboardScreenState
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: _card,
+                 color: card,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: _border),
+                 border: Border.all(color: border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,7 +141,7 @@ class _SellerElectronicsDashboardScreenState
                   Text(
                     "You're registered — no catalog setup needed",
                     style: GoogleFonts.outfit(
-                      color: _text,
+                       color: text,
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
                     ),
@@ -152,16 +154,16 @@ class _SellerElectronicsDashboardScreenState
                     'product catalog to manage on your end — your '
                     'registration just helps us list your shop as a nearby '
                     'option.',
-                    style: GoogleFonts.outfit(color: _muted, fontSize: 13),
+                     style: GoogleFonts.outfit(color: muted, fontSize: 13),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 20),
             if (_seller != null) ...[
-              _infoRow(Icons.store, 'Shop Name', _seller!.name),
-              _infoRow(Icons.phone, 'Phone', _seller!.phone),
-              _infoRow(Icons.location_on, 'Address', _seller!.address),
+               _infoRow(context, Icons.store, 'Shop Name', _seller!.name),
+               _infoRow(context, Icons.phone, 'Phone', _seller!.phone),
+               _infoRow(context, Icons.location_on, 'Address', _seller!.address),
             ],
           ],
         ),
@@ -169,7 +171,10 @@ class _SellerElectronicsDashboardScreenState
     );
   }
 
-  Widget _infoRow(IconData icon, String label, String value) {
+  Widget _infoRow(BuildContext context, IconData icon, String label, String value) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -181,10 +186,14 @@ class _SellerElectronicsDashboardScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: GoogleFonts.outfit(color: _muted, fontSize: 11),),
-                Text(value.isEmpty ? '—' : value,
-                    style: GoogleFonts.outfit(color: _text, fontSize: 14),),
+                Text(
+                  label,
+                   style: GoogleFonts.outfit(color: muted, fontSize: 11),
+                ),
+                Text(
+                  value.isEmpty ? '—' : value,
+                   style: GoogleFonts.outfit(color: text, fontSize: 14),
+                ),
               ],
             ),
           ),

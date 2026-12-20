@@ -18,20 +18,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/service_request_model.dart';
 import '../../services/admin_deletion_service.dart';
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../services/service_request_service.dart';
 import '../../services/service_requests_listener.dart';
 import '../../widgets/admin/admin_selection_mixin.dart';
 import '../../widgets/order_photo_gallery.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _green = Color(0xFF00C853);
 const Color _red = Color(0xFFFF5252);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _border = Color(0x1AFFFFFF);
 
 // Public — also used by admin_service_requests_screen.dart's
 // type-filtered lists. Keep the two files sharing this single mapping.
@@ -68,7 +62,7 @@ String? _itemsListSummary(Map<String, dynamic> details) {
   final raw = details['items'];
   if (raw is! List) return null;
   final joined = raw
-      .whereType<Map>()
+      .whereType<Map<dynamic, dynamic>>()
       .map((it) => [
             // 'qty' for the {sNo, name, qty} shape (grocery/custom_food/
             // hero_booking); 'quantity' for the priced-cart shape
@@ -257,10 +251,10 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
         .toList();
     final totalCount = pendingVisible.length + activeVisible.length;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
-        title: Text('New Orders', style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800)),
+        backgroundColor: context.colors.surface,
+        title: Text('New Orders', style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w800)),
         actions: [
           Container(
             margin: const EdgeInsets.only(right: 12),
@@ -294,7 +288,7 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
                 (_pendingReview.isEmpty && _adminManagedActive.isEmpty)
                     ? 'No orders awaiting review'
                     : 'No matches for that number',
-                style: const TextStyle(color: _muted),
+                style: TextStyle(color: context.colors.mutedText),
               ),)
           : ListView(
               padding: const EdgeInsets.all(12),
@@ -302,17 +296,17 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
                 if (pendingVisible.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8, left: 4),
-                    child: Text('AWAITING ASSIGNMENT', style: GoogleFonts.outfit(color: _muted, fontSize: 11, fontWeight: FontWeight.w800)),
+                    child: Text('AWAITING ASSIGNMENT', style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11, fontWeight: FontWeight.w800)),
                   ),
-                  ...pendingVisible.map(_buildPendingReviewCard),
+                  ...pendingVisible.map((request) => _buildPendingReviewCard(context, request)),
                   const SizedBox(height: 16),
                 ],
                 if (activeVisible.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8, left: 4),
-                    child: Text('MANUALLY ASSIGNED — IN PROGRESS', style: GoogleFonts.outfit(color: _muted, fontSize: 11, fontWeight: FontWeight.w800)),
+                    child: Text('MANUALLY ASSIGNED — IN PROGRESS', style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11, fontWeight: FontWeight.w800)),
                   ),
-                  ...activeVisible.map(_buildAdminManagedCard),
+                  ...activeVisible.map((request) => _buildAdminManagedCard(context, request)),
                 ],
               ],
             ),
@@ -352,16 +346,16 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
     clearSelection();
   }
 
-  Widget _buildPendingReviewCard(ServiceRequestModel request) {
+  Widget _buildPendingReviewCard(BuildContext context, ServiceRequestModel request) {
     final requestType = request.requestType.isNotEmpty ? request.requestType : 'hero_booking';
     final customerName = request.customerName.isNotEmpty ? request.customerName : 'Customer';
     final customerPhone = request.customerPhone;
     final details = request.rawDetails;
 
     return Card(
-      color: _card,
+      color: context.colors.surface,
       margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: _border)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: context.colors.border)),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -372,8 +366,8 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
                 if (selectMode) buildSelectionCheckbox(request.requestId),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: _pink.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
-                  child: Text(requestTypeLabel(requestType), style: const TextStyle(color: _pink, fontSize: 10, fontWeight: FontWeight.bold)),
+                  decoration: BoxDecoration(color: context.colors.accent.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+                  child: Text(requestTypeLabel(requestType), style: TextStyle(color: context.colors.accent, fontSize: 10, fontWeight: FontWeight.bold)),
                 ),
                 const Spacer(),
                 IconButton(
@@ -392,11 +386,11 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
               ],
             ),
             const SizedBox(height: 6),
-            Text(customerName, style: const TextStyle(color: _text, fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(customerName, style: TextStyle(color: context.colors.text, fontWeight: FontWeight.w700, fontSize: 14)),
             if (customerPhone.isNotEmpty)
-              Text(customerPhone, style: const TextStyle(color: _muted, fontSize: 11)),
+              Text(customerPhone, style: TextStyle(color: context.colors.mutedText, fontSize: 11)),
             const SizedBox(height: 6),
-            Text(requestSummary(requestType, details), style: const TextStyle(color: _muted, fontSize: 12)),
+            Text(requestSummary(requestType, details), style: TextStyle(color: context.colors.mutedText, fontSize: 12)),
             // NEW (per Nizam's DMart-cart-screenshot workflow): admin
             // needs the same visual evidence a hero sees, in case admin
             // ends up assigning/fulfilling this order manually.
@@ -409,7 +403,7 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
               children: [
                 Expanded(
                   child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: _pink),
+                    style: ElevatedButton.styleFrom(backgroundColor: context.colors.accent),
                     onPressed: () => _showAssignSheet(context, request.requestId, customerName),
                     child: const Text('Assign to Hero', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   ),
@@ -431,7 +425,7 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
     );
   }
 
-  Widget _buildAdminManagedCard(ServiceRequestModel request) {
+  Widget _buildAdminManagedCard(BuildContext context, ServiceRequestModel request) {
     final requestType = request.requestType.isNotEmpty ? request.requestType : 'hero_booking';
     final customerName = request.customerName.isNotEmpty ? request.customerName : 'Customer';
     final customerPhone = request.customerPhone;
@@ -439,9 +433,9 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
     final status = request.status.isNotEmpty ? request.status : 'hero_assigned';
 
     return Card(
-      color: _card,
+      color: context.colors.surface,
       margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: _border)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: context.colors.border)),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -452,8 +446,8 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
                 if (selectMode) buildSelectionCheckbox(request.requestId),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: _pink.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
-                  child: Text(requestTypeLabel(requestType), style: const TextStyle(color: _pink, fontSize: 10, fontWeight: FontWeight.bold)),
+                  decoration: BoxDecoration(color: context.colors.accent.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+                  child: Text(requestTypeLabel(requestType), style: TextStyle(color: context.colors.accent, fontSize: 10, fontWeight: FontWeight.bold)),
                 ),
                 const Spacer(),
                 Container(
@@ -473,8 +467,8 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
               ],
             ),
             const SizedBox(height: 6),
-            Text(customerName, style: const TextStyle(color: _text, fontWeight: FontWeight.w700, fontSize: 14)),
-            Text('Hero: $assignedHeroName', style: const TextStyle(color: _muted, fontSize: 11)),
+            Text(customerName, style: TextStyle(color: context.colors.text, fontWeight: FontWeight.w700, fontSize: 14)),
+            Text('Hero: $assignedHeroName', style: TextStyle(color: context.colors.mutedText, fontSize: 11)),
             const SizedBox(height: 10),
             ServiceRequestManualStatusControl(requestId: request.requestId, currentStatus: status),
             const SizedBox(height: 8),
@@ -506,11 +500,11 @@ class _AdminNewOrdersScreenState extends State<AdminNewOrdersScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _card,
-        title: Text('Cancel this request?', style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800)),
-        content: const Text(
+        backgroundColor: ctx.colors.surface,
+        title: Text('Cancel this request?', style: GoogleFonts.outfit(color: ctx.colors.text, fontWeight: FontWeight.w800)),
+        content: Text(
           'This will permanently delete the request. This cannot be undone.',
-          style: TextStyle(color: _muted),
+          style: TextStyle(color: ctx.colors.mutedText),
         ),
         actions: [
           TextButton(
@@ -659,37 +653,37 @@ class AssignHeroSheetState extends State<AssignHeroSheet> {
     return Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
       padding: const EdgeInsets.all(20),
-      decoration: const BoxDecoration(
-        color: _surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Assign Hero for ${widget.customerName}', style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800, fontSize: 16)),
+          Text('Assign Hero for ${widget.customerName}', style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w800, fontSize: 16)),
           const SizedBox(height: 4),
-          const Text('Confirm with the hero by phone before assigning.', style: TextStyle(color: _muted, fontSize: 11)),
+          Text('Confirm with the hero by phone before assigning.', style: TextStyle(color: context.colors.mutedText, fontSize: 11)),
           const SizedBox(height: 12),
           TextField(
             controller: _estimateCtrl,
             keyboardType: TextInputType.number,
-            style: const TextStyle(color: _text),
-            decoration: const InputDecoration(
+            style: TextStyle(color: context.colors.text),
+            decoration: InputDecoration(
               labelText: 'Estimated amount (optional)',
-              labelStyle: TextStyle(color: _muted, fontSize: 12),
+              labelStyle: TextStyle(color: context.colors.mutedText, fontSize: 12),
               prefixText: '₹ ',
               border: OutlineInputBorder(),
               helperText: 'If pricing already came up on the call — the hero can also set this later.',
-              helperStyle: TextStyle(color: _muted, fontSize: 10),
+              helperStyle: TextStyle(color: context.colors.mutedText, fontSize: 10),
             ),
           ),
           const SizedBox(height: 12),
           Flexible(
             child: _onlineHeroes.isEmpty
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.all(20),
-                    child: Text('No heroes online', style: TextStyle(color: _muted)),
+                    child: Text('No heroes online', style: TextStyle(color: context.colors.mutedText)),
                   )
                 : ListView.builder(
                     shrinkWrap: true,
@@ -698,7 +692,7 @@ class AssignHeroSheetState extends State<AssignHeroSheet> {
                       final hero = _onlineHeroes[i];
                       final isAvailable = hero['isAvailable'] == true;
                       return Card(
-                        color: _card,
+                        color: context.colors.surface,
                         margin: const EdgeInsets.symmetric(vertical: 4),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         child: ListTile(
@@ -708,9 +702,9 @@ class AssignHeroSheetState extends State<AssignHeroSheet> {
                             backgroundColor: isAvailable ? _green.withValues(alpha: 0.2) : _red.withValues(alpha: 0.2),
                             child: Text(((hero['name'] as String).isNotEmpty ? hero['name'] as String : 'H')[0].toUpperCase(), style: TextStyle(color: isAvailable ? _green : _red)),
                           ),
-                          title: Text(hero['name'] as String, style: const TextStyle(color: _text)),
-                          subtitle: Text('${hero['vehicleType']}${isAvailable ? '' : ' · on a task'}', style: const TextStyle(color: _muted, fontSize: 11)),
-                          trailing: _assigning ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _pink)) : null,
+                          title: Text(hero['name'] as String, style: TextStyle(color: context.colors.text)),
+                          subtitle: Text('${hero['vehicleType']}${isAvailable ? '' : ' · on a task'}', style: TextStyle(color: context.colors.mutedText, fontSize: 11)),
+                          trailing: _assigning ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: context.colors.accent)) : null,
                         ),
                       );
                     },
@@ -781,7 +775,7 @@ class _ServiceRequestManualStatusControlState extends State<ServiceRequestManual
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton(
-        style: ElevatedButton.styleFrom(backgroundColor: _pink),
+        style: ElevatedButton.styleFrom(backgroundColor: context.colors.accent),
         onPressed: _updating ? null : () => _advanceTo(nextStatus),
         child: _updating
             ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))

@@ -20,9 +20,6 @@ import '../widgets/chitti_screen_tag.dart';
 import 'custom_food_order_screen.dart';
 import 'partner_shop_order_screen.dart';
 
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
 const Color _kPink = Color(0xFFFF4FA3);
 const Color _kPinkDark = Color(0xFFBE2A7A);
 
@@ -32,20 +29,24 @@ class FoodHubScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.watch<LocalizationService>().t;
+    final theme = Theme.of(context);
+    final kBg = theme.scaffoldBackgroundColor;
+    final kText = theme.colorScheme.onSurface;
+    final kMuted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     return ChittiScreenTag(
       label: 'Food Dashboard',
       child: Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: kBg,
       appBar: AppBar(
-        backgroundColor: _kBg,
+        backgroundColor: kBg,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _kText),
-        title: Text('🍛 ${t('food_delivery_title')}', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 18)),
+        iconTheme: IconThemeData(color: kText),
+        title: Text('🍛 ${t('food_delivery_title')}', style: GoogleFonts.outfit(color: kText, fontWeight: FontWeight.w800, fontSize: 18)),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(t('food_hub_prompt'), style: GoogleFonts.outfit(color: _kMuted, fontSize: 13)),
+          Text(t('food_hub_prompt'), style: GoogleFonts.outfit(color: kMuted, fontSize: 13)),
           const SizedBox(height: 16),
           _HubTile(
             key: const Key('food_hub_custom_order_tile'),
@@ -59,9 +60,9 @@ class FoodHubScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Text(t('food_hub_shops_heading'), style: GoogleFonts.outfit(color: _kText, fontSize: 14.5, fontWeight: FontWeight.w800)),
+          Text(t('food_hub_shops_heading'), style: GoogleFonts.outfit(color: kText, fontSize: 14.5, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          Text(t('food_hub_shops_subheading'), style: GoogleFonts.outfit(color: _kMuted, fontSize: 12)),
+          Text(t('food_hub_shops_subheading'), style: GoogleFonts.outfit(color: kMuted, fontSize: 12)),
           const SizedBox(height: 14),
           GridView.count(
             key: const Key('food_hub_partner_shops_grid'),

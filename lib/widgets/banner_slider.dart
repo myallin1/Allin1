@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'cached_cloud_image.dart';
+import 'on_screen.dart';
 
 /// A text-only promo slide (e.g. "Internet Offers") rendered as a
 /// gradient card, mixed into the same auto-scrolling PageView as the
@@ -68,6 +69,9 @@ class _BannerAdsSliderState extends State<BannerAdsSlider> {
     // actually read before it moves on, with a gentler glide between slides.
     _timer = Timer.periodic(const Duration(seconds: 5), (timer) {
       if (!mounted) return;
+      // A banner scrolled out of the viewport (or in a muted tab) must not
+      // animate a PageView nobody is looking at — see on_screen.dart.
+      if (!widgetIsOnScreen(context)) return;
       final total = widget.textSlides.length + widget.imageUrls.length;
       if (total <= 1) return;
       setState(() {
@@ -167,6 +171,11 @@ class _BannerAdsSliderState extends State<BannerAdsSlider> {
               borderRadius: BorderRadius.circular(18),
               child: CachedCloudImage(
                 widget.imageUrls[imageIndex],
+                // Decode at ~2x the strip's height instead of the source
+                // resolution. Without this a 140dp banner decoded its full
+                // (often 1080p+) photo, which is megabytes of bitmap per
+                // slide on the home screen.
+                cacheWidth: 800,
                 errorWidget: const Center(
                   child: Icon(Icons.broken_image_rounded, color: Colors.grey),
                 ),

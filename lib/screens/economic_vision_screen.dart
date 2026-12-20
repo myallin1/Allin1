@@ -29,15 +29,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../config/economic_vision_data.dart';
+import '../services/theme_context_extensions.dart';
 import '../widgets/pulse_glow_text.dart';
 
-const Color _bg = Color(0xFFFFF6FA);
-const Color _surface = Color(0xFFFFFFFF);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _pinkDark = Color(0xFFBE2A7A);
-const Color _card = Color(0xFFFFEAF3);
-const Color _text = Color(0xFF201A22);
-const Color _muted = Color(0xFF8C7A88);
 const Color _green = Color(0xFF00A84A);
 const Color _amber = Color(0xFFB8860B);
 
@@ -51,46 +45,46 @@ class EconomicVisionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
           SliverAppBar(
             pinned: true,
             expandedHeight: 232,
-            backgroundColor: _pinkDark,
+            backgroundColor: context.colors.surface,
             iconTheme: const IconThemeData(color: Colors.white),
             flexibleSpace: FlexibleSpaceBar(
-              background: _header(),
+              background: _header(context),
             ),
           ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 34),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                _sectionTitle('📊  தமிழ்நாட்டின் 5 வருட சித்திரம்'),
+                _sectionTitle(context, '📊  தமிழ்நாட்டின் 5 வருட சித்திரம்'),
                 const SizedBox(height: 10),
-                _visionCard(),
+                _visionCard(context),
                 const SizedBox(height: 18),
-                _sectionTitle('🏭  எந்தெந்த சேவைகளில் பணம் போகிறது?'),
+                _sectionTitle(context, '🏭  எந்தெந்த சேவைகளில் பணம் போகிறது?'),
                 const SizedBox(height: 10),
-                _categoryBreakdown(),
+                _categoryBreakdown(context),
                 const SizedBox(height: 18),
-                _sectionTitle('🚀  MyAllin1 உறுதிமொழிகள்'),
+                _sectionTitle(context, '🚀  MyAllin1 உறுதிமொழிகள்'),
                 const SizedBox(height: 10),
-                _corePointsCard(),
+                _corePointsCard(context),
                 const SizedBox(height: 18),
-                _heroImage(),
+                _heroImage(context),
                 const SizedBox(height: 18),
-                _sectionTitle('💡  MyAllin1 தீர்வு'),
+                _sectionTitle(context, '💡  MyAllin1 தீர்வு'),
                 const SizedBox(height: 10),
-                _solutionCard(),
+                _solutionCard(context),
                 const SizedBox(height: 18),
-                _factsCard(),
+                _factsCard(context),
                 const SizedBox(height: 18),
                 _ctaCard(context),
                 const SizedBox(height: 16),
-                _sourceFooter(),
+                _sourceFooter(context),
               ]),
             ),
           ),
@@ -100,11 +94,11 @@ class EconomicVisionScreen extends StatelessWidget {
   }
 
   // ── Header ────────────────────────────────────────────────────
-  Widget _header() {
+  Widget _header(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [_pink, _pinkDark],
+          colors: [context.colors.accent, context.colors.accentSecondary],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -164,20 +158,20 @@ class EconomicVisionScreen extends StatelessWidget {
     );
   }
 
-  Widget _sectionTitle(String s) => Text(s,
+  Widget _sectionTitle(BuildContext context, String s) => Text(s,
       style: GoogleFonts.outfit(
-          color: _text, fontSize: 15.5, fontWeight: FontWeight.w800,),);
+          color: context.colors.text, fontSize: 15.5, fontWeight: FontWeight.w800,),);
 
-  Widget _shell({required Widget child}) => Container(
+  Widget _shell(BuildContext context, {required Widget child}) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: _surface,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: _card, width: 1.5),
+          border: Border.all(color: context.colors.border, width: 1.5),
           boxShadow: [
             BoxShadow(
-              color: _pink.withValues(alpha: 0.07),
+              color: context.colors.accent.withValues(alpha: 0.07),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
@@ -187,13 +181,13 @@ class EconomicVisionScreen extends StatelessWidget {
       );
 
   // ── 5-year vision ─────────────────────────────────────────────
-  Widget _visionCard() => _shell(
+  Widget _visionCard(BuildContext context) => _shell(context,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               EconomicVisionData.annualIntro,
-              style: GoogleFonts.outfit(color: _muted, fontSize: 12.5, height: 1.5),
+              style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12.5, height: 1.5),
             ),
             const SizedBox(height: 10),
             Row(
@@ -201,7 +195,7 @@ class EconomicVisionScreen extends StatelessWidget {
               children: [
                 Text(EconomicVisionData.annualRange,
                     style: GoogleFonts.outfit(
-                        color: _pinkDark,
+                        color: context.colors.accentSecondary,
                         fontSize: 23,
                         fontWeight: FontWeight.w900,),),
                 const SizedBox(width: 6),
@@ -209,37 +203,37 @@ class EconomicVisionScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 5),
                   child: Text('கோடி',
                       style: GoogleFonts.outfit(
-                          color: _pinkDark,
+                          color: context.colors.accentSecondary,
                           fontSize: 15,
                           fontWeight: FontWeight.w800,),),
                 ),
               ],
             ),
             Text('கோடி வெளியேறுகிறது.',
-                style: GoogleFonts.outfit(color: _muted, fontSize: 12.5),),
+                style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12.5),),
             const SizedBox(height: 16),
-            const Divider(height: 1, color: _card),
+            Divider(height: 1, color: context.colors.border),
             const SizedBox(height: 14),
             Text('5 ஆண்டுகளில் (சந்தை வளர்ச்சியுடன்)',
                 style: GoogleFonts.outfit(
-                    color: _text, fontSize: 12.5, fontWeight: FontWeight.w700,),),
+                    color: context.colors.text, fontSize: 12.5, fontWeight: FontWeight.w700,),),
             const SizedBox(height: 12),
-            ..._yearRows(),
+            ..._yearRows(context),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: _pink.withValues(alpha: 0.10),
+                color: context.colors.accent.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.functions_rounded, color: _pinkDark, size: 18),
+                  Icon(Icons.functions_rounded, color: context.colors.accentSecondary, size: 18),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(EconomicVisionData.fiveYearTotal,
                         style: GoogleFonts.outfit(
-                            color: _pinkDark,
+                            color: context.colors.accentSecondary,
                             fontSize: 15,
                             fontWeight: FontWeight.w900,),),
                   ),
@@ -250,7 +244,7 @@ class EconomicVisionScreen extends StatelessWidget {
         ),
       );
 
-  List<Widget> _yearRows() {
+  List<Widget> _yearRows(BuildContext context) {
     return EconomicVisionData.fiveYearBuildUp
         .map((y) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -259,7 +253,7 @@ class EconomicVisionScreen extends StatelessWidget {
                   SizedBox(
                     width: 54,
                     child: Text(y.$1,
-                        style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),),
+                        style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11.5),),
                   ),
                   Expanded(
                     child: ClipRRect(
@@ -267,8 +261,8 @@ class EconomicVisionScreen extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: y.$3,
                         minHeight: 9,
-                        backgroundColor: _card,
-                        valueColor: const AlwaysStoppedAnimation(_pink),
+                        backgroundColor: context.colors.border,
+                        valueColor: AlwaysStoppedAnimation(context.colors.accent),
                       ),
                     ),
                   ),
@@ -278,7 +272,7 @@ class EconomicVisionScreen extends StatelessWidget {
                     child: Text('₹${y.$2} கோடி',
                         textAlign: TextAlign.right,
                         style: GoogleFonts.outfit(
-                            color: _text,
+                            color: context.colors.text,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,),),
                   ),
@@ -289,7 +283,7 @@ class EconomicVisionScreen extends StatelessWidget {
   }
 
   // ── Category breakdown ────────────────────────────────────────
-  Widget _categoryBreakdown() {
+  Widget _categoryBreakdown(BuildContext context) {
     // 8 SECTORS, SPLIT INTO TWO HONEST GROUPS (Aug 13 2026).
     //
     // The split is not cosmetic — it is the difference between a claim we
@@ -309,7 +303,7 @@ class EconomicVisionScreen extends StatelessWidget {
     // Merging the two under one "we will save this" banner would be the
     // fastest way for a critic to discredit the whole campaign. Keep the
     // labels.
-    return _shell(
+    return _shell(context,
       child: Column(
         children: [
           // LAYOUT FIX (Aug 13 2026 — CTO review: amounts were hugging the
@@ -322,14 +316,14 @@ class EconomicVisionScreen extends StatelessWidget {
           // breathing room), and the bar spans the FULL card width beneath
           // them. Easier to read and it can no longer crowd at any font
           // scale or screen width.
-          _groupHeader(EconomicVisionData.group1Title, EconomicVisionData.group1Note, _pinkDark),
+          _groupHeader(context, EconomicVisionData.group1Title, EconomicVisionData.group1Note, context.colors.accentSecondary),
           const SizedBox(height: 12),
-          ...EconomicVisionData.addressableSectors.map(_catRow),
+          ...EconomicVisionData.addressableSectors.map((r) => _catRow(context, r)),
           const SizedBox(height: 4),
-          _groupHeader(EconomicVisionData.group2Title, EconomicVisionData.group2Note, _amber),
+          _groupHeader(context, EconomicVisionData.group2Title, EconomicVisionData.group2Note, _amber),
           const SizedBox(height: 12),
-          ...EconomicVisionData.importSectors.map(_catRow),
-          const Divider(height: 1, color: _card),
+          ...EconomicVisionData.importSectors.map((r) => _catRow(context, r)),
+          Divider(height: 1, color: context.colors.border),
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,7 +334,7 @@ class EconomicVisionScreen extends StatelessWidget {
                 child: Text(
                   EconomicVisionData.sectorFootnote,
                   style: GoogleFonts.outfit(
-                      color: _muted, fontSize: 11, height: 1.4,),
+                      color: context.colors.mutedText, fontSize: 11, height: 1.4,),
                 ),
               ),
             ],
@@ -350,7 +344,7 @@ class EconomicVisionScreen extends StatelessWidget {
     );
   }
 
-  Widget _groupHeader(String title, String note, Color color) => Row(
+  Widget _groupHeader(BuildContext context, String title, String note, Color color) => Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
@@ -374,14 +368,14 @@ class EconomicVisionScreen extends StatelessWidget {
                 const SizedBox(height: 1),
                 Text(note,
                     style: GoogleFonts.outfit(
-                        color: _muted, fontSize: 10, height: 1.35,),),
+                        color: context.colors.mutedText, fontSize: 10, height: 1.35,),),
               ],
             ),
           ),
         ],
       );
 
-  Widget _catRow(VisionSector r) => Padding(
+  Widget _catRow(BuildContext context, VisionSector r) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -392,23 +386,23 @@ class EconomicVisionScreen extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: _pink.withValues(alpha: 0.12),
+                    color: context.colors.accent.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(r.icon, color: _pinkDark, size: 16),
+                  child: Icon(r.icon, color: context.colors.accentSecondary, size: 16),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(r.label,
                       style: GoogleFonts.outfit(
-                          color: _text,
+                          color: context.colors.text,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,),),
                 ),
                 const SizedBox(width: 12),
                 Text(r.amount,
                     style: GoogleFonts.outfit(
-                        color: _pinkDark,
+                        color: context.colors.accentSecondary,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,),),
               ],
@@ -419,8 +413,8 @@ class EconomicVisionScreen extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: r.barValue,
                 minHeight: 7,
-                backgroundColor: _card,
-                valueColor: const AlwaysStoppedAnimation(_pinkDark),
+                backgroundColor: context.colors.border,
+                valueColor: AlwaysStoppedAnimation(context.colors.accentSecondary),
               ),
             ),
           ],
@@ -428,7 +422,7 @@ class EconomicVisionScreen extends StatelessWidget {
       );
 
   // ── MyAllin1 Core Points ──────────────────────────────────────
-  Widget _corePointsCard() => _shell(
+  Widget _corePointsCard(BuildContext context) => _shell(context,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -440,10 +434,10 @@ class EconomicVisionScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: _pink.withValues(alpha: 0.08),
+                          color: context.colors.accent.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Icon(point.$3, color: _pinkDark, size: 20),
+                        child: Icon(point.$3, color: context.colors.accentSecondary, size: 20),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -452,13 +446,13 @@ class EconomicVisionScreen extends StatelessWidget {
                           children: [
                             Text(point.$1,
                                 style: GoogleFonts.outfit(
-                                    color: _pinkDark,
+                                    color: context.colors.accentSecondary,
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,),),
                             const SizedBox(height: 6),
                             Text(point.$2,
                                 style: GoogleFonts.outfit(
-                                    color: _text,
+                                    color: context.colors.text,
                                     fontSize: 12.5,
                                     height: 1.4,),),
                           ],
@@ -472,14 +466,14 @@ class EconomicVisionScreen extends StatelessWidget {
       );
 
   // ── Hero Image ────────────────────────────────────────────────
-  Widget _heroImage() {
+  Widget _heroImage(BuildContext context) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: _pink.withValues(alpha: 0.15),
+            color: context.colors.accent.withValues(alpha: 0.15),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -497,12 +491,12 @@ class EconomicVisionScreen extends StatelessWidget {
   }
 
   // ── Solution ──────────────────────────────────────────────────
-  Widget _solutionCard() => Container(
+  Widget _solutionCard(BuildContext context) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [_pink, _pinkDark],
+          gradient: LinearGradient(
+            colors: [context.colors.accent, context.colors.accentSecondary],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -519,7 +513,7 @@ class EconomicVisionScreen extends StatelessWidget {
             const SizedBox(height: 14),
             ...EconomicVisionData.solutionRows.map((r) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _solutionRow(r.$1, r.$2, r.$3),
+              child: _solutionRow(context, r.$1, r.$2, r.$3),
             ),),
             const SizedBox(height: 16),
             Container(
@@ -541,7 +535,7 @@ class EconomicVisionScreen extends StatelessWidget {
         ),
       );
 
-  Widget _solutionRow(IconData icon, String big, String label) => Row(
+  Widget _solutionRow(BuildContext context, IconData icon, String big, String label) => Row(
         children: [
           Container(
             width: 40,
@@ -573,20 +567,20 @@ class EconomicVisionScreen extends StatelessWidget {
       );
 
   // ── Industry facts ────────────────────────────────────────────
-  Widget _factsCard() => _shell(
+  Widget _factsCard(BuildContext context) => _shell(context,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('📌  தொழில்துறை உண்மைகள்',
                 style: GoogleFonts.outfit(
-                    color: _text, fontSize: 14, fontWeight: FontWeight.w800,),),
+                    color: context.colors.text, fontSize: 14, fontWeight: FontWeight.w800,),),
             const SizedBox(height: 14),
-            ...EconomicVisionData.industryFacts.map((f) => _fact(f.$1, f.$2)),
+            ...EconomicVisionData.industryFacts.map((f) => _fact(context, f.$1, f.$2)),
           ],
         ),
       );
 
-  Widget _fact(String big, String label) => Padding(
+  Widget _fact(BuildContext context, String big, String label) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -595,7 +589,7 @@ class EconomicVisionScreen extends StatelessWidget {
               width: 62,
               child: Text(big,
                   style: GoogleFonts.outfit(
-                      color: _pinkDark,
+                      color: context.colors.accentSecondary,
                       fontSize: 16,
                       fontWeight: FontWeight.w900,),),
             ),
@@ -604,7 +598,7 @@ class EconomicVisionScreen extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 3),
                 child: Text(label,
                     style: GoogleFonts.outfit(
-                        color: _muted, fontSize: 11.5, height: 1.45,),),
+                        color: context.colors.mutedText, fontSize: 11.5, height: 1.45,),),
               ),
             ),
           ],
@@ -627,13 +621,13 @@ class EconomicVisionScreen extends StatelessWidget {
             Text(EconomicVisionData.ctaTitle,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.outfit(
-                    color: _text, fontSize: 14, fontWeight: FontWeight.w800,),),
+                    color: context.colors.text, fontSize: 14, fontWeight: FontWeight.w800,),),
             const SizedBox(height: 6),
             Text(
               EconomicVisionData.ctaBody,
               textAlign: TextAlign.center,
               style: GoogleFonts.outfit(
-                  color: _muted, fontSize: 12, height: 1.5,),
+                  color: context.colors.mutedText, fontSize: 12, height: 1.5,),
             ),
             const SizedBox(height: 14),
             SizedBox(
@@ -660,10 +654,10 @@ class EconomicVisionScreen extends StatelessWidget {
   // LEGALLY LOAD-BEARING — see the file header. This is what turns the
   // page from an advertising claim into a stated calculation with its
   // assumptions on display. Do not remove or bury it.
-  Widget _sourceFooter() => Container(
+  Widget _sourceFooter(BuildContext context) => Container(
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: _card.withValues(alpha: 0.6),
+          color: context.colors.subtleFill.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -671,11 +665,11 @@ class EconomicVisionScreen extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.fact_check_outlined, color: _muted, size: 14),
+                Icon(Icons.fact_check_outlined, color: context.colors.mutedText, size: 14),
                 const SizedBox(width: 6),
                 Text(EconomicVisionData.sourceTitle,
                     style: GoogleFonts.outfit(
-                        color: _muted,
+                        color: context.colors.mutedText,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,),),
               ],
@@ -684,7 +678,7 @@ class EconomicVisionScreen extends StatelessWidget {
             Text(
               EconomicVisionData.sourceBody,
               style: GoogleFonts.outfit(
-                  color: _muted, fontSize: 10, height: 1.55,),
+                  color: context.colors.mutedText, fontSize: 10, height: 1.55,),
             ),
           ],
         ),

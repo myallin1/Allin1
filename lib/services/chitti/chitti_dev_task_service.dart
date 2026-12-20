@@ -90,7 +90,7 @@ class ChittiDevPlanReport {
 // shape — see .github/workflows/antigravity_coder.yml (@agy) and
 // gemini_coder.yml (@gemini). Only the @mention tag differs; the admin
 // picks which one by name (or Chitti defaults to Claude when not asked).
-enum ChittiDevEngine { claude, gemini, antigravity }
+enum ChittiDevEngine { claude, gemini, antigravity, codex }
 
 extension ChittiDevEngineTag on ChittiDevEngine {
   /// The exact @mention each engine's GitHub Actions workflow triggers
@@ -104,6 +104,8 @@ extension ChittiDevEngineTag on ChittiDevEngine {
         return '@gemini';
       case ChittiDevEngine.antigravity:
         return '@agy';
+      case ChittiDevEngine.codex:
+        return '@codex';
     }
   }
 
@@ -115,6 +117,8 @@ extension ChittiDevEngineTag on ChittiDevEngine {
         return 'Gemini';
       case ChittiDevEngine.antigravity:
         return 'Antigravity';
+      case ChittiDevEngine.codex:
+        return 'Codex';
     }
   }
 
@@ -125,6 +129,9 @@ extension ChittiDevEngineTag on ChittiDevEngine {
       case 'antigravity':
       case 'agy':
         return ChittiDevEngine.antigravity;
+      case 'codex':
+      case 'chatgpt':
+        return ChittiDevEngine.codex;
       case 'claude':
       default:
         return ChittiDevEngine.claude;
@@ -141,6 +148,10 @@ class ChittiDevTaskService {
   static const String _repoOwnerKey = 'chitti_github_repo_owner_secure';
   static const String _repoNameKey = 'chitti_github_repo_name_secure';
 
+  /// Default repo fallback when not configured.
+  static const String kDefaultRepoOwner = 'myallin1';
+  static const String kDefaultRepoName = 'Allin1';
+
   /// Never logged, never returned in any tool result text — only ever
   /// read here to build the Authorization header.
   static Future<void> saveToken(String token) async {
@@ -152,7 +163,12 @@ class ChittiDevTaskService {
     await _secureStorage.write(key: _tokenKey, value: trimmed);
   }
 
-  static Future<String?> readToken() => _secureStorage.read(key: _tokenKey);
+  static Future<String?> readToken() async {
+    final token = await _secureStorage.read(key: _tokenKey);
+    final savedToken = token?.trim();
+    if (savedToken == null || savedToken.isEmpty) return null;
+    return savedToken;
+  }
 
   static Future<bool> hasToken() async {
     final token = await readToken();
@@ -168,9 +184,16 @@ class ChittiDevTaskService {
   }
 
   static Future<({String owner, String name})> readRepo() async {
-    final owner = await _secureStorage.read(key: _repoOwnerKey) ?? '';
-    final name = await _secureStorage.read(key: _repoNameKey) ?? '';
-    return (owner: owner, name: name);
+    final owner = await _secureStorage.read(key: _repoOwnerKey);
+    final name = await _secureStorage.read(key: _repoNameKey);
+    return (
+      owner: (owner != null && owner.trim().isNotEmpty)
+          ? owner.trim()
+          : kDefaultRepoOwner,
+      name: (name != null && name.trim().isNotEmpty)
+          ? name.trim()
+          : kDefaultRepoName,
+    );
   }
 
   // NEW (Sep 16 2026 — Nizam: "chitti admin oda intent purinjukutu...
@@ -194,17 +217,69 @@ class ChittiDevTaskService {
   // keyed by issue number, so an explicit issueNumber always resolves
   // to the engine that actually drafted THAT plan.
   static const String _planEngineByIssueKey = 'chitti_plan_issue_engine_map';
+  static const String _planRepoKey = 'chitti_last_plan_repo';
+
+  static String _repoId(({String owner, String name}) repo) =>
+      '${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}';
+
+  static ChittiDevEngine? _planEngineFromBody(String body) {
+    // Only the plan template written by createPlanIssue qualifies. In
+    // particular, an implementation-only issue must never be approved here.
+    if (!body.contains('please review this request. Reply with your audit') ||
+        !body.contains('Do not open a pull request or write any code yet')) {
+      return null;
+    }
+    for (final engine in ChittiDevEngine.values) {
+      if (body.contains('${engine.mention} please review this request.')) {
+        return engine;
+      }
+    }
+    return null;
+  }
+
+  static Future<ChittiDevEngine?> _fetchPlanEngine(
+    int number,
+    ({String owner, String name}) repo,
+    String token,
+  ) async {
+    try {
+      final response = await http.get(
+        Uri.https(
+          'api.github.com',
+          '/repos/${repo.owner}/${repo.name}/issues/$number',
+        ),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      ).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return null;
+      final issue = jsonDecode(response.body) as Map<String, dynamic>;
+      if (issue['pull_request'] != null || issue['state'] != 'open') {
+        return null;
+      }
+      return _planEngineFromBody(issue['body'] as String? ?? '');
+    } catch (_) {
+      return null;
+    }
+  }
 
   static Future<void> _rememberPlanIssue(
     int number, {
     required ChittiDevEngine engine,
+    required ({String owner, String name}) repo,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_lastPlanIssueKey, number);
-    await prefs.setString(_lastPlanEngineKey, engine.name);
+    final repoId = _repoId(repo);
     final map = await _readPlanEngineMap(prefs);
-    map[number.toString()] = engine.name;
+    map['$repoId#$number'] = engine.name;
     await prefs.setString(_planEngineByIssueKey, jsonEncode(map));
+    if (_repoId(await readRepo()) == repoId) {
+      await prefs.setInt(_lastPlanIssueKey, number);
+      await prefs.setString(_lastPlanEngineKey, engine.name);
+      await prefs.setString(_planRepoKey, repoId);
+    }
   }
 
   static Future<Map<String, dynamic>> _readPlanEngineMap(
@@ -221,12 +296,55 @@ class ChittiDevTaskService {
 
   static Future<int?> readLastPlanIssueNumber() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(_lastPlanIssueKey);
+    final repo = await readRepo();
+    final repoId = _repoId(repo);
+    final token = await readToken();
+    if (token == null) return null;
+    final localNumber = prefs.getString(_planRepoKey) == repoId
+        ? prefs.getInt(_lastPlanIssueKey)
+        : null;
+    if (localNumber != null) {
+      final engine = await _fetchPlanEngine(localNumber, repo, token);
+      if (engine != null) return localNumber;
+    }
+    // Reinstall, another device, deleted issue, or repo switch: recover
+    // from the configured repo only. Issues API includes PRs, so filter.
+    try {
+      final response = await http.get(
+        Uri.https(
+          'api.github.com',
+          '/repos/${repo.owner}/${repo.name}/issues',
+          {
+            'state': 'open',
+            'sort': 'created',
+            'direction': 'desc',
+            'per_page': '50',
+          },
+        ),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      ).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return null;
+      for (final item in jsonDecode(response.body) as List<dynamic>) {
+        final issue = item as Map<String, dynamic>;
+        if (issue['pull_request'] != null) continue;
+        final engine = _planEngineFromBody(issue['body'] as String? ?? '');
+        final number = issue['number'] as int?;
+        if (engine == null || number == null) continue;
+        await _rememberPlanIssue(number, engine: engine, repo: repo);
+        return number;
+      }
+    } catch (_) {
+      // No trusted issue can be selected while GitHub is unreachable.
+    }
+    return null;
   }
 
   static Future<ChittiDevEngine> readLastPlanEngine() async {
-    final prefs = await SharedPreferences.getInstance();
-    return ChittiDevEngineTag.fromName(prefs.getString(_lastPlanEngineKey));
+    return readEngineForIssue(await readLastPlanIssueNumber());
   }
 
   /// The engine that drafted [issueNumber]'s own plan, if known — falls
@@ -235,12 +353,28 @@ class ChittiDevTaskService {
   /// before this per-issue map existed.
   static Future<ChittiDevEngine> readEngineForIssue(int? issueNumber) async {
     final prefs = await SharedPreferences.getInstance();
+    final repo = await readRepo();
+    final repoId = _repoId(repo);
     if (issueNumber != null) {
       final map = await _readPlanEngineMap(prefs);
-      final stored = map[issueNumber.toString()] as String?;
+      final stored = map['$repoId#$issueNumber'] as String?;
       if (stored != null) return ChittiDevEngineTag.fromName(stored);
+      final token = await readToken();
+      if (token != null) {
+        final engine = await _fetchPlanEngine(issueNumber, repo, token);
+        if (engine != null) {
+          map['$repoId#$issueNumber'] = engine.name;
+          await prefs.setString(_planEngineByIssueKey, jsonEncode(map));
+          return engine;
+        }
+      }
     }
-    return ChittiDevEngineTag.fromName(prefs.getString(_lastPlanEngineKey));
+    return ChittiDevEngineTag.fromName(
+      prefs.getString(_planRepoKey) == repoId &&
+              issueNumber == prefs.getInt(_lastPlanIssueKey)
+          ? prefs.getString(_lastPlanEngineKey)
+          : null,
+    );
   }
 
   /// Creates a GitHub issue tagging @claude, so the already-installed
@@ -288,20 +422,29 @@ class ChittiDevTaskService {
     ChittiDevEngine engine = ChittiDevEngine.claude,
     Uint8List? imageBytes,
   }) async {
+    // The local Codex runner always requires an admin-reviewed plan.
+    if (engine == ChittiDevEngine.codex) {
+      return createPlanIssue(
+        title: title,
+        description: description,
+        engine: engine,
+        imageBytes: imageBytes,
+      );
+    }
     final token = await readToken();
     if (token == null || token.isEmpty) {
       return const ChittiDevTaskResult(
         success: false,
-        error: 'No GitHub token configured yet. Add one in AI Settings '
-            'under Developer Automation first.',
+        error: 'No GitHub token configured yet. Open Dev > Development '
+            'Monitor > Repo Configuration to add one.',
       );
     }
     final repo = await readRepo();
     if (repo.owner.isEmpty || repo.name.isEmpty) {
       return const ChittiDevTaskResult(
         success: false,
-        error: 'No GitHub repository configured yet. Add the owner and '
-            'repo name in AI Settings first.',
+        error: 'No GitHub repository configured yet. Open Dev > Development '
+            'Monitor > Repo Configuration to set it.',
       );
     }
 
@@ -382,22 +525,24 @@ class ChittiDevTaskService {
     if (token == null || token.isEmpty) {
       return const ChittiDevTaskResult(
         success: false,
-        error: 'No GitHub token configured yet. Add one in AI Settings '
-            'under Developer Automation first.',
+        error: 'No GitHub token configured yet. Open Dev > Development '
+            'Monitor > Repo Configuration to add one.',
       );
     }
     final repo = await readRepo();
     if (repo.owner.isEmpty || repo.name.isEmpty) {
       return const ChittiDevTaskResult(
         success: false,
-        error: 'No GitHub repository configured yet. Add the owner and '
-            'repo name in AI Settings first.',
+        error: 'No GitHub repository configured yet. Open Dev > Development '
+            'Monitor > Repo Configuration to set it.',
       );
     }
 
     final mention = engine.mention;
     final imageSection = await _describeAttachedImage(imageBytes);
-    final body = '$description$imageSection\n\n'
+    final body =
+        '${engine == ChittiDevEngine.codex ? '[chitti-codex]\n\n' : ''}'
+        '$description$imageSection\n\n'
         '$mention please review this request. Reply with your audit and a '
         'concrete implementation plan (approach, files likely touched, '
         'risks/tradeoffs) as a comment on this issue. **Do not open a pull '
@@ -423,7 +568,7 @@ class ChittiDevTaskService {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final number = decoded['number'] as int?;
         if (number != null) {
-          await _rememberPlanIssue(number, engine: engine);
+          await _rememberPlanIssue(number, engine: engine, repo: repo);
         }
         return ChittiDevTaskResult(
           success: true,
@@ -487,9 +632,26 @@ class ChittiDevTaskService {
             'draft the plan first.',
       );
     }
-    final mention = (engine ?? await readEngineForIssue(number)).mention;
+    // An explicit number may refer to an implementation issue, or to a
+    // different repo after settings change. Never approve without checking.
+    final verifiedEngine = await _fetchPlanEngine(number, repo, token);
+    if (verifiedEngine == null) {
+      return const ChittiDevCommentResult(
+        success: false,
+        error:
+            'Could not verify this plan issue in the configured GitHub repository.',
+      );
+    }
+    if (engine != null && engine != verifiedEngine) {
+      return const ChittiDevCommentResult(
+        success: false,
+        error: 'The selected engine does not match this plan issue.',
+      );
+    }
+    final mention = verifiedEngine.mention;
 
-    final body = '$mention proceed with the plan above — the admin has '
+    final body = '${mention == '@codex' ? '[chitti-codex-approved]\n\n' : ''}'
+        '$mention proceed with the plan above — the admin has '
         'reviewed and approved it. Please implement it now and open a '
         'pull request.'
         '${extraNote != null && extraNote.trim().isNotEmpty ? '\n\nAdditional note from the admin: ${extraNote.trim()}' : ''}';
@@ -594,8 +756,11 @@ class ChittiDevTaskService {
         // every Gemini/Antigravity plan comment was invisible here and
         // check_dev_plan always reported "no plan yet" for those two
         // engines, even after they had genuinely posted one.
+        final body = comment['body'] as String? ?? '';
         final loginLower = login.toLowerCase();
-        final looksLikeAnEngineBot = loginLower.contains('claude') ||
+        final looksLikeAnEngineBot = (body.startsWith('[chitti-codex-plan]') &&
+                loginLower == repo.owner.toLowerCase()) ||
+            loginLower.contains('claude') ||
             loginLower.contains('gemini') ||
             loginLower.contains('antigravity') ||
             loginLower.contains('agy') ||
@@ -606,7 +771,6 @@ class ChittiDevTaskService {
         // 'github-actions[bot]' above. Without this exclusion that
         // routing notification — not a plan — would be shown to the
         // admin as "here's what Gemini posted."
-        final body = comment['body'] as String? ?? '';
         final isEngineHandoffNotice =
             body.contains('the Claude engine failed on this task');
         if (looksLikeAnEngineBot && !isEngineHandoffNotice) {

@@ -22,6 +22,8 @@ Future<void> showMobileServiceSheet(
   BuildContext context, {
   required String issueId,
   required String issueTitle,
+  String? sellerId,
+  String? sellerName,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -30,6 +32,8 @@ Future<void> showMobileServiceSheet(
     builder: (_) => _MobileServiceSheet(
       issueId: issueId,
       issueTitle: issueTitle,
+      sellerId: sellerId,
+      sellerName: sellerName,
     ),
   );
 }
@@ -37,8 +41,15 @@ Future<void> showMobileServiceSheet(
 class _MobileServiceSheet extends StatefulWidget {
   final String issueId;
   final String issueTitle;
+  final String? sellerId;
+  final String? sellerName;
 
-  const _MobileServiceSheet({required this.issueId, required this.issueTitle});
+  const _MobileServiceSheet({
+    required this.issueId,
+    required this.issueTitle,
+    this.sellerId,
+    this.sellerName,
+  });
 
   @override
   State<_MobileServiceSheet> createState() => _MobileServiceSheetState();
@@ -115,6 +126,10 @@ class _MobileServiceSheetState extends State<_MobileServiceSheet> {
           'category': 'mobile',
           'categoryLabel': 'Mobile',
           'intent': 'mobile_repair',
+          if (widget.sellerId != null && widget.sellerId!.isNotEmpty)
+            'sellerId': widget.sellerId,
+          if (widget.sellerName != null && widget.sellerName!.isNotEmpty)
+            'sellerName': widget.sellerName,
           'issueType': widget.issueId,
           'phoneModel': _phoneModelCtrl.text.trim(),
           'issue': '${widget.issueTitle} — ${_phoneModelCtrl.text.trim()}'
@@ -238,31 +253,43 @@ class _MobileServiceSheetState extends State<_MobileServiceSheet> {
                       SizedBox(
                         width: double.infinity,
                         height: 50,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: kMobPink,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: kMobPinkGradient,
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
                             ),
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: kMobBrandShadow,
                           ),
-                          onPressed: _sending ? null : _submit,
-                          child: _sending
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: _sending ? null : _submit,
+                            child: _sending
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(
+                                    'Book Repair',
+                                    style: GoogleFonts.outfit(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
-                                )
-                              : Text(
-                                  'Book Repair',
-                                  style: GoogleFonts.outfit(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                          ),
                         ),
                       ),
                     ],

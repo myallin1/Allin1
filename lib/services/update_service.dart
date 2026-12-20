@@ -24,6 +24,10 @@ class UpdateService {
   // matching the same release-filename convention as the other 3.
   static const String sellerApkUrl =
       'https://github.com/myallin1/Allin1-update-release/releases/latest/download/allin1-seller.apk';
+  // Windows desktop bundle published by the CI Windows runner. The bundle
+  // contains the executable, DLLs, and Flutter data directory at its root.
+  static const String windowsZipUrl =
+      'https://github.com/myallin1/Allin1-update-release/releases/latest/download/allin1-admin-windows.zip';
 
   bool isUpdatePayload(Map<String, dynamic> data) {
     final explicit = _asBool(data['update_available']);
@@ -113,7 +117,7 @@ class UpdateService {
     };
   }
 
-  List<String> _parseFeatureList(raw) {
+  List<String> _parseFeatureList(Object? raw) {
     if (raw is List) {
       return raw
           .map((item) => item?.toString().trim() ?? '')
@@ -131,7 +135,7 @@ class UpdateService {
         .toList(growable: false);
   }
 
-  bool _asBool(value) {
+  bool _asBool(Object? value) {
     if (value is bool) {
       return value;
     }
@@ -139,7 +143,7 @@ class UpdateService {
     return normalized == 'true' || normalized == '1' || normalized == 'yes';
   }
 
-  String _stringValue(value) {
+  String _stringValue(Object? value) {
     return value?.toString().trim() ?? '';
   }
 

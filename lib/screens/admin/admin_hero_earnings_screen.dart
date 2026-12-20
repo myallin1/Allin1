@@ -41,17 +41,13 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/hero_wallet_service.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/admin/cached_analytics_view.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 const Color _red = Color(0xFFFF5252);
-const Color _text = Color(0xFFEEEEF5);
 const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x1AFFFFFF);
 
 enum _Range { today, week, month, all }
 
@@ -80,20 +76,20 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _card,
+        backgroundColor: context.colors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Send top-up reminder?',
-            style: TextStyle(color: _text, fontWeight: FontWeight.w800),),
-        content: const Text(
+        title: Text('Send top-up reminder?',
+            style: TextStyle(color: context.colors.text, fontWeight: FontWeight.w800),),
+        content: Text(
           'Every hero currently in minus gets one notification showing '
           'their own amount owed. Heroes who owe nothing are not '
           'contacted, and nobody is blocked from working.',
-          style: TextStyle(color: _muted, fontSize: 12.5, height: 1.45),
+          style: TextStyle(color: context.colors.mutedText, fontSize: 12.5, height: 1.45),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(color: _muted)),
+            child: Text('Cancel', style: TextStyle(color: context.colors.mutedText)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -136,7 +132,7 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
   /// Hive cache, where a whole number stored as 50.0 can return as int
   /// 50. `as double` happens to work under dart2js (one number type) but
   /// throws on native Android — so never assert the type, coerce it.
-  static double _amountOf(v) {
+  static double _amountOf(Object? v) {
     if (v is num) return v.toDouble();
     if (v is String) return double.tryParse(v) ?? 0;
     return 0;
@@ -231,14 +227,14 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text('Hero Earnings',
             style: GoogleFonts.outfit(
-                color: _text, fontWeight: FontWeight.w800, fontSize: 18,),),
+                color: context.colors.appBarForeground, fontWeight: FontWeight.w800, fontSize: 18,),),
       ),
       body: CachedAnalyticsView<Map<String, dynamic>>(
         cacheKey: 'admin_hero_earnings',
@@ -246,7 +242,7 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
         emptyMessage: 'No data loaded yet. Tap Fetch to pull the hero '
             'roster and earnings ledger once — after that every filter '
             'below is free.',
-        extraActions: [_buildControls()],
+        extraActions: [_buildControls(context)],
         builder: (context, data) {
           final heroes =
               Map<String, dynamic>.from(data['heroes'] as Map? ?? {});
@@ -314,11 +310,11 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
               Row(
                 children: [
                   Expanded(
-                      child: _stat('Paid to heroes',
+                      child: _stat(context, 'Paid to heroes',
                           '₹${totalEarned.toStringAsFixed(2)}', _green,),),
                   const SizedBox(width: 10),
                   Expanded(
-                      child: _stat('Deducted',
+                      child: _stat(context, 'Deducted',
                           '−₹${totalDeducted.toStringAsFixed(2)}', _red,),),
                 ],
               ),
@@ -327,11 +323,12 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
                 children: [
                   Expanded(
                       child: _stat(
+                          context,
                           'Net',
                           '₹${(totalEarned - totalDeducted).toStringAsFixed(2)}',
                           _gold,),),
                   const SizedBox(width: 10),
-                  Expanded(child: _stat('Heroes', '${perHero.length}', _text)),
+                  Expanded(child: _stat(context, 'Heroes', '${perHero.length}', context.colors.text)),
                 ],
               ),
               const SizedBox(height: 12),
@@ -355,14 +352,14 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
                 return Row(
                   children: [
                     Expanded(
-                        child: _stat('Owed by heroes',
+                        child: _stat(context, 'Owed by heroes',
                             '₹${owed.toStringAsFixed(2)}', _red,),),
                     const SizedBox(width: 10),
                     Expanded(
-                        child: _stat('Heroes in minus', '$inMinus', _gold),),
+                        child: _stat(context, 'Heroes in minus', '$inMinus', _gold),),
                     const SizedBox(width: 10),
                     Expanded(
-                        child: _stat('Topped up',
+                        child: _stat(context, 'Topped up',
                             '₹${topped.toStringAsFixed(0)}', _green,),),
                   ],
                 );
@@ -377,11 +374,11 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _sendingReminders ? null : _sendTopUpReminders,
                   icon: _sendingReminders
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 15,
                           height: 15,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: _gold,),
+                              strokeWidth: 2, color: context.colors.accent,),
                         )
                       : const Icon(Icons.campaign_rounded, size: 17),
                   label: Text(
@@ -392,8 +389,8 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
                         fontSize: 12.5, fontWeight: FontWeight.w700,),
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _gold,
-                    side: const BorderSide(color: _gold),
+                    foregroundColor: context.colors.accent,
+                    side: BorderSide(color: context.colors.accent),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),),
                   ),
@@ -403,7 +400,7 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
               Text(
                 'PER HERO (${entries.length})',
                 style: GoogleFonts.outfit(
-                    color: _muted,
+                    color: context.colors.mutedText,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.1,),
@@ -416,11 +413,12 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
                     'No hero earnings in this window.',
                     textAlign: TextAlign.center,
                     style:
-                        GoogleFonts.outfit(color: _muted, fontSize: 12.5),
+                        GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12.5),
                   ),
                 ),
               for (final e in entries)
                 _heroRow(
+                  context: context,
                   id: e.key,
                   name: nameOf(e.key),
                   phone: ((heroes[e.key] as Map?)?['phone'] as String?) ?? '',
@@ -441,38 +439,38 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
     );
   }
 
-  Widget _buildControls() {
+  Widget _buildControls(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Filter chips cost NOTHING — they re-slice the cached snapshot.
         // Said out loud so an admin is not afraid to use them.
         Text('Filters re-use the last Fetch — switching these is free',
-            style: GoogleFonts.outfit(color: _muted, fontSize: 10.5),),
+            style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 10.5),),
         const SizedBox(height: 6),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
-            _chip('Today', _Range.today),
-            _chip('7 days', _Range.week),
-            _chip('This month', _Range.month),
-            _chip('All', _Range.all),
+            _chip(context, 'Today', _Range.today),
+            _chip(context, '7 days', _Range.week),
+            _chip(context, 'This month', _Range.month),
+            _chip(context, 'All', _Range.all),
           ],
         ),
         const SizedBox(height: 8),
         TextField(
-          style: const TextStyle(color: _text, fontSize: 13),
+        style: TextStyle(color: context.colors.text, fontSize: 13),
           onChanged: (v) => setState(() => _search = v.trim().toLowerCase()),
           decoration: InputDecoration(
             isDense: true,
             hintText: 'Search hero name or phone',
-            hintStyle: const TextStyle(color: _muted, fontSize: 12.5),
+            hintStyle: TextStyle(color: context.colors.mutedText, fontSize: 12.5),
             filled: true,
-            fillColor: _card,
+            fillColor: context.colors.surface,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: _border),
+              borderSide: BorderSide(color: context.colors.border),
             ),
           ),
         ),
@@ -481,9 +479,9 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
           Align(
             alignment: Alignment.centerLeft,
             child: ActionChip(
-              backgroundColor: _gold.withValues(alpha: 0.18),
-              label: const Text('Showing one hero — tap to clear',
-                  style: TextStyle(color: _gold, fontSize: 11),),
+              backgroundColor: context.colors.accent.withValues(alpha: 0.18),
+              label: Text('Showing one hero — tap to clear',
+                  style: TextStyle(color: context.colors.accent, fontSize: 11),),
               onPressed: () => setState(() => _heroFilter = null),
             ),
           ),
@@ -492,39 +490,39 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
     );
   }
 
-  Widget _chip(String label, _Range r) {
+  Widget _chip(BuildContext context, String label, _Range r) {
     final on = _range == r;
     return GestureDetector(
       onTap: () => setState(() => _range = r),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: on ? _gold : _card,
+          color: on ? context.colors.accent : context.colors.surface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: on ? _gold : _border),
+          border: Border.all(color: on ? context.colors.accent : context.colors.border),
         ),
         child: Text(label,
             style: GoogleFonts.outfit(
-                color: on ? Colors.black : _muted,
+                color: on ? Theme.of(context).colorScheme.onPrimary : context.colors.mutedText,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,),),
       ),
     );
   }
 
-  Widget _stat(String label, String value, Color color) {
+  Widget _stat(BuildContext context, String label, String value, Color color) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: GoogleFonts.outfit(color: _muted, fontSize: 10.5),),
+              style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 10.5),),
           const SizedBox(height: 4),
           Text(value,
               style: GoogleFonts.outfit(
@@ -535,6 +533,7 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
   }
 
   Widget _heroRow({
+    required BuildContext context,
     required String id,
     required String name,
     required String phone,
@@ -555,10 +554,10 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: _card,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-              color: _heroFilter == id ? _gold : _border,),
+              color: _heroFilter == id ? context.colors.accent : context.colors.border,),
         ),
         child: Row(
           children: [
@@ -568,13 +567,13 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
                 children: [
                   Text(name,
                       style: GoogleFonts.outfit(
-                          color: _text,
+                          color: context.colors.text,
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,),),
                   const SizedBox(height: 2),
                   Text(
                     phone.isEmpty ? '$txCount txn' : '$phone · $txCount txn',
-                    style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+                    style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11),
                   ),
                   // Wallet state. Only rendered when it says something:
                   // a hero in minus (chase) or in credit (fine). A hero
@@ -617,7 +616,7 @@ class _AdminHeroEarningsScreenState extends State<AdminHeroEarningsScreen> {
                   Text(
                     '₹${earned.toStringAsFixed(0)} − ₹${deducted.toStringAsFixed(0)}',
                     style:
-                        GoogleFonts.outfit(color: _muted, fontSize: 10),
+                        GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 10),
                   ),
               ],
             ),

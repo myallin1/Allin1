@@ -14,6 +14,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import 'guru_overlay_service.dart';
+import 'firestore_usage_tracking.dart';
 
 class UsedPhoneCustomerChittiService {
   UsedPhoneCustomerChittiService._();
@@ -35,18 +36,36 @@ class UsedPhoneCustomerChittiService {
     _sub = FirebaseFirestore.instance
         .collection('notifications')
         .where('userId', isEqualTo: user.uid)
-        .where('type', isEqualTo: 'used_phone_verified')
-        .where('read', isEqualTo: false)
-        .where('createdAt', isGreaterThan: since)
-        .snapshots()
+        // Keep the live query to a single equality filter.  The previous
+        // four-field query required a composite Firestore index and silently
+        // disabled this customer-side announcement on projects where that
+        // index had not been deployed.  The remaining, small result set is
+        // filtered locally below.
+        .limit(50)
+        .trackedSnapshots(
+          screen: 'used_phone_chitti',
+          action: 'verified_notifications',
+        )
         .listen(
       (snap) {
         for (final change in snap.docChanges) {
-          if (change.type == DocumentChangeType.added) {
-            final docId = change.doc.id;
-            if (_handledDocIds.add(docId)) {
-              _announceValuation(docId, change.doc.data() ?? {});
-            }
+          if (change.type != DocumentChangeType.added) continue;
+          final data = change.doc.data() ?? const <String, dynamic>{};
+          final createdAt = data['createdAt'];
+          final createdAtDate = createdAt is Timestamp
+              ? createdAt.toDate()
+              : createdAt is DateTime
+                  ? createdAt
+                  : null;
+          if (data['type'] != 'used_phone_verified' ||
+              data['read'] != false ||
+              createdAtDate == null ||
+              createdAtDate.isBefore(since.toDate())) {
+            continue;
+          }
+          final docId = change.doc.id;
+          if (_handledDocIds.add(docId)) {
+            _announceValuation(docId, data);
           }
         }
       },

@@ -13,6 +13,8 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../services/whatsapp/mobile_market_intelligence_service.dart';
 import '../../services/whatsapp/whatsapp_broadcast_service.dart';
+import '../../services/whatsapp/chitti_whatsapp_image_broadcast_service.dart';
+import '../../services/theme_context_extensions.dart';
 import 'admin_claude_dev_tabs_screen.dart';
 
 const Color _bg = Color(0xFF0A0A1A);
@@ -67,6 +69,8 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
   List<BroadcastRecipient> _recipientsList = [];
   bool _isBroadcasting = false;
   int _broadcastSentCount = 0;
+  final ChittiWhatsAppImageBroadcastService _imageBroadcast =
+      ChittiWhatsAppImageBroadcastService();
 
   // ── Tab 4: Market Intelligence Parser ────────────────────────
   final TextEditingController _dealerTextCtrl = TextEditingController();
@@ -74,14 +78,14 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
   final TextEditingController _marketSearchCtrl = TextEditingController();
   List<MobileMarketEntry> _parsedEntries = [];
   bool _isSavingMarketData = false;
-  int _savedMarketCount = 0;
-  var _marketSummaryData;
+  ({double averagePrice, double minPrice, double maxPrice, double recommendedSellingPrice, int totalDeals, List<MobileMarketEntry> recentDeals,})? _marketSummaryData;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
     _initWebView();
+    unawaited(_imageBroadcast.init());
   }
 
   @override
@@ -94,6 +98,7 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
     _dealerTextCtrl.dispose();
     _dealerNameCtrl.dispose();
     _marketSearchCtrl.dispose();
+    _imageBroadcast.dispose();
     super.dispose();
   }
 
@@ -265,7 +270,6 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
 
     setState(() {
       _parsedEntries = parsed;
-      _savedMarketCount = 0;
     });
   }
 
@@ -277,7 +281,6 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
 
     setState(() {
       _isSavingMarketData = false;
-      _savedMarketCount = count;
     });
     _showSnack('$count mobile market rates saved to Firestore!');
   }
@@ -308,11 +311,11 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.surface,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Row(
           children: [
             Container(
@@ -328,7 +331,7 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
             Text(
               'Chitti WhatsApp & Market Studio',
               style: GoogleFonts.outfit(
-                color: _text,
+                color: context.colors.appBarForeground,
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
@@ -348,6 +351,7 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
             Tab(icon: Icon(Icons.web_rounded), text: 'WhatsApp Web'),
             Tab(icon: Icon(Icons.smart_toy_rounded), text: 'Chitti Chat Assist'),
             Tab(icon: Icon(Icons.send_rounded), text: 'Bulk Outreach'),
+            Tab(icon: Icon(Icons.image_rounded), text: 'Image Queue'),
             Tab(icon: Icon(Icons.phone_android_rounded), text: 'Market Nilavaram'),
           ],
         ),
@@ -358,8 +362,107 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
           _buildWhatsAppWebTab(),
           _buildChittiChatAssistTab(),
           _buildBulkOutreachTab(),
+          _buildImageQueueTab(),
           _buildMarketIntelligenceTab(),
         ],
+      ),
+    );
+  }
+
+  Widget _buildImageQueueTab() {
+    return AnimatedBuilder(
+      animation: _imageBroadcast,
+      builder: (context, _) => SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildCard(
+              title: 'Image Outreach Queue',
+              icon: Icons.image_rounded,
+              color: _green,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Manual confirmation mode only',
+                      style: TextStyle(color: _amber, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Text(_imageBroadcast.selectedImage == null
+                      ? 'Choose an image, caption and contacts.'
+                      : 'Image selected: ${_imageBroadcast.selectedImage!.path.split('\\').last}',
+                      style: const TextStyle(color: _muted, fontSize: 12)),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => unawaited(_imageBroadcast.pickImage()),
+                    icon: const Icon(Icons.photo_library_rounded),
+                    label: const Text('Choose image'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    onChanged: _imageBroadcast.setCaption,
+                    maxLines: 3,
+                    style: const TextStyle(color: _text),
+                    decoration: const InputDecoration(
+                      hintText: 'Caption',
+                      hintStyle: TextStyle(color: _muted),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final contacts = await _imageBroadcast.pickFromContacts();
+                      if (contacts.isNotEmpty) _imageBroadcast.setQueue(contacts);
+                    },
+                    icon: const Icon(Icons.contacts_rounded),
+                    label: Text('Choose contacts (${_imageBroadcast.queue.length})'),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: Text('Delay: ${_imageBroadcast.delaySeconds}s', style: const TextStyle(color: _muted))),
+                      Expanded(
+                        child: Slider(
+                          min: ChittiWhatsAppImageBroadcastService.kMinDelaySec.toDouble(),
+                          max: 120,
+                          divisions: 21,
+                          value: _imageBroadcast.delaySeconds.clamp(15, 120).toDouble(),
+                          onChanged: (v) => _imageBroadcast.setDelay(v.round()),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: _imageBroadcast.state == BroadcastState.running
+                            ? null
+                            : () => unawaited(_imageBroadcast.start()),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('Open queue'),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: _imageBroadcast.stop,
+                        child: const Text('Stop'),
+                      ),
+                      if (_imageBroadcast.state == BroadcastState.paused) ...[
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: () =>
+                              unawaited(_imageBroadcast.confirmCurrentSent()),
+                          child: const Text('Sent — next'),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Daily count: ${_imageBroadcast.dailySentCount}/${ChittiWhatsAppImageBroadcastService.kDailyCap}',
+                      style: const TextStyle(color: _muted, fontSize: 11)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -368,7 +471,7 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
   Widget _buildWhatsAppWebTab() {
     if (kIsWeb) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -488,9 +591,11 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
                 Row(
                   children: [
                     ElevatedButton.icon(
-                      onPressed: _parseCustomerChatMessage,
-                      icon: const Icon(Icons.auto_awesome_rounded, size: 16),
-                      label: const Text('Extract & Analyze with Chitti'),
+                      onPressed: _isParsingChat ? null : _parseCustomerChatMessage,
+                      icon: _isParsingChat
+                          ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.auto_awesome_rounded, size: 16),
+                      label: Text(_isParsingChat ? 'Analyzing...' : 'Extract & Analyze with Chitti'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _accent,
                         foregroundColor: Colors.white,
@@ -648,9 +753,16 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
                       style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700),
                     ),
                     ElevatedButton.icon(
-                      onPressed: _recipientsList.isEmpty ? null : () => _sendNextBroadcastItem(0),
-                      icon: const Icon(Icons.send_rounded, size: 16),
-                      label: const Text('Start Dispatch'),
+                      onPressed: (_recipientsList.isEmpty || _isBroadcasting)
+                          ? null
+                          : () {
+                              setState(() => _isBroadcasting = true);
+                              _sendNextBroadcastItem(0);
+                            },
+                      icon: _isBroadcasting
+                          ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.send_rounded, size: 16),
+                      label: Text(_isBroadcasting ? 'Dispatching...' : 'Start Dispatch'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _green,
                         foregroundColor: Colors.white,
@@ -788,7 +900,15 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
                     title: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('${entry.brand} ${entry.model}', style: const TextStyle(color: _text, fontWeight: FontWeight.w700, fontSize: 13)),
+                        Expanded(
+                          child: Text(
+                            '${entry.brand} ${entry.model}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: _text, fontWeight: FontWeight.w700, fontSize: 13),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Text('₹${entry.price.toInt()}', style: const TextStyle(color: _green, fontWeight: FontWeight.w800, fontSize: 14)),
                       ],
                     ),
@@ -827,7 +947,7 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _border)),
                   ),
                 ),
-                if (_marketSummaryData != null) ...[
+                if (_marketSummaryData case final summary?) ...[
                   const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -839,11 +959,11 @@ class _AdminWhatsAppStudioScreenState extends State<AdminWhatsAppStudioScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Market Analysis (${_marketSummaryData.totalDeals} listings)', style: GoogleFonts.outfit(color: _amber, fontWeight: FontWeight.w700)),
+                        Text('Market Analysis (${summary.totalDeals} listings)', style: GoogleFonts.outfit(color: _amber, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 8),
-                        _buildDetailRow('Lowest Market Rate', '₹${_marketSummaryData.minPrice.toInt()}'),
-                        _buildDetailRow('Average Market Rate', '₹${_marketSummaryData.averagePrice.toInt()}'),
-                        _buildDetailRow('NJ Tech Selling Price (with margin)', '₹${_marketSummaryData.recommendedSellingPrice.toInt()}'),
+                        _buildDetailRow('Lowest Market Rate', '₹${summary.minPrice.toInt()}'),
+                        _buildDetailRow('Average Market Rate', '₹${summary.averagePrice.toInt()}'),
+                        _buildDetailRow('NJ Tech Selling Price (with margin)', '₹${summary.recommendedSellingPrice.toInt()}'),
                       ],
                     ),
                   ),

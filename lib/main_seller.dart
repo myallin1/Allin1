@@ -15,6 +15,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config/app_variant.dart';
+import 'services/app_permission_policy.dart';
 import 'firebase_options.dart';
 import 'screens/login_screen.dart';
 import 'screens/seller_dashboard_screen.dart';
@@ -34,6 +35,7 @@ import 'services/session_service.dart';
 import 'services/theme_service.dart';
 import 'widgets/branded_loading_screen.dart';
 import 'widgets/migration_notice_overlay.dart';
+import 'widgets/permission_consent_gate.dart';
 
 // NEW (Issue 2 fix — "seller app not receiving any order notification").
 // Zero-cost infra constraint: no Cloud Functions / Blaze plan, so this is
@@ -65,60 +67,61 @@ void _initSellerPingListener() {
     final uid = user.uid;
     debugPrint('[SellerPing] Attaching global seller_pings/$uid listener');
 
-    _sellerPingSub = FirebaseDatabase.instance
-        .ref('seller_pings/$uid')
-        .onChildAdded
-        .listen((event) async {
-      final pingData = event.snapshot.value as Map<dynamic, dynamic>?;
-      final requestId = event.snapshot.key ?? '';
-      if (pingData == null || requestId.isEmpty) return;
+    _sellerPingSub =
+        FirebaseDatabase.instance.ref('seller_pings/$uid').onChildAdded.listen(
+      (event) async {
+        final pingData = event.snapshot.value as Map<dynamic, dynamic>?;
+        final requestId = event.snapshot.key ?? '';
+        if (pingData == null || requestId.isEmpty) return;
 
-      final nodeRef =
-          FirebaseDatabase.instance.ref('seller_pings/$uid/$requestId');
+        final nodeRef =
+            FirebaseDatabase.instance.ref('seller_pings/$uid/$requestId');
 
-      // 1GB RTDB budget (per Nizam/CTO's zero-cost constraint): a ping is
-      // a wake-up trigger, not the order record itself (the seller's
-      // order list is Firestore `service_requests`, already cached via
-      // HiveCache in seller_dashboard_screen.dart) — so it is always safe
-      // to delete it the moment it's been read, whether that's because
-      // it fired a notification below or because it's stale. Nothing
-      // else in the app depends on this node continuing to exist.
-      final pingExpiresAt = (pingData['pingExpiresAt'] as num?)?.toInt();
-      if (pingExpiresAt != null &&
-          DateTime.now().toUtc().millisecondsSinceEpoch > pingExpiresAt) {
-        debugPrint('[SellerPing] Expired ping — removing: $requestId');
-        await nodeRef.remove();
-        return;
-      }
-
-      debugPrint('[SellerPing] ✅ New order ping received: $requestId');
-
-      if (!kIsWeb) {
-        try {
-          // The ping payload already carries everything needed to show
-          // the alert (customerName/itemsSummary written at order-creation
-          // time — see ServiceRequestService.createServiceRequest) so this
-          // never needs an extra Firestore read just to notify.
-          final customerName =
-              pingData['customerName'] as String? ?? 'A customer';
-          final itemsSummary = pingData['itemsSummary'] as String? ?? '';
-          await SellerAlertNotificationService.showForegroundAlert(
-            title: '🛎️ New Order Received!',
-            body: itemsSummary.isNotEmpty
-                ? '$customerName: $itemsSummary'
-                : '$customerName placed a new order — open the app to accept and pack.',
-            payloadId: 'order_$requestId',
-          );
-          debugPrint('[SellerPing] 🔔 Notification fired for: $requestId');
-        } catch (e) {
-          debugPrint('[SellerPing] Notification error: $e');
+        // 1GB RTDB budget (per Nizam/CTO's zero-cost constraint): a ping is
+        // a wake-up trigger, not the order record itself (the seller's
+        // order list is Firestore `service_requests`, already cached via
+        // HiveCache in seller_dashboard_screen.dart) — so it is always safe
+        // to delete it the moment it's been read, whether that's because
+        // it fired a notification below or because it's stale. Nothing
+        // else in the app depends on this node continuing to exist.
+        final pingExpiresAt = (pingData['pingExpiresAt'] as num?)?.toInt();
+        if (pingExpiresAt != null &&
+            DateTime.now().toUtc().millisecondsSinceEpoch > pingExpiresAt) {
+          debugPrint('[SellerPing] Expired ping — removing: $requestId');
+          await nodeRef.remove();
+          return;
         }
-      }
 
-      await nodeRef.remove();
-    }, onError: (Object e) {
-      debugPrint('[SellerPing] RTDB listener error: $e');
-    },);
+        debugPrint('[SellerPing] ✅ New order ping received: $requestId');
+
+        if (!kIsWeb) {
+          try {
+            // The ping payload already carries everything needed to show
+            // the alert (customerName/itemsSummary written at order-creation
+            // time — see ServiceRequestService.createServiceRequest) so this
+            // never needs an extra Firestore read just to notify.
+            final customerName =
+                pingData['customerName'] as String? ?? 'A customer';
+            final itemsSummary = pingData['itemsSummary'] as String? ?? '';
+            await SellerAlertNotificationService.showForegroundAlert(
+              title: '🛎️ New Order Received!',
+              body: itemsSummary.isNotEmpty
+                  ? '$customerName: $itemsSummary'
+                  : '$customerName placed a new order — open the app to accept and pack.',
+              payloadId: 'order_$requestId',
+            );
+            debugPrint('[SellerPing] 🔔 Notification fired for: $requestId');
+          } catch (e) {
+            debugPrint('[SellerPing] Notification error: $e');
+          }
+        }
+
+        await nodeRef.remove();
+      },
+      onError: (Object e) {
+        debugPrint('[SellerPing] RTDB listener error: $e');
+      },
+    );
   });
 }
 
@@ -247,7 +250,8 @@ void main() async {
     appRunner: () async {
       final prevSellerFlutterOnError = FlutterError.onError;
       FlutterError.onError = (details) {
-        debugPrint('[main_seller] Flutter error: ${details.exceptionAsString()}');
+        debugPrint(
+            '[main_seller] Flutter error: ${details.exceptionAsString()}');
         AppErrorLogService.recordFlutterError(details, appVariant: 'seller');
         prevSellerFlutterOnError?.call(details);
       };
@@ -298,9 +302,13 @@ void main() async {
 
       final videoDone = Completer<void>();
       if (!hasSeenSplashVideoEver) {
-        runApp(_BootLoadingApp(onVideoFinished: () {
-          if (!videoDone.isCompleted) videoDone.complete();
-        },),);
+        runApp(
+          _BootLoadingApp(
+            onVideoFinished: () {
+              if (!videoDone.isCompleted) videoDone.complete();
+            },
+          ),
+        );
       } else {
         videoDone.complete();
       }
@@ -320,7 +328,7 @@ void main() async {
       // android/app/google-services.json makes Firebase's native
       // FirebaseInitProvider create the [DEFAULT] app automatically,
       // before a single line of Dart runs — using the real appId
-      // registered for com.njtech.allin1.seller. So by the time we get
+      // registered for com.allin1.seller. So by the time we get
       // here, Firebase.apps is already NON-empty. Calling
       // initializeApp() again with DIFFERENT options then throws
       // [core/duplicate-app].
@@ -460,7 +468,7 @@ class SellerApp extends StatelessWidget {
         // FIX (Nizam's request: same theme-switcher pattern as customer
         // and hero apps): seller app used to have a hardcoded dark
         // ThemeData with no way to change it, and no Settings screen to
-        // change it from. Now shares the same ThemeService (5 selectable
+        // change it from. Now shares the same ThemeService (6 selectable
         // themes), switchable from seller_settings_screen.dart.
         ChangeNotifierProvider(create: (_) => ThemeService()),
         // REQUIRED as of Aug 19 2026 — see the identical note in
@@ -478,8 +486,8 @@ class SellerApp extends StatelessWidget {
             // lifts the overlay panel above newly pushed screens.
             ChittiScreenObserver(),
           ],
-          // FIX (Nizam's request): was a hardcoded ThemeData.dark() copyWith
-          // -- now driven by ThemeService.currentTheme so the seller can
+          // FIX (Nizam's request): the seller root is driven by
+          // ThemeService.currentTheme so the seller can
           // actually change it from Settings, same as customer/hero. The
           // textTheme/brand-font handling ThemeService.currentTheme applies
           // internally already matches what this hardcoded block used to do
@@ -516,7 +524,10 @@ class SellerApp extends StatelessWidget {
               // seller_onboarding_screen.dart for the same change.
               return MaterialPageRoute(
                 builder: (_) => SellerHomeKitchenMenuScreen(
-                    sellerId: sellerId, title: 'My Menu', categoryName: 'Menu',),
+                  sellerId: sellerId,
+                  title: 'My Menu',
+                  categoryName: 'Menu',
+                ),
               );
             }
             return null;
@@ -526,11 +537,14 @@ class SellerApp extends StatelessWidget {
           // pattern as the other 3 apps. child can briefly be null on the very
           // first MaterialApp build, so fall back to an empty box.
           // Also hosts GlobalGuruFab for Seller Chitti Assistant.
-          builder: (context, child) => Stack(
-            children: [
-              MigrationGate(child: child ?? const SizedBox.shrink()),
-              const GlobalGuruFab(),
-            ],
+          builder: (context, child) => PermissionConsentGate(
+            flavor: AppFlavor.seller,
+            child: Stack(
+              children: [
+                MigrationGate(child: child ?? const SizedBox.shrink()),
+                const GlobalGuruFab(),
+              ],
+            ),
           ),
         ),
       ),

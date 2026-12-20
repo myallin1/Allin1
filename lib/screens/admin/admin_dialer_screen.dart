@@ -31,6 +31,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/chitti/chitti_accessibility_bridge.dart';
+import '../../services/theme_context_extensions.dart';
 import 'admin_in_call_screen.dart';
 import 'chitti_conversations_screen.dart';
 
@@ -70,19 +71,94 @@ class AdminDialerScreen extends StatefulWidget {
 class _AdminDialerScreenState extends State<AdminDialerScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  Timer? _callPollTimer;
   String _number = '';
   Map<String, dynamic>? _activeCall;
   bool _busy = false;
+  List<Contact> _allContacts = const [];
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _refreshActiveCall();
+    _loadDialerContacts();
+    _callPollTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _refreshActiveCall(),
+    );
+  }
+
+  Future<void> _loadDialerContacts() async {
+    try {
+      final granted = await FlutterContacts.requestPermission(readonly: true);
+      if (!granted) return;
+      final names = await FlutterContacts.getContacts();
+      names.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+      if (mounted) setState(() => _allContacts = names);
+      final full = await FlutterContacts.getContacts(withProperties: true);
+      full.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+      if (mounted) setState(() => _allContacts = full);
+    } catch (_) {}
+  }
+
+  static String _toT9(String input) {
+    final buf = StringBuffer();
+    for (final code in input.toLowerCase().codeUnits) {
+      if (code >= 48 && code <= 57) {
+        buf.writeCharCode(code);
+      } else if (code >= 97 && code <= 99) {
+        buf.write('2');
+      } else if (code >= 100 && code <= 102) {
+        buf.write('3');
+      } else if (code >= 103 && code <= 105) {
+        buf.write('4');
+      } else if (code >= 106 && code <= 108) {
+        buf.write('5');
+      } else if (code >= 109 && code <= 111) {
+        buf.write('6');
+      } else if (code >= 112 && code <= 115) {
+        buf.write('7');
+      } else if (code >= 116 && code <= 118) {
+        buf.write('8');
+      } else if (code >= 119 && code <= 122) {
+        buf.write('9');
+      }
+    }
+    return buf.toString();
+  }
+
+  List<Contact> get _matchingKeypadContacts {
+    final cleanQ = _number.replaceAll(RegExp('[^0-9]'), '');
+    if (cleanQ.isEmpty || _allContacts.isEmpty) return const [];
+    final scored = <({Contact contact, int score})>[];
+    for (final c in _allContacts) {
+      if (c.phones.isEmpty) continue;
+      final t9 = _toT9(c.displayName);
+      var bestScore = 0;
+      for (final p in c.phones) {
+        final digits = p.number.replaceAll(RegExp('[^0-9]'), '');
+        if (digits.startsWith(cleanQ)) {
+          bestScore = 4;
+          break;
+        } else if (digits.contains(cleanQ)) {
+          bestScore = bestScore < 2 ? 2 : bestScore;
+        }
+      }
+      if (t9.startsWith(cleanQ)) {
+        bestScore = bestScore < 3 ? 3 : bestScore;
+      } else if (t9.contains(cleanQ)) {
+        bestScore = bestScore < 1 ? 1 : bestScore;
+      }
+      if (bestScore > 0) scored.add((contact: c, score: bestScore));
+    }
+    scored.sort((a, b) => b.score.compareTo(a.score));
+    return scored.take(6).map((e) => e.contact).toList(growable: false);
   }
 
   @override
   void dispose() {
+    _callPollTimer?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -90,7 +166,9 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
   Future<void> _refreshActiveCall() async {
     final state = await ChittiAccessibilityBridge.instance.getActiveCallInfo();
     if (!mounted) return;
-    setState(() => _activeCall = state);
+    final callState = state?['state'] as String?;
+    final normalized = (state == null || callState == 'ended') ? null : state;
+    setState(() => _activeCall = normalized);
   }
 
   void _tap(String digit) {
@@ -120,7 +198,15 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(result)),
     );
+    await Future<void>.delayed(const Duration(milliseconds: 650));
     await _refreshActiveCall();
+    if (!mounted) return;
+    if (_activeCall != null) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AdminInCallScreen()),
+      );
+      if (mounted) await _refreshActiveCall();
+    }
   }
 
   Future<void> _hangUp() async {
@@ -138,13 +224,13 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.surface,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text('Dialer',
-            style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 16),),
+            style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w700, fontSize: 16),),
         actions: [
           // NEW (Sep 2 2026 — Nizam: "call summary pakka ovvoru time
           // admin app pogama dialer laye monitor pandramari varanum").
@@ -153,6 +239,20 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
           // linked from here rather than rebuilt as a second copy
           // inside this screen, so there is exactly one place that
           // logic lives.
+          IconButton(
+            icon: const Icon(Icons.add_to_home_screen_rounded, color: _text),
+            tooltip: 'Pin Dialer to Home Screen',
+            onPressed: () async {
+              final res =
+                  await ChittiAccessibilityBridge.instance.pinDialerShortcut();
+              if (!context.mounted) return;
+              final msg = res == 'requested'
+                  ? 'Tap "Add" on the popup to pin Allin1 Dialer!'
+                  : res;
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(msg)));
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.summarize_outlined, color: _text),
             tooltip: 'Call summaries',
@@ -232,7 +332,96 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Row(
+            children: [
+              ActionChip(
+                backgroundColor: _purple.withValues(alpha: 0.15),
+                side: const BorderSide(color: _purple),
+                avatar: const Icon(Icons.bolt_rounded, color: _purple, size: 16),
+                label: Text(
+                  'Admin Phone (+91 9597879191)',
+                  style: GoogleFonts.outfit(
+                    color: _text,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  _dialNumber('+919597879191');
+                },
+              ),
+              const Spacer(),
+              if (_number.isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _number = '');
+                  },
+                  child: Text(
+                    'Clear',
+                    style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
+        ),
         const Divider(color: _border, height: 1),
+        if (_matchingKeypadContacts.isNotEmpty)
+          SizedBox(
+            height: 126,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              itemCount: _matchingKeypadContacts.length,
+              separatorBuilder: (_, __) => const Divider(color: _border, height: 1),
+              itemBuilder: (context, i) {
+                final c = _matchingKeypadContacts[i];
+                final phone = c.phones.first.number;
+                return ListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                  leading: CircleAvatar(
+                    radius: 16,
+                    backgroundColor: _purple.withValues(alpha: 0.2),
+                    child: Text(
+                      c.displayName.isNotEmpty
+                          ? c.displayName[0].toUpperCase()
+                          : '?',
+                      style: const TextStyle(
+                        color: _purple,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  title: Text(
+                    c.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.outfit(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    phone,
+                    style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.call_rounded, color: _green, size: 20),
+                    onPressed: () {
+                      setState(() => _number = phone);
+                      _place();
+                    },
+                  ),
+                  onTap: () => setState(() => _number = phone),
+                );
+              },
+            ),
+          ),
         Expanded(child: _buildKeypad()),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
@@ -359,6 +548,21 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
                       child: InkWell(
                         borderRadius: BorderRadius.circular(60),
                         onTap: () => _tap(d),
+                        onLongPress: () {
+                          if (d == '1') {
+                            HapticFeedback.heavyImpact();
+                            _dialNumber('+919597879191');
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Speed dial 1: Admin Phone (+91 9597879191)'),
+                                duration: Duration(seconds: 1),
+                              ),
+                            );
+                          } else if (d == '0') {
+                            HapticFeedback.selectionClick();
+                            _tap('+');
+                          }
+                        },
                         child: Center(
                           child: Text(
                             d,
@@ -821,6 +1025,7 @@ class _ContactsTabState extends State<_ContactsTab> {
   bool _denied = false;
   final _searchCtrl = TextEditingController();
   String _query = '';
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -830,6 +1035,7 @@ class _ContactsTabState extends State<_ContactsTab> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -884,9 +1090,14 @@ class _ContactsTabState extends State<_ContactsTab> {
     final all = _contacts ?? [];
     if (_query.isEmpty) return all;
     final q = _query.toLowerCase();
+    final isDigit = RegExp(r'\d').hasMatch(q);
+    final cleanQ = isDigit ? q.replaceAll(RegExp('[^0-9]'), '') : '';
     return all.where((c) {
       if (c.displayName.toLowerCase().contains(q)) return true;
-      return c.phones.any((p) => p.number.replaceAll(RegExp('[^0-9]'), '').contains(q));
+      if (isDigit && cleanQ.isNotEmpty) {
+        return c.phones.any((p) => p.number.replaceAll(RegExp('[^0-9]'), '').contains(cleanQ));
+      }
+      return false;
     }).toList();
   }
 
@@ -906,7 +1117,12 @@ class _ContactsTabState extends State<_ContactsTab> {
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
           child: TextField(
             controller: _searchCtrl,
-            onChanged: (v) => setState(() => _query = v),
+            onChanged: (v) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 250), () {
+                if (mounted) setState(() => _query = v);
+              });
+            },
             style: const TextStyle(color: _text),
             decoration: InputDecoration(
               hintText: 'Search contacts',
@@ -922,6 +1138,7 @@ class _ContactsTabState extends State<_ContactsTab> {
           child: filtered.isEmpty
               ? _permissionMessage('No contacts found.')
               : ListView.builder(
+                  itemExtent: 68,
                   itemCount: filtered.length,
                   itemBuilder: (context, i) {
                     final c = filtered[i];

@@ -156,11 +156,12 @@ const List<ChittiModel> kChittiModels = <ChittiModel>[
     id: 'deepseek',
     label: 'DeepSeek (deep thinking)',
     endpoint: 'https://api.deepseek.com/chat/completions',
-    textModel: 'deepseek-chat',
-    // DeepSeek's chat model is text-only. Declared honestly rather
-    // than pointed at a model that would 400 on an image: callers
-    // check this and fall back to a vision-capable provider for that
-    // one request.
+    // DeepSeek retired `deepseek-chat`; Flash is the current text model.
+    textModel: 'deepseek-flash',
+    // Keep this empty until the shared request builder is independently
+    // verified for DeepSeek's multimodal content shape. The provider has
+    // a vision-capable model, but routing an image here prematurely would
+    // be worse than the existing safe Gemini fallback.
     visionModel: '',
     envKeyName: 'DEEPSEEK_API_KEY',
     prefsKeyName: 'personal_deepseek_api_key',

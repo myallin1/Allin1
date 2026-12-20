@@ -23,15 +23,17 @@ import '../services/cloudinary_upload_service.dart';
 import '../services/custom_hotel_service.dart';
 import '../widgets/cached_cloud_image.dart';
 
-const Color _bg = Color(0xFFF7FAF8);
-const Color _surface = Color(0xFFFFFFFF);
-const Color _card = Color(0xFFFFFFFF);
 const Color _teal = Color(0xFF11998E);
 const Color _tealLight = Color(0xFF38EF7D);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
 const Color _red = Color(0xFFD64545);
+
+extension _CustomHotelTheme on BuildContext {
+  Color get hotelBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get hotelSurface => Theme.of(this).cardColor;
+  Color get hotelText => Theme.of(this).colorScheme.onSurface;
+  Color get hotelMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+  Color get hotelBorder => Theme.of(this).colorScheme.outlineVariant;
+}
 
 class SellerCustomHotelBuilderScreen extends StatefulWidget {
   const SellerCustomHotelBuilderScreen({required this.sellerId, required this.sellerName, super.key});
@@ -71,7 +73,7 @@ class _SellerCustomHotelBuilderScreenState extends State<SellerCustomHotelBuilde
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _surface,
+      backgroundColor: context.hotelSurface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => _ItemEditorSheet(
         sellerId: widget.sellerId,
@@ -84,14 +86,18 @@ class _SellerCustomHotelBuilderScreenState extends State<SellerCustomHotelBuilde
   @override
   Widget build(BuildContext context) {
     if (_ensuring) {
-      return const Scaffold(backgroundColor: _bg, body: Center(child: CircularProgressIndicator(color: _teal)));
+      return Scaffold(
+          backgroundColor: context.hotelBackground,
+          body: const Center(child: CircularProgressIndicator(color: _teal)),);
     }
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.hotelBackground,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.hotelSurface,
         elevation: 0,
-        title: Text('Custom Hotel Builder', style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700)),
+        title: Text('Custom Hotel Builder',
+            style: GoogleFonts.outfit(
+                color: context.hotelText, fontWeight: FontWeight.w700,),),
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: _teal,
@@ -112,19 +118,23 @@ class _SellerCustomHotelBuilderScreenState extends State<SellerCustomHotelBuilde
                 margin: const EdgeInsets.all(16),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: _card,
+                  color: context.hotelSurface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: isOpen ? _tealLight : _border),
+                  border: Border.all(
+                      color: isOpen ? _tealLight : context.hotelBorder,),
                 ),
                 child: Row(
                   children: [
                     Icon(isOpen ? Icons.storefront_rounded : Icons.storefront_outlined,
-                        color: isOpen ? _tealLight : _muted,),
+                        color: isOpen ? _tealLight : context.hotelMuted,),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         isOpen ? 'Your Custom Hotel is OPEN — visible to customers' : 'Your Custom Hotel is CLOSED',
-                        style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600, fontSize: 13),
+                        style: GoogleFonts.outfit(
+                            color: context.hotelText,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,),
                       ),
                     ),
                     Switch(
@@ -152,7 +162,8 @@ class _SellerCustomHotelBuilderScreenState extends State<SellerCustomHotelBuilde
                       child: Text(
                         'Empty canvas — tap "Add Item" to build your menu.',
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.outfit(color: _muted, fontSize: 13),
+                        style: GoogleFonts.outfit(
+                            color: context.hotelMuted, fontSize: 13,),
                       ),
                     ),
                   );
@@ -192,13 +203,20 @@ class _ItemCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(14), border: Border.all(color: _border)),
+      decoration: BoxDecoration(
+          color: context.hotelSurface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.hotelBorder),),
       child: Row(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: item.photoUrl.isEmpty
-                ? Container(width: 56, height: 56, color: _bg, child: const Icon(Icons.fastfood_rounded, color: _muted))
+                ? Container(
+                    width: 56,
+                    height: 56,
+                    color: context.hotelBackground,
+                    child: Icon(Icons.fastfood_rounded, color: context.hotelMuted),)
                 : CachedCloudImage(
                     CloudinaryUploadService.optimizedUrl(item.photoUrl, width: 112),
                     width: 56,
@@ -213,12 +231,18 @@ class _ItemCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(item.name.isEmpty ? '(untitled)' : item.name,
-                      style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 13.5),),
+                      style: GoogleFonts.outfit(
+                          color: context.hotelText,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,),),
                   const SizedBox(height: 2),
                   Text('₹${item.price.toStringAsFixed(0)}', style: GoogleFonts.outfit(color: _tealLight, fontSize: 12)),
                   if (item.description.isNotEmpty)
                     Text(item.description,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.outfit(color: _muted, fontSize: 11),),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                            color: context.hotelMuted, fontSize: 11,),),
                 ],
               ),
             ),
@@ -231,9 +255,11 @@ class _ItemCard extends StatelessWidget {
                 onPressed: () => showDialog<void>(
                   context: context,
                   builder: (_) => AlertDialog(
-                    backgroundColor: _surface,
-                    title: const Text('Delete item?', style: TextStyle(color: _text)),
-                    content: Text('Remove "${item.name}" permanently?', style: const TextStyle(color: _muted)),
+                    backgroundColor: context.hotelSurface,
+                    title: Text('Delete item?',
+                        style: TextStyle(color: context.hotelText,),),
+                    content: Text('Remove "${item.name}" permanently?',
+                        style: TextStyle(color: context.hotelMuted,),),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
                       TextButton(
@@ -374,7 +400,10 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(widget.existing == null ? 'Add Item' : 'Edit Item',
-                style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 16),),
+                style: GoogleFonts.outfit(
+                    color: context.hotelText,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,),),
             const SizedBox(height: 14),
             GestureDetector(
               onTap: _pickPhoto,
@@ -391,33 +420,43 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                         : Container(
                             width: double.infinity,
                             height: 140,
-                            color: _card,
-                            child: const Center(child: Icon(Icons.add_a_photo_outlined, color: _muted, size: 32)),
+                            color: context.hotelSurface,
+                            child: Center(
+                                child: Icon(Icons.add_a_photo_outlined,
+                                    color: context.hotelMuted, size: 32,),),
                           )),
               ),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _name,
-              style: const TextStyle(color: _text),
-              decoration: const InputDecoration(labelText: 'Item Name', labelStyle: TextStyle(color: _muted)),
+              style: TextStyle(color: context.hotelText),
+              decoration: InputDecoration(
+                  labelText: 'Item Name',
+                  labelStyle: TextStyle(color: context.hotelMuted),),
             ),
             TextField(
               controller: _price,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: _text),
-              decoration: const InputDecoration(labelText: 'Price (₹)', labelStyle: TextStyle(color: _muted)),
+              style: TextStyle(color: context.hotelText),
+              decoration: InputDecoration(
+                  labelText: 'Price (₹)',
+                  labelStyle: TextStyle(color: context.hotelMuted),),
             ),
             TextField(
               controller: _desc,
               maxLines: 2,
-              style: const TextStyle(color: _text),
-              decoration: const InputDecoration(labelText: 'Description', labelStyle: TextStyle(color: _muted)),
+              style: TextStyle(color: context.hotelText),
+              decoration: InputDecoration(
+                  labelText: 'Description',
+                  labelStyle: TextStyle(color: context.hotelMuted),),
             ),
             const SizedBox(height: 8),
             Row(
               children: [
-                Text('Visible to customers', style: GoogleFonts.outfit(color: _text, fontSize: 13)),
+                Text('Visible to customers',
+                    style: GoogleFonts.outfit(
+                        color: context.hotelText, fontSize: 13,),),
                 const Spacer(),
                 Switch(value: _visible, activeThumbColor: _tealLight, onChanged: (v) => setState(() => _visible = v)),
               ],

@@ -28,7 +28,7 @@ import 'package:flutter/services.dart';
 class AppMinimizer {
   AppMinimizer._();
 
-  static const MethodChannel _channel = MethodChannel('com.njtech.allin1/minimize');
+  static const MethodChannel _channel = MethodChannel('com.allin1/minimize');
 
   /// Session-scoped (plain static bool, not persisted to Hive/prefs) —
   /// deliberately resets on every fresh app/tab launch, so a customer

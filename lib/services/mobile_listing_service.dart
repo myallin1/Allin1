@@ -33,8 +33,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/mobile_models.dart';
+import '../config/city_config.dart';
 import './firestore_usage_tracking.dart';
 import 'db_usage_tracker.dart';
+import 'hive_cache.dart';
+import 'city_service.dart';
 
 class MobileListingService {
   MobileListingService({FirebaseFirestore? firestore})
@@ -47,6 +50,9 @@ class MobileListingService {
   /// reusing this string anywhere else.
   static const String kSubcollection = 'mobile_listings';
 
+  /// Sub-collection name for shop promotional banners (`sellers/{id}/shop_offers`).
+  static const String kOffersSubcollection = 'shop_offers';
+
   /// Hard cap per seller. Keeps one shop from flooding the browse grid
   /// (and keeps any single seller's read/write footprint bounded).
   static const int kMaxListingsPerSeller = 60;
@@ -54,14 +60,17 @@ class MobileListingService {
   CollectionReference<Map<String, dynamic>> _refFor(String sellerId) =>
       _db.collection('sellers').doc(sellerId).collection(kSubcollection);
 
+  CollectionReference<Map<String, dynamic>> _offersRefFor(String sellerId) =>
+      _db.collection('sellers').doc(sellerId).collection(kOffersSubcollection);
+
   // ── Seller side ────────────────────────────────────────────────
 
   /// Live list of one seller's own listings, for their dashboard.
   /// Scoped to a single seller's subcollection, so this is cheap.
   Stream<List<MobileListing>> streamSellerListings(String sellerId) {
     return _refFor(sellerId).trackedSnapshots().map((snap) {
-      DbUsageTracker.instance
-          .recordRead(snap.docs.length, 'seller_mobile_dashboard', 'my_listings');
+      DbUsageTracker.instance.recordRead(
+          snap.docs.length, 'seller_mobile_dashboard', 'my_listings');
       final items = snap.docs
           .map((d) => MobileListing.fromJson(d.data(), docId: d.id))
           .toList();
@@ -80,10 +89,9 @@ class MobileListingService {
   }
 
   Future<int> countSellerListings(String sellerId) async {
-    final snap = await _refFor(sellerId).get();
-    DbUsageTracker.instance
-        .recordRead(snap.docs.length, 'seller_mobile_dashboard', 'count');
-    return snap.docs.length;
+    final result = await _refFor(sellerId).count().get();
+    DbUsageTracker.instance.recordRead(1, 'seller_mobile_dashboard', 'count');
+    return result.count ?? 0;
   }
 
   /// Creates a listing. Returns the new doc id.
@@ -99,8 +107,12 @@ class MobileListingService {
       );
     }
     final doc = _refFor(listing.sellerId).doc();
+    final sellerSnap =
+        await _db.collection('sellers').doc(listing.sellerId).get();
+    final sellerCity = citySlugFromName(sellerSnap.data()?['city'] as String?);
     await doc.set(<String, dynamic>{
       ...listing.toJson(),
+      'city': sellerCity ?? citySlugFromName(listing.city) ?? kDefaultCity,
       'id': doc.id,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
@@ -193,6 +205,8 @@ class MobileListingService {
   /// phone — enough that the customer never sees the loader on a normal
   /// scroll, small enough that opening the tab costs 20 reads, not 120.
   static const int kPageSize = 20;
+  static const Duration kCustomerListingCacheTtl = Duration(minutes: 15);
+  static const Duration kClosedSellerCacheTtl = Duration(minutes: 2);
 
   /// One page of listings plus the cursor needed to ask for the next.
   ///
@@ -222,26 +236,56 @@ class MobileListingService {
     int limit = kPageSize,
     DocumentSnapshot<Map<String, dynamic>>? startAfter,
   }) async {
+    // The first customer page is a catalogue snapshot, not a live order
+    // state. Reusing it briefly avoids repeating the same collection-group
+    // read when a customer switches tabs and comes back. Pagination never
+    // uses the local copy because a cached page has no valid Firestore cursor.
+    final currentCity =
+        (await CityService.getCurrentCity()).trim().toLowerCase();
+    final cacheKey = 'mobile_listings_${currentCity}_$condition';
+    if (startAfter == null && limit == kPageSize) {
+      final cached = await HiveCache.get<List<dynamic>>(cacheKey);
+      if (cached != null) {
+        final cachedItems = cached
+            .whereType<Map>()
+            .map((raw) => MobileListing.fromJson(
+                  Map<String, dynamic>.from(raw),
+                ))
+            .where((listing) => listing.inStock && listing.city == currentCity)
+            .toList();
+        return MobileListingsPage(
+          items: cachedItems,
+          lastDoc: null,
+          hasMore: false,
+        );
+      }
+    }
+
     var query = _db
         .collectionGroup(kSubcollection)
-        .where('condition', isEqualTo: condition)
-        .limit(limit);
+        .where('condition', isEqualTo: condition);
+    if (currentCity != 'erode') {
+      query = query.where('city', isEqualTo: currentCity);
+    }
+    query = query.limit(limit);
 
     if (startAfter != null) {
       query = query.startAfterDocument(startAfter);
     }
 
-    final snap = await query.get();
-
-    DbUsageTracker.instance.recordRead(
-      snap.docs.length,
-      'mobile_hub',
-      condition == MobileCondition.used ? 'browse_used' : 'browse_new',
+    final snap = await query.trackedGet(
+      screen: 'mobile_hub',
+      action: condition == MobileCondition.used ? 'browse_used' : 'browse_new',
     );
+
+    final closedIds = await _fetchClosedMobileSellerIds();
 
     final items = snap.docs
         .map((d) => MobileListing.fromJson(d.data(), docId: d.id))
-        .where((l) => l.inStock)
+        .where((l) =>
+            l.inStock &&
+            l.city == currentCity &&
+            !closedIds.contains(l.sellerId))
         .toList();
 
     // Newest first within this page. Note this runs AFTER the inStock
@@ -257,6 +301,14 @@ class MobileListingService {
       return bt.compareTo(at);
     });
 
+    if (startAfter == null && limit == kPageSize) {
+      await HiveCache.put(
+        cacheKey,
+        items.map((listing) => listing.toJson()).toList(growable: false),
+        ttl: kCustomerListingCacheTtl,
+      );
+    }
+
     return MobileListingsPage(
       items: items,
       lastDoc: snap.docs.isEmpty ? null : snap.docs.last,
@@ -264,6 +316,261 @@ class MobileListingService {
       // raw doc count (not the filtered list) prevents a page made
       // entirely of out-of-stock phones from being read as "the end".
       hasMore: snap.docs.length == limit,
+    );
+  }
+
+  /// Single-equality query (index-free) returning IDs of mobile shops that
+  /// are currently marked closed (`isOpen == false`). Fails open to empty set
+  /// so a flaky lookup never hides the browse feed.
+  Future<Set<String>> _fetchClosedMobileSellerIds() async {
+    final currentCity = await CityService.getCurrentCity();
+    final cacheKey = 'mobile_closed_seller_ids_$currentCity';
+    final cached = await HiveCache.get<List<dynamic>>(cacheKey);
+    if (cached != null) {
+      return cached.whereType<String>().toSet();
+    }
+    try {
+      Query<Map<String, dynamic>> query = _db
+          .collection('sellers')
+          .where('businessVertical', isEqualTo: 'mobile');
+      // Erode retains the legacy unscoped read because older Erode seller
+      // documents may not have a city field. Newer city partitions are
+      // queried narrowly to avoid reading other cities' shops.
+      if (currentCity != kDefaultCity) {
+        query = query.where('city', isEqualTo: currentCity);
+      }
+      final snap = await query.trackedGet(
+        screen: 'mobile_hub',
+        action: 'closed_shops_filter',
+      );
+      final closedIds = snap.docs
+          .where((d) => d.data()['isOpen'] == false)
+          .map((d) => d.id)
+          .toSet();
+      await HiveCache.put(
+        cacheKey,
+        closedIds.toList(growable: false),
+        ttl: kClosedSellerCacheTtl,
+      );
+      return closedIds;
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  // ── Shop Offers (Seller & Admin CRUD + Customer Mobile Hub) ─────
+
+  /// Live stream of one seller's `shop_offers` subcollection, sorted newest
+  /// first. Scoped to a single seller so reads stay small.
+  Stream<List<ShopOffer>> streamSellerOffers(String sellerId) {
+    return _offersRefFor(sellerId).trackedSnapshots().map((snap) {
+      DbUsageTracker.instance.recordRead(
+          snap.docs.length, 'seller_mobile_dashboard', 'shop_offers');
+      final offers = snap.docs
+          .map(
+            (d) => ShopOffer.fromJson(
+              d.data(),
+              docId: d.id,
+              fallbackSellerId: d.reference.parent.parent?.id ?? sellerId,
+            ),
+          )
+          .toList()
+        ..sort((a, b) {
+          final at = a.createdAt;
+          final bt = b.createdAt;
+          if (at == null && bt == null) return 0;
+          if (at == null) return 1;
+          if (bt == null) return -1;
+          return bt.compareTo(at);
+        });
+      return offers;
+    });
+  }
+
+  /// Create or update a mobile shop promotional offer.
+  Future<void> saveSellerOffer({
+    required String sellerId,
+    required String sellerName,
+    required String title,
+    required String description,
+    required String imageUrl,
+    required bool isActive,
+    String? offerId,
+    String? promoCode,
+  }) async {
+    final trimmedPromo = promoCode?.trim() ?? '';
+    final sellerSnap = await _db.collection('sellers').doc(sellerId).get();
+    final sellerCity = citySlugFromName(sellerSnap.data()?['city'] as String?);
+    final payload = <String, dynamic>{
+      'title': title.trim(),
+      'description': description.trim(),
+      'imageUrl': imageUrl.trim(),
+      'promoCode': trimmedPromo.isEmpty ? null : trimmedPromo.toUpperCase(),
+      'isActive': isActive,
+      'sellerId': sellerId,
+      'sellerName': sellerName.trim(),
+      'city': sellerCity ?? kDefaultCity,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    if (offerId == null) {
+      payload['createdAt'] = FieldValue.serverTimestamp();
+      await _offersRefFor(sellerId).add(payload);
+    } else {
+      await _offersRefFor(sellerId)
+          .doc(offerId)
+          .set(payload, SetOptions(merge: true));
+    }
+  }
+
+  Future<void> setOfferActive(
+    String sellerId,
+    String offerId, {
+    required bool isActive,
+  }) async {
+    await _offersRefFor(sellerId).doc(offerId).update({
+      'isActive': isActive,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> deleteSellerOffer(String sellerId, String offerId) async {
+    await _offersRefFor(sellerId).doc(offerId).delete();
+  }
+
+  /// Fetch active promotional offers posted by open mobile shops in the
+  /// customer's selected city. Legacy offers without a city are Erode data.
+  /// Intentionally uses `.collectionGroup('shop_offers')` with NO `.where()` or
+  /// `.orderBy()` so it requires zero composite indexes on Spark plan; active
+  /// status, closed-shop exclusion, and newest-first sort happen client-side.
+  Future<List<ShopOffer>> fetchActiveShopOffers({int limit = 30}) async {
+    final currentCity =
+        (await CityService.getCurrentCity()).trim().toLowerCase();
+    final cacheKey = 'mobile_shop_offers_$currentCity';
+    if (limit == 30) {
+      final cached = await HiveCache.get<List<dynamic>>(cacheKey);
+      if (cached != null) {
+        return cached
+            .whereType<Map>()
+            .map(
+              (raw) => ShopOffer.fromJson(
+                Map<String, dynamic>.from(raw),
+                docId: raw['id']?.toString() ?? '',
+              ),
+            )
+            .where((offer) => offer.isActive && offer.city == currentCity)
+            .toList(growable: false);
+      }
+    }
+    Query<Map<String, dynamic>> offersQuery =
+        _db.collectionGroup(kOffersSubcollection);
+    if (currentCity != 'erode') {
+      offersQuery = offersQuery.where('city', isEqualTo: currentCity);
+    }
+    final snap = await offersQuery
+        .limit(limit)
+        .trackedGet(screen: 'mobile_hub', action: 'shop_offers');
+    final closedIds = await _fetchClosedMobileSellerIds();
+    final offers = snap.docs
+        .map(
+          (d) => ShopOffer.fromJson(
+            d.data(),
+            docId: d.id,
+            fallbackSellerId: d.reference.parent.parent?.id ?? '',
+          ),
+        )
+        .where((o) =>
+            o.isActive &&
+            o.city == currentCity &&
+            !closedIds.contains(o.sellerId))
+        .toList()
+      ..sort((a, b) {
+        final at = a.createdAt;
+        final bt = b.createdAt;
+        if (at == null && bt == null) return 0;
+        if (at == null) return 1;
+        if (bt == null) return -1;
+        return bt.compareTo(at);
+      });
+    if (limit == 30) {
+      await HiveCache.put(
+        cacheKey,
+        offers
+            .map(
+              (offer) => <String, dynamic>{
+                'id': offer.id,
+                'sellerId': offer.sellerId,
+                'sellerName': offer.sellerName,
+                'title': offer.title,
+                'description': offer.description,
+                'imageUrl': offer.imageUrl,
+                'promoCode': offer.promoCode,
+                'isActive': offer.isActive,
+                'city': offer.city,
+              },
+            )
+            .toList(growable: false),
+        ttl: kCustomerListingCacheTtl,
+      );
+    }
+    return offers;
+  }
+}
+
+/// Promotional banner posted by a mobile partner shop under
+/// `sellers/{sellerId}/shop_offers/{id}` and surfaced in Customer Mobile Hub.
+class ShopOffer {
+  final String id;
+  final String sellerId;
+  final String sellerName;
+  final String city;
+  final String title;
+  final String description;
+  final String imageUrl;
+  final String? promoCode;
+  final bool isActive;
+  final DateTime? createdAt;
+
+  const ShopOffer({
+    required this.id,
+    required this.sellerId,
+    required this.sellerName,
+    this.city = 'erode',
+    required this.title,
+    required this.description,
+    required this.imageUrl,
+    required this.isActive,
+    this.promoCode,
+    this.createdAt,
+  });
+
+  factory ShopOffer.fromJson(
+    Map<String, dynamic> data, {
+    required String docId,
+    String fallbackSellerId = '',
+  }) {
+    final rawCreated = data['createdAt'];
+    DateTime? createdAt;
+    if (rawCreated is Timestamp) {
+      createdAt = rawCreated.toDate();
+    } else if (rawCreated is DateTime) {
+      createdAt = rawCreated;
+    }
+    final rawPromo = data['promoCode']?.toString().trim();
+    return ShopOffer(
+      id: docId,
+      sellerId: (data['sellerId']?.toString().trim().isNotEmpty ?? false)
+          ? data['sellerId'].toString().trim()
+          : fallbackSellerId,
+      sellerName: (data['sellerName']?.toString().trim().isNotEmpty ?? false)
+          ? data['sellerName'].toString().trim()
+          : 'Partner Mobile Shop',
+      city: citySlugFromName(data['city']?.toString()) ?? kDefaultCity,
+      title: data['title']?.toString() ?? '',
+      description: data['description']?.toString() ?? '',
+      imageUrl: data['imageUrl']?.toString() ?? '',
+      promoCode: (rawPromo != null && rawPromo.isNotEmpty) ? rawPromo : null,
+      isActive: data['isActive'] != false,
+      createdAt: createdAt,
     );
   }
 }

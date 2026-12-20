@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'credential_service.dart';
+import 'hive_cache.dart';
 
 enum UserType { customer, hero, admin }
 
@@ -65,7 +66,7 @@ class SessionService {
       return null;
     }
     final index = _sessionBox!.get(_userTypeKey) as int?;
-    if (index == null) {
+    if (index == null || index < 0 || index >= UserType.values.length) {
       return null;
     }
     return UserType.values[index];
@@ -78,11 +79,18 @@ class SessionService {
     if (_sessionBox == null || !_sessionBox!.isOpen) {
       return null;
     }
-    final data = _sessionBox!.get(_userDataKey) as String?;
-    if (data == null) {
+    final raw = _sessionBox!.get(_userDataKey);
+    if (raw == null) {
       return null;
     }
-    return jsonDecode(data) as Map<String, dynamic>;
+    try {
+      final decoded = raw is String ? jsonDecode(raw) : raw;
+      if (decoded is! Map) return null;
+      return Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      // A partially written/corrupt local session must not block app boot.
+      return null;
+    }
   }
 
   // ================================================================
@@ -92,8 +100,8 @@ class SessionService {
     if (_sessionBox == null || !_sessionBox!.isOpen) {
       return false;
     }
-    return _sessionBox!.get(_rememberMeKey, defaultValue: false) as bool? ??
-        false;
+    final value = _sessionBox!.get(_rememberMeKey, defaultValue: false);
+    return value is bool ? value : false;
   }
 
   // ================================================================
@@ -135,6 +143,9 @@ class SessionService {
     }
 
     await _sessionBox!.clear();
+    // Prevent tenant/user-scoped cached data from leaking into the next
+    // session on shared devices. Network data will be repopulated lazily.
+    await HiveCache.clearAll();
     await FirebaseAuth.instance.signOut();
   }
 

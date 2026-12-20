@@ -16,11 +16,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const Color _kPink = Color(0xFFFF4FA3);
-const Color _kPurple = Color(0xFF7B6FE0);
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
 const String _kPhoneNumber = '8681869091';
 
 class _PrintCategory {
@@ -95,17 +90,23 @@ class _PrintingServiceScreenState extends State<PrintingServiceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
+    final accent = theme.colorScheme.secondary;
+
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _kBg,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _kText, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: text, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text('Allin1 Designing and Printing',
-            style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: _kText),),
+            style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: text),),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -113,7 +114,7 @@ class _PrintingServiceScreenState extends State<PrintingServiceScreen> {
           children: [
             const SizedBox(height: 12),
             Text('What we print for you',
-                style: GoogleFonts.outfit(color: _kMuted, fontSize: 13, fontWeight: FontWeight.w600),),
+                style: GoogleFonts.outfit(color: muted, fontSize: 13, fontWeight: FontWeight.w600),),
             const SizedBox(height: 14),
             SizedBox(
               height: 220,
@@ -135,7 +136,7 @@ class _PrintingServiceScreenState extends State<PrintingServiceScreen> {
                   width: active ? 20 : 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: active ? _kPink : _kMuted.withValues(alpha: 0.3),
+                    color: active ? accent : muted.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(4),
                   ),
                 );
@@ -147,10 +148,10 @@ class _PrintingServiceScreenState extends State<PrintingServiceScreen> {
               child: Column(
                 children: [
                   Text('Ready to order? Reach us directly:',
-                      style: GoogleFonts.outfit(color: _kText, fontSize: 13, fontWeight: FontWeight.w700),),
+                      style: GoogleFonts.outfit(color: text, fontSize: 13, fontWeight: FontWeight.w700),),
                   const SizedBox(height: 6),
                   Text(_kPhoneNumber,
-                      style: GoogleFonts.outfit(color: _kPink, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1),),
+                      style: GoogleFonts.outfit(color: accent, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1),),
                   const SizedBox(height: 16),
                   Row(
                     children: [

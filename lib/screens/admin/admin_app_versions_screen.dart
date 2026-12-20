@@ -28,11 +28,6 @@ import '../../services/app_update_checker.dart';
 import '../../services/chitti/chitti_dev_monitor_service.dart';
 import 'admin_whats_new_sheet.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _card = Color(0xFF16162A);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _purple = Color(0xFFB21FFF);
 const Color _green = Color(0xFF4ADE80);
 
 class AdminAppVersionsScreen extends StatefulWidget {
@@ -45,6 +40,12 @@ class AdminAppVersionsScreen extends StatefulWidget {
 }
 
 class _AdminAppVersionsScreenState extends State<AdminAppVersionsScreen> {
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _accent => Theme.of(context).colorScheme.secondary;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).textTheme.bodyMedium?.color ??
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+
   String? _installedVersion;
   AppChangelog? _changelog;
 
@@ -119,11 +120,11 @@ class _AdminAppVersionsScreenState extends State<AdminAppVersionsScreen> {
   Widget build(BuildContext context) {
     final assets = widget.release.apkAssets;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: _text),
         title: Text(
           'App versions',
           style: GoogleFonts.outfit(
@@ -137,7 +138,7 @@ class _AdminAppVersionsScreenState extends State<AdminAppVersionsScreen> {
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: _card,
+              color: _surface,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(
@@ -188,7 +189,7 @@ class _AdminAppVersionsScreenState extends State<AdminAppVersionsScreen> {
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: _card,
+                          color: _surface,
                           borderRadius: BorderRadius.circular(14),
                           border: isNewest
                               ? Border.all(color: _green.withValues(alpha: 0.5))
@@ -254,7 +255,8 @@ class _AdminAppVersionsScreenState extends State<AdminAppVersionsScreen> {
                                     LinearProgressIndicator(
                                       value: _progress == 0 ? null : _progress,
                                       minHeight: 4,
-                                      backgroundColor: _bg,
+                                      backgroundColor:
+                                          Theme.of(context).scaffoldBackgroundColor,
                                       valueColor:
                                           const AlwaysStoppedAnimation(_green),
                                     ),
@@ -276,13 +278,13 @@ class _AdminAppVersionsScreenState extends State<AdminAppVersionsScreen> {
                                   isNewest
                                       ? Icons.download_rounded
                                       : Icons.history_rounded,
-                                  color: isNewest ? _green : _purple,
+                                  color: isNewest ? _green : _accent,
                                   size: 18,
                                 ),
                                 label: Text(
                                   isNewest ? 'Install' : 'Roll back',
                                   style: GoogleFonts.outfit(
-                                      color: isNewest ? _green : _purple,
+                                      color: isNewest ? _green : _accent,
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w600,),
                                 ),

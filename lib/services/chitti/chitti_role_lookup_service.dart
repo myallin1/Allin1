@@ -507,7 +507,7 @@ class ChittiRoleLookupService {
       }
 
       final now = DateTime.now();
-      bool isToday(ts) {
+      bool isToday(Object? ts) {
 
         if (ts is! Timestamp) return false;
         final t = ts.toDate();

@@ -25,12 +25,6 @@ import 'package:provider/provider.dart';
 import '../services/localization_service.dart';
 import 'customer_login_screen.dart';
 
-const Color _kPink = Color(0xFFFF4FA3);
-const Color _kPinkLight = Color(0xFFFF92C8);
-const Color _kInk = Color(0xFF4A1236);
-const Color _kMuted = Color(0xFF8A4E72);
-const Color _kBorder = Color(0xFFF0DCE8);
-
 class WelcomeScreen extends StatefulWidget {
   /// Where to go once the customer is done here.
   final Widget next;
@@ -93,8 +87,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final text = colors.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
+    final accent = colors.secondary;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -110,25 +111,25 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       width: 78,
                       height: 78,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [_kPink, _kPinkLight],
+                        gradient: LinearGradient(
+                          colors: [accent, colors.secondaryContainer],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(24),
-                        boxShadow: const [
+                        boxShadow: [
                           BoxShadow(
-                            color: Color(0x24FF4FA3),
+                            color: accent.withValues(alpha: 0.14),
                             blurRadius: 22,
                             offset: Offset(0, 12),
                           ),
                         ],
                       ),
-                      child: const Center(
+                      child: Center(
                         child: Text(
                           'NJ',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: colors.onSecondary,
                             fontSize: 26,
                             fontWeight: FontWeight.w900,
                           ),
@@ -137,21 +138,21 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
+                  Text(
                     "That'll Bapx NJ Tech",
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: _kInk,
+                      color: text,
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'made love ❤ with erode',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: _kMuted,
+                      color: muted,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -159,10 +160,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
                   const SizedBox(height: 34),
 
-                  const Text(
+                  Text(
                     'மொழி / Language',
                     style: TextStyle(
-                      color: _kInk,
+                      color: text,
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                     ),
@@ -177,21 +178,21 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     child: ElevatedButton.icon(
                       onPressed: _busy ? null : () => unawaited(_signIn()),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _kPink,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: _kPink.withValues(alpha: 0.5),
+                        backgroundColor: accent,
+                        foregroundColor: colors.onSecondary,
+                        disabledBackgroundColor: accent.withValues(alpha: 0.5),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(15),
                         ),
                       ),
                       icon: _busy
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 17,
                               height: 17,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.white,
+                                color: colors.onSecondary,
                               ),
                             )
                           : const Icon(Icons.login_rounded, size: 19),
@@ -207,7 +208,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   const SizedBox(height: 6),
                   TextButton(
                     onPressed: _busy ? null : () => unawaited(_continueToApp()),
-                    style: TextButton.styleFrom(foregroundColor: _kMuted),
+                    style: TextButton.styleFrom(foregroundColor: muted),
                     child: const Text(
                       'Sign in later  →',
                       style: TextStyle(
@@ -217,12 +218,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'You can look around freely.\n'
                     "We'll only ask you to sign in when you book.",
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: _kMuted,
+                      color: muted,
                       fontSize: 11.5,
                       height: 1.5,
                     ),
@@ -238,6 +239,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   Widget _buildLanguageTile(({String code, String label, String hint}) lang) {
     final isSelected = _selected == lang.code;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final text = colors.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
+    final accent = colors.secondary;
+    final border = theme.dividerColor;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: InkWell(
@@ -246,10 +254,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFFFFF3F9) : Colors.white,
+            color: isSelected
+                ? colors.secondaryContainer.withValues(alpha: 0.35)
+                : colors.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isSelected ? _kPink : _kBorder,
+              color: isSelected ? accent : border,
               width: isSelected ? 1.8 : 1.2,
             ),
           ),
@@ -262,7 +272,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     Text(
                       lang.label,
                       style: TextStyle(
-                        color: _kInk,
+                        color: text,
                         fontSize: 15,
                         fontWeight: isSelected
                             ? FontWeight.w800
@@ -272,7 +282,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     const SizedBox(height: 1),
                     Text(
                       lang.hint,
-                      style: const TextStyle(color: _kMuted, fontSize: 11),
+                      style: TextStyle(color: muted, fontSize: 11),
                     ),
                   ],
                 ),
@@ -281,7 +291,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 isSelected
                     ? Icons.check_circle_rounded
                     : Icons.circle_outlined,
-                color: isSelected ? _kPink : _kBorder,
+                color: isSelected ? accent : border,
                 size: 21,
               ),
             ],

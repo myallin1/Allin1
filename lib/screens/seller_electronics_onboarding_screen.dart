@@ -22,14 +22,6 @@ import '../models/food_models.dart';
 import '../services/food_seller_service.dart';
 import 'seller_electronics_dashboard_screen.dart';
 
-const Color _bg = Color(0xFFF7FAF8);
-const Color _card = Color(0xFFFFFFFF);
-const Color _card2 = Color(0xFFF1F6F3);
-const Color _teal = Color(0xFF11998E);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
-
 class SellerElectronicsOnboardingScreen extends StatefulWidget {
   const SellerElectronicsOnboardingScreen({super.key});
 
@@ -40,6 +32,16 @@ class SellerElectronicsOnboardingScreen extends StatefulWidget {
 
 class _SellerElectronicsOnboardingScreenState
     extends State<SellerElectronicsOnboardingScreen> {
+  Color get _background => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _surfaceVariant =>
+      Theme.of(context).colorScheme.surfaceContainerHighest;
+  Color get _accent => Theme.of(context).colorScheme.secondary;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).textTheme.bodyMedium?.color ??
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+  Color get _border => Theme.of(context).dividerColor;
+
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -105,12 +107,12 @@ class _SellerElectronicsOnboardingScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: _background,
       appBar: AppBar(
-        backgroundColor: _card,
+        backgroundColor: _surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: _text),
+          icon: Icon(Icons.arrow_back, color: _text),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -128,7 +130,7 @@ class _SellerElectronicsOnboardingScreenState
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: _card2,
+                  color: _surfaceVariant,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _border),
                 ),
@@ -173,20 +175,20 @@ class _SellerElectronicsOnboardingScreenState
                 child: ElevatedButton(
                   onPressed: _isSaving ? null : _onSubmit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _teal,
-                    foregroundColor: Colors.white,
+                    backgroundColor: _accent,
+                    foregroundColor: Theme.of(context).colorScheme.onSecondary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
                     elevation: 0,
                   ),
                   child: _isSaving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 24,
                           height: 24,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onSecondary,
                           ),
                         )
                       : Text(
@@ -215,7 +217,7 @@ class _SellerElectronicsOnboardingScreenState
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _card,
+        color: _surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _border),
       ),
@@ -235,16 +237,16 @@ class _SellerElectronicsOnboardingScreenState
               hintText: hint,
               hintStyle: GoogleFonts.outfit(color: _muted, fontSize: 14),
               filled: true,
-              fillColor: _card2,
+              fillColor: _surfaceVariant,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _teal, width: 1.5),
+                borderSide: BorderSide(color: _accent, width: 1.5),
               ),
-              prefixIcon: Icon(icon, color: _teal),
+              prefixIcon: Icon(icon, color: _accent),
             ),
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? validatorMsg : null,

@@ -6,15 +6,15 @@ class HiveCache {
 
   static const _boxName = 'allin1_cache';
 
-  static const kUserProfile   = 'user_profile';
+  static const kUserProfile = 'user_profile';
   static const kWalletBalance = 'wallet_balance';
-  static const kRideHistory   = 'ride_history';
-  static const kActiveRide    = 'active_ride_state';
+  static const kRideHistory = 'ride_history';
+  static const kActiveRide = 'active_ride_state';
 
-  static const ttlUserProfile   = Duration(minutes: 30);
+  static const ttlUserProfile = Duration(minutes: 30);
   static const ttlWalletBalance = Duration(minutes: 5);
-  static const ttlRideHistory   = Duration(hours: 24);
-  static const ttlActiveRide    = Duration(hours: 4);
+  static const ttlRideHistory = Duration(hours: 24);
+  static const ttlActiveRide = Duration(hours: 4);
 
   // ── Extended coverage (Aug 11 2026 — Nizam's Spark-plan read-budget
   // hardening). These are catalogue-style reads: content that every
@@ -25,23 +25,29 @@ class HiveCache {
   // reads/day Spark limit. TTLs are deliberately generous here because
   // stale-by-an-hour promotional content is harmless, whereas a stale
   // wallet balance is not — hence the much shorter TTL above.
-  static const kErodeOffers   = 'erode_offers';
-  static const kSellersList   = 'sellers_list';
-  static const kProductsList  = 'products_list';
-  static const kBanners       = 'banners';
-  static const kSellerOrders  = 'seller_orders';
+  static const kErodeOffers = 'erode_offers';
+  static const kSellersList = 'sellers_list';
+  static const kProductsList = 'products_list';
+  static const kBanners = 'banners';
+  static const kSellerOrders = 'seller_orders';
   // NEW (Aug 19 2026 — Home Page Banner Offers). Same version-gated
   // cache-first pattern as kErodeOffers: a one-shot .get() behind a
   // long TTL, refetched only when MigrationGateService.rewardsVersion
   // moves. See dashboard_screen.dart's _HomeBannerOffersSection.
   static const kHomeBannerOffers = 'home_banner_offers';
 
-  static const ttlErodeOffers  = Duration(hours: 1);
-  static const ttlSellersList  = Duration(minutes: 45);
+  static const ttlErodeOffers = Duration(hours: 1);
+  static const ttlSellersList = Duration(minutes: 45);
   static const ttlProductsList = Duration(minutes: 45);
-  static const ttlBanners      = Duration(hours: 2);
+  static const ttlBanners = Duration(hours: 2);
   static const ttlSellerOrders = Duration(hours: 1);
   static const ttlHomeBannerOffers = Duration(hours: 1);
+
+  // Coalesce simultaneous cache misses for the same key so two widgets do
+  // not issue duplicate network reads before the first response is cached.
+  static final Map<String, Future<Object?>> _inFlightFetches =
+      <String, Future<Object?>>{};
+  static int _cacheGeneration = 0;
 
   static Future<Box<dynamic>> _box() async {
     if (Hive.isBoxOpen(_boxName)) return Hive.box<dynamic>(_boxName);
@@ -55,9 +61,15 @@ class HiveCache {
     return await Hive.openBox<dynamic>(_boxName);
   }
 
-  static Future<void> put(String key, value, {Duration ttl = const Duration(minutes: 30)}) async {
+  static Future<void> put(String key, Object? value,
+      {Duration ttl = const Duration(minutes: 30)}) =>
+      _put(key, value, ttl: ttl, generation: _cacheGeneration);
+
+  static Future<void> _put(String key, Object? value,
+      {required Duration ttl, required int generation}) async {
     try {
       final box = await _box();
+      if (generation != _cacheGeneration) return;
       await box.put(key, {
         'value': value,
         'expiresAt': DateTime.now().add(ttl).millisecondsSinceEpoch,
@@ -67,7 +79,8 @@ class HiveCache {
     }
   }
 
-  static Future<void> cacheErodeOffers(List<Map<String, dynamic>> offers) async {
+  static Future<void> cacheErodeOffers(
+      List<Map<String, dynamic>> offers) async {
     await put(kErodeOffers, offers, ttl: ttlErodeOffers);
   }
 
@@ -88,28 +101,31 @@ class HiveCache {
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
-  static Future<void> cacheSellerOrders(String sellerId, List<Map<String, dynamic>> orders) async {
+  static Future<void> cacheSellerOrders(
+      String sellerId, List<Map<String, dynamic>> orders) async {
     await put('${kSellerOrders}_$sellerId', orders, ttl: ttlSellerOrders);
   }
 
-  static Future<List<Map<String, dynamic>>?> getCachedSellerOrders(String sellerId) async {
+  static Future<List<Map<String, dynamic>>?> getCachedSellerOrders(
+      String sellerId) async {
     final list = await get<List<dynamic>>('${kSellerOrders}_$sellerId');
     if (list == null) return null;
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
+  static Future<T?> get<T>(String key) => _get<T>(key);
 
-  static Future<T?> get<T>(String key) async {
+  static Future<T?> _get<T>(String key, {bool keepExpired = false}) async {
     try {
       final box = await _box();
       final raw = box.get(key);
       if (raw == null) return null;
-      
+
       final entry = Map<String, dynamic>.from(raw as Map);
       final expiresAt = (entry['expiresAt'] as int?) ?? 0;
-      
+
       if (DateTime.now().millisecondsSinceEpoch > expiresAt) {
-        await box.delete(key);
+        if (!keepExpired) await box.delete(key);
         return null;
       }
       return entry['value'] as T?;
@@ -123,7 +139,8 @@ class HiveCache {
       final box = await _box();
       await box.delete(key);
     } catch (e) {
-      debugPrint('[HiveCache] evict error: $e'); // Added comment/print to fix empty catch
+      debugPrint(
+          '[HiveCache] evict error: $e'); // Added comment/print to fix empty catch
     }
   }
 
@@ -132,10 +149,10 @@ class HiveCache {
       final box = await _box();
       final raw = box.get(key);
       if (raw == null) return false;
-      
+
       final entry = Map<String, dynamic>.from(raw as Map);
       final expiresAt = (entry['expiresAt'] as int?) ?? 0;
-      
+
       return DateTime.now().millisecondsSinceEpoch < expiresAt;
     } catch (_) {
       return false;
@@ -165,19 +182,40 @@ class HiveCache {
     bool forceRefresh = false,
   }) async {
     if (!forceRefresh) {
-      final cached = await get<T>(key);
+      final cached = await _get<T>(key, keepExpired: true);
       if (cached != null) return cached;
     }
+    final existing = _inFlightFetches[key];
+    if (existing != null) return await existing as T?;
+
+    final generation = _cacheGeneration;
+    final pending = _fetchAndCache<T>(key, fetch, ttl, generation);
+    _inFlightFetches[key] = pending;
+    try {
+      return await pending;
+    } finally {
+      if (identical(_inFlightFetches[key], pending)) {
+        _inFlightFetches.remove(key);
+      }
+    }
+  }
+
+  static Future<T?> _fetchAndCache<T>(
+    String key,
+    Future<T> Function() fetch,
+    Duration ttl,
+    int generation,
+  ) async {
     try {
       final fresh = await fetch();
-      await put(key, fresh, ttl: ttl);
+      await _put(key, fresh, ttl: ttl, generation: generation);
       return fresh;
     } catch (e) {
       debugPrint('[HiveCache] cachedFetch($key) fetch failed: $e');
       // Stale-if-error: reach past the TTL check for any prior value.
       try {
         final box = await _box();
-        final raw = box.get(key);
+        final raw = generation == _cacheGeneration ? box.get(key) : null;
         if (raw != null) {
           final entry = Map<String, dynamic>.from(raw as Map);
           final stale = entry['value'] as T?;
@@ -195,10 +233,13 @@ class HiveCache {
 
   static Future<void> clearAll() async {
     try {
+      _cacheGeneration++;
+      _inFlightFetches.clear();
       final box = await _box();
       await box.clear();
     } catch (e) {
-      debugPrint('[HiveCache] clearAll error: $e'); // Added comment/print to fix empty catch
+      debugPrint(
+          '[HiveCache] clearAll error: $e'); // Added comment/print to fix empty catch
     }
   }
 } // <--- கடைசியில கமா பிரச்சனை வராமல் இருக்க இந்த பிராக்கெட் போதுமானது

@@ -12,18 +12,14 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/antigravity_bridge_service.dart';
+import '../../services/theme_context_extensions.dart';
+import '../../widgets/cached_cloud_image.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF131326);
-const Color _card = Color(0xFF1B1B33);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _cyan = Color(0xFF00E5FF);
 const Color _green = Color(0xFF00E676);
 const Color _gold = Color(0xFFFFD600);
 const Color _red = Color(0xFFFF5252);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF8888AA);
 
 class AdminAntigravityBridgeScreen extends StatefulWidget {
   const AdminAntigravityBridgeScreen({super.key});
@@ -41,7 +37,8 @@ class _AdminAntigravityBridgeScreenState
   Uint8List? _selectedImageBytes;
   String? _selectedImageName;
   bool _isSubmitting = false;
-  String _selectedPriority = 'normal';
+  final String _selectedPriority = 'normal';
+  String _selectedProjectId = 'allin1';
 
   final List<String> _quickPrompts = [
     '📱 Fix Mobile UI Alignment',
@@ -50,6 +47,12 @@ class _AdminAntigravityBridgeScreenState
     '⚡ Speed up Splash / Loading',
     '🚀 Deploy Fresh Build',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedProjectId = AntigravityBridgeService.instance.activeProjectId;
+  }
 
   @override
   void dispose() {
@@ -92,6 +95,68 @@ class _AdminAntigravityBridgeScreenState
     });
   }
 
+  Future<void> _approvePlan(AntigravityBridgeTask task) async {
+    try {
+      await AntigravityBridgeService.instance.approvePlan(task.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Plan approved. Coding is now queued.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Approval failed: $error')),
+      );
+    }
+  }
+
+  Future<void> _retryFailedTask(AntigravityBridgeTask task) async {
+    final retry = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Retry this task?'),
+        content: const Text(
+          'A new task will be created with the same request. '
+          'The failed task stays in history.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+    if (retry != true || !mounted) return;
+    try {
+      final next = await AntigravityBridgeService.instance.submitTask(
+        prompt: task.prompt,
+        projectId: task.projectId,
+        actionType: task.actionType,
+        imageUrl: task.imageUrl,
+        priority: task.priority,
+        clientContext: {
+          ...task.clientContext,
+          'retriedFrom': task.id,
+          'retriedAt': DateTime.now().toIso8601String(),
+        },
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('New task ${next.id} queued.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Retry failed: $error')),
+      );
+    }
+  }
+
   Future<void> _submitTask() async {
     final prompt = _promptController.text.trim();
     if (prompt.isEmpty && _selectedImageBytes == null) {
@@ -113,10 +178,14 @@ class _AdminAntigravityBridgeScreenState
           _selectedImageBytes!,
           filename: _selectedImageName,
         );
+        if (imageUrl == null || imageUrl.isEmpty) {
+          throw StateError('Screenshot upload failed. Please try again.');
+        }
       }
 
       await AntigravityBridgeService.instance.submitTask(
         prompt: prompt.isEmpty ? 'Screenshot submitted for analysis' : prompt,
+        projectId: _selectedProjectId,
         imageUrl: imageUrl,
         priority: _selectedPriority,
         clientContext: {
@@ -132,7 +201,7 @@ class _AdminAntigravityBridgeScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('⚡ Task sent to Antigravity IDE Engine!'),
+          content: Text('Task queued. Check the task status here for an IDE response.'),
           backgroundColor: _green,
         ),
       );
@@ -152,19 +221,19 @@ class _AdminAntigravityBridgeScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         elevation: 0,
         title: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: _cyan.withValues(alpha: 0.15),
+                color: context.colors.accentTertiary.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.bolt_rounded, color: _cyan, size: 20),
+              child: Icon(Icons.bolt_rounded, color: context.colors.accentTertiary, size: 20),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -174,7 +243,7 @@ class _AdminAntigravityBridgeScreenState
                   Text(
                     'Antigravity IDE Remote',
                     style: GoogleFonts.outfit(
-                      color: _text,
+                      color: context.colors.appBarForeground,
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
@@ -191,7 +260,7 @@ class _AdminAntigravityBridgeScreenState
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Live Bridge Connected',
+                        'Task queue',
                         style: GoogleFonts.inter(
                           color: _green,
                           fontSize: 10,
@@ -209,16 +278,28 @@ class _AdminAntigravityBridgeScreenState
       body: Column(
         children: [
           // Prompt & Attachment Input Card
-          _buildComposerCard(),
+          _buildComposerCard(context),
 
           // Task History & Live Feed
           Expanded(
             child: StreamBuilder<List<AntigravityBridgeTask>>(
               stream: AntigravityBridgeService.instance.streamTasks(),
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Could not load tasks: ${snapshot.error}',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(color: _red, fontSize: 13),
+                      ),
+                    ),
+                  );
+                }
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: _cyan),
+                  return Center(
+                    child: CircularProgressIndicator(color: context.colors.accentTertiary),
                   );
                 }
 
@@ -230,23 +311,26 @@ class _AdminAntigravityBridgeScreenState
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.terminal_rounded,
-                              size: 56, color: _muted.withValues(alpha: 0.5)),
+                          Icon(
+                            Icons.terminal_rounded,
+                            size: 56,
+                            color: context.colors.mutedText.withValues(alpha: 0.5),
+                          ),
                           const SizedBox(height: 16),
                           Text(
                             'No Active Tasks',
                             style: GoogleFonts.outfit(
-                              color: _text,
+                              color: context.colors.text,
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Type a prompt or attach a mobile screenshot above to dispatch work directly to Antigravity IDE on your laptop.',
+                            'Type a prompt or attach a screenshot to queue a task. An IDE worker must be running to pick it up.',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.inter(
-                              color: _muted,
+                              color: context.colors.mutedText,
                               fontSize: 12,
                             ),
                           ),
@@ -262,7 +346,7 @@ class _AdminAntigravityBridgeScreenState
                   itemCount: tasks.length,
                   itemBuilder: (context, index) {
                     final task = tasks[index];
-                    return _buildTaskCard(task);
+                    return _buildTaskCard(context, task);
                   },
                 );
               },
@@ -273,17 +357,17 @@ class _AdminAntigravityBridgeScreenState
     );
   }
 
-  Widget _buildComposerCard() {
+  Widget _buildComposerCard(BuildContext context) {
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _cyan.withValues(alpha: 0.25)),
+        border: Border.all(color: context.colors.accentTertiary.withValues(alpha: 0.25)),
         boxShadow: [
           BoxShadow(
-            color: _cyan.withValues(alpha: 0.05),
+            color: context.colors.accentTertiary.withValues(alpha: 0.05),
             blurRadius: 16,
             spreadRadius: 2,
           ),
@@ -292,6 +376,25 @@ class _AdminAntigravityBridgeScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          DropdownButtonFormField<String>(
+            initialValue: _selectedProjectId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Project'),
+            items: AntigravityBridgeService.registeredProjects.keys
+                .map(
+                  (id) => DropdownMenuItem(
+                    value: id,
+                    child: Text(id.replaceAll('_', ' ')),
+                  ),
+                )
+                .toList(),
+            onChanged: (id) {
+              if (id == null) return;
+              AntigravityBridgeService.instance.setActiveProject(id);
+              setState(() => _selectedProjectId = id);
+            },
+          ),
+          const SizedBox(height: 10),
           // Quick prompts horizontal list
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -300,12 +403,12 @@ class _AdminAntigravityBridgeScreenState
                 return Padding(
                   padding: const EdgeInsets.only(right: 8, bottom: 10),
                   child: ActionChip(
-                    backgroundColor: _card,
-                    side: BorderSide(color: _muted.withValues(alpha: 0.2)),
+                    backgroundColor: context.colors.surface,
+                    side: BorderSide(color: context.colors.mutedText.withValues(alpha: 0.2)),
                     label: Text(
                       p,
                       style: GoogleFonts.inter(
-                        color: _text,
+                        color: context.colors.text,
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
                       ),
@@ -324,13 +427,13 @@ class _AdminAntigravityBridgeScreenState
             controller: _promptController,
             maxLines: 3,
             minLines: 2,
-            style: GoogleFonts.inter(color: _text, fontSize: 13),
+            style: GoogleFonts.inter(color: context.colors.text, fontSize: 13),
             decoration: InputDecoration(
               hintText:
                   'Tell Antigravity what to do (e.g. "Fix button color", "Why is checkout failing", etc.)...',
-              hintStyle: GoogleFonts.inter(color: _muted, fontSize: 12),
+              hintStyle: GoogleFonts.inter(color: context.colors.mutedText, fontSize: 12),
               filled: true,
-              fillColor: _card,
+              fillColor: context.colors.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
@@ -347,9 +450,9 @@ class _AdminAntigravityBridgeScreenState
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: _card,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _pink.withValues(alpha: 0.3)),
+                border: Border.all(color: context.colors.accent.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
@@ -370,7 +473,7 @@ class _AdminAntigravityBridgeScreenState
                         Text(
                           _selectedImageName ?? 'Screenshot attached',
                           style: GoogleFonts.inter(
-                            color: _text,
+                            color: context.colors.text,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -380,7 +483,7 @@ class _AdminAntigravityBridgeScreenState
                         Text(
                           '${(_selectedImageBytes!.lengthInBytes / 1024).toStringAsFixed(1)} KB',
                           style: GoogleFonts.inter(
-                            color: _muted,
+                            color: context.colors.mutedText,
                             fontSize: 10,
                           ),
                         ),
@@ -389,7 +492,7 @@ class _AdminAntigravityBridgeScreenState
                   ),
                   IconButton(
                     icon: const Icon(Icons.close_rounded,
-                        color: _red, size: 20),
+                        color: _red, size: 20,),
                     onPressed: _clearImage,
                   ),
                 ],
@@ -401,18 +504,18 @@ class _AdminAntigravityBridgeScreenState
             children: [
               OutlinedButton.icon(
                 onPressed: _isSubmitting ? null : _pickImage,
-                icon: const Icon(Icons.add_photo_alternate_rounded,
-                    color: _pink, size: 18),
+                icon: Icon(Icons.add_photo_alternate_rounded,
+                    color: context.colors.accent, size: 18,),
                 label: Text(
                   'Attach Screen',
                   style: GoogleFonts.inter(
-                    color: _pink,
+                    color: context.colors.accent,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: _pink.withValues(alpha: 0.4)),
+                  side: BorderSide(color: context.colors.accent.withValues(alpha: 0.4)),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -433,7 +536,7 @@ class _AdminAntigravityBridgeScreenState
                         ),
                       )
                     : const Icon(Icons.send_rounded,
-                        color: Colors.white, size: 18),
+                        color: Colors.white, size: 18,),
                 label: Text(
                   _isSubmitting ? 'Sending...' : 'Send to IDE',
                   style: GoogleFonts.inter(
@@ -443,7 +546,7 @@ class _AdminAntigravityBridgeScreenState
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _cyan,
+                  backgroundColor: context.colors.accentTertiary,
                   foregroundColor: Colors.black,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -459,7 +562,7 @@ class _AdminAntigravityBridgeScreenState
     );
   }
 
-  Widget _buildTaskCard(AntigravityBridgeTask task) {
+  Widget _buildTaskCard(BuildContext context, AntigravityBridgeTask task) {
     Color statusColor;
     String statusLabel;
     IconData statusIcon;
@@ -470,9 +573,24 @@ class _AdminAntigravityBridgeScreenState
         statusLabel = 'IDE Executing';
         statusIcon = Icons.sync_rounded;
         break;
+      case AntigravityTaskStatus.awaitingApproval:
+        statusColor = _gold;
+        statusLabel = 'Review plan';
+        statusIcon = Icons.rate_review_rounded;
+        break;
+      case AntigravityTaskStatus.approved:
+        statusColor = context.colors.accentTertiary;
+        statusLabel = 'Coding queued';
+        statusIcon = Icons.schedule_rounded;
+        break;
+      case AntigravityTaskStatus.reviewReady:
+        statusColor = _green;
+        statusLabel = 'Draft PR ready';
+        statusIcon = Icons.rate_review_rounded;
+        break;
       case AntigravityTaskStatus.completed:
         statusColor = _green;
-        statusLabel = 'Deployed & Verified';
+        statusLabel = 'Task completed';
         statusIcon = Icons.check_circle_rounded;
         break;
       case AntigravityTaskStatus.failed:
@@ -481,8 +599,7 @@ class _AdminAntigravityBridgeScreenState
         statusIcon = Icons.error_rounded;
         break;
       case AntigravityTaskStatus.pending:
-      default:
-        statusColor = _cyan;
+        statusColor = context.colors.accentTertiary;
         statusLabel = 'Queued for IDE';
         statusIcon = Icons.schedule_rounded;
         break;
@@ -492,7 +609,7 @@ class _AdminAntigravityBridgeScreenState
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: statusColor.withValues(alpha: 0.25)),
       ),
@@ -530,7 +647,7 @@ class _AdminAntigravityBridgeScreenState
               Text(
                 _formatTime(task.createdAt),
                 style: GoogleFonts.inter(
-                  color: _muted,
+                  color: context.colors.mutedText,
                   fontSize: 11,
                 ),
               ),
@@ -543,9 +660,17 @@ class _AdminAntigravityBridgeScreenState
           Text(
             task.prompt,
             style: GoogleFonts.inter(
-              color: _text,
+              color: context.colors.text,
               fontSize: 13,
               fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            task.projectId.replaceAll('_', ' '),
+            style: GoogleFonts.inter(
+              color: context.colors.mutedText,
+              fontSize: 11,
             ),
           ),
 
@@ -559,12 +684,14 @@ class _AdminAntigravityBridgeScreenState
                 child: Container(
                   height: 120,
                   width: double.infinity,
-                  color: _card,
-                  child: Image.network(
+                  color: context.colors.surface,
+                  child: CachedCloudImage(
                     task.imageUrl!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Center(
-                      child: Icon(Icons.broken_image_rounded, color: _muted),
+                    errorBuilder: (_, __, ___) => Center(
+                      child: Icon(
+                        Icons.broken_image_rounded,
+                        color: context.colors.mutedText,
+                      ),
                     ),
                   ),
                 ),
@@ -580,7 +707,7 @@ class _AdminAntigravityBridgeScreenState
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: _card,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: _green.withValues(alpha: 0.3)),
               ),
@@ -590,7 +717,7 @@ class _AdminAntigravityBridgeScreenState
                   Row(
                     children: [
                       const Icon(Icons.smart_toy_rounded,
-                          color: _green, size: 14),
+                          color: _green, size: 14,),
                       const SizedBox(width: 6),
                       Text(
                         'Antigravity Result',
@@ -606,12 +733,37 @@ class _AdminAntigravityBridgeScreenState
                   Text(
                     task.agentResponse!,
                     style: GoogleFonts.inter(
-                      color: _text,
+                      color: context.colors.text,
                       fontSize: 12,
                     ),
                   ),
                 ],
               ),
+            ),
+          ],
+
+          if (task.status == AntigravityTaskStatus.awaitingApproval) ...[
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: () => _approvePlan(task),
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('Approve plan and start coding'),
+            ),
+          ],
+          if (task.status == AntigravityTaskStatus.failed) ...[
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: () => _retryFailedTask(task),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Retry as new task'),
+            ),
+          ],
+          if (task.reviewUrl != null && task.reviewUrl!.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: () => launchUrl(Uri.parse(task.reviewUrl!)),
+              icon: const Icon(Icons.open_in_new_rounded),
+              label: const Text('Review draft pull request'),
             ),
           ],
 
@@ -621,7 +773,7 @@ class _AdminAntigravityBridgeScreenState
             Text(
               task.logs.last,
               style: GoogleFonts.inter(
-                color: _muted,
+                color: context.colors.mutedText,
                 fontSize: 10,
               ),
             ),
@@ -642,11 +794,11 @@ class _AdminAntigravityBridgeScreenState
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: Image.network(imageUrl, fit: BoxFit.contain),
+              child: CachedCloudImage(imageUrl, fit: BoxFit.contain),
             ),
             IconButton(
               icon: const Icon(Icons.close_rounded,
-                  color: Colors.white, size: 28),
+                  color: Colors.white, size: 28,),
               onPressed: () => Navigator.pop(context),
             ),
           ],

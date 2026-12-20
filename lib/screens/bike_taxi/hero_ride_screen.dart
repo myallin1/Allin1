@@ -17,8 +17,10 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/fare_rates.dart';
+import '../../config/city_config.dart';
 import '../../models/ride_model.dart';
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/city_service.dart';
 import '../../services/hero_ride_notification_service.dart';
 import '../../services/hero_usage_accumulator_service.dart';
 import '../../services/hero_wallet_service.dart';
@@ -63,6 +65,13 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
   static const Color _amber = Color(0xFFFFA000); // "Arrived" state button
   static const Color _darkRed =
       Color(0xFFC62828); // "End Ride" state button — distinct from _red
+
+  String _rideCity = kDefaultCity;
+
+  LatLng get _cityFallbackCenter {
+    final center = cityCenterCoordinates(_rideCity);
+    return LatLng(center.$1, center.$2);
+  }
   // (#FF5252), which stays reserved for error SnackBars only.
 
   bool get _isCargoRide {
@@ -102,8 +111,8 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
   String _paymentStatus = 'pending';
   String _pickupAddress = '---';
   String _dropAddress = '---';
-    double? _dropLatitude;
-    double? _dropLongitude;
+  double? _dropLatitude;
+  double? _dropLongitude;
   String _customerPhone = 'Contact available';
   // Parcel-only: who the hero should hand the parcel to at drop-off.
   // Empty strings mean the field wasn't collected (e.g. an older ride
@@ -130,6 +139,7 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
   @override
   void initState() {
     super.initState();
+    unawaited(_loadRideCity());
     WidgetsBinding.instance.addObserver(this);
 
     if (widget.rideDocId.trim().isEmpty) {
@@ -168,6 +178,12 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
     unawaited(_loadRoadRoute());
   }
 
+  Future<void> _loadRideCity() async {
+    final city = await CityService.getCurrentCity();
+    if (!mounted) return;
+    setState(() => _rideCity = citySlugFromName(city) ?? kDefaultCity);
+  }
+
   // NEW (belt-and-suspenders alongside the optimistic setState() in
   // _arriveTrip()/_startTrip()): self-heals _rideStatus from RTDB's
   // active_rides/{rideDocId} node directly, same source of truth
@@ -183,15 +199,18 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
     _activeRideStatusSub = FirebaseDatabase.instance
         .ref('active_rides/${widget.rideDocId}')
         .onValue
-        .listen((event) {
-      if (!mounted) return;
-      final raw = event.snapshot.value;
-      final rtdbStatus = raw is Map ? raw['status'] as String? : null;
-      if (rtdbStatus == null || rtdbStatus == _rideStatus) return;
-      setState(() => _rideStatus = rtdbStatus);
-    }, onError: (Object e) {
-      debugPrint('[HeroRideScreen] active_rides listener error: $e');
-    },);
+        .listen(
+      (event) {
+        if (!mounted) return;
+        final raw = event.snapshot.value;
+        final rtdbStatus = raw is Map ? raw['status'] as String? : null;
+        if (rtdbStatus == null || rtdbStatus == _rideStatus) return;
+        setState(() => _rideStatus = rtdbStatus);
+      },
+      onError: (Object e) {
+        debugPrint('[HeroRideScreen] active_rides listener error: $e');
+      },
+    );
   }
 
   @override
@@ -220,7 +239,7 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
                           widget.ride.pickupLatitude!,
                           widget.ride.pickupLongitude!,
                         )
-                      : const LatLng(11.3410, 77.7171);
+                      : _cityFallbackCenter;
           _moveRideMap(mapCenter, 15);
         } catch (e) {
           debugPrint('[HeroRideScreen] Map refresh failed on resume: $e');
@@ -560,7 +579,8 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
               data['customerContact'] as String? ??
               _customerPhone;
           _recipientName = data['recipientName'] as String? ?? _recipientName;
-          _recipientPhone = data['recipientPhone'] as String? ?? _recipientPhone;
+          _recipientPhone =
+              data['recipientPhone'] as String? ?? _recipientPhone;
           _estimatedFare = (data['estimatedFare'] as num?)?.toDouble() ??
               (data['fare'] as num?)?.toDouble() ??
               _estimatedFare;
@@ -570,8 +590,8 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
               (data['fare'] as num?)?.toDouble() ??
               _rideFareAmount;
           _tipAmount = (data['tipAmount'] as num?)?.toDouble() ?? _tipAmount;
-          
-          // ✅ Always use local deterministic OTP 
+
+          // ✅ Always use local deterministic OTP
           _rideOtpCode = generateLocalOtp(widget.rideDocId);
 
           _finalFare = (data['finalFare'] as num?)?.toDouble() ??
@@ -623,7 +643,8 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
             .ref('online_heroes/$uid')
             .update({'isAvailable': true});
       } catch (e) {
-        debugPrint('[CaptainRideScreen] isAvailable restore on cancel failed: $e');
+        debugPrint(
+            '[CaptainRideScreen] isAvailable restore on cancel failed: $e');
       }
     }
     if (!mounted) return;
@@ -690,11 +711,14 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
     final enteredOtp = _otpController.text.trim();
     if (_rideOtpCode.isNotEmpty && enteredOtp != _rideOtpCode) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('❌ Incorrect OTP, please ask the customer to confirm'),
-          backgroundColor: Colors.red,
-          behavior: SnackBarBehavior.floating,
-        ),);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content:
+                Text('❌ Incorrect OTP, please ask the customer to confirm'),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
       return;
     }
@@ -767,8 +791,7 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
       }
 
       final tipAmount = (rideData?['tipAmount'] as num?)?.toDouble() ?? 0.0;
-      final vehicleType =
-          (widget.ride.vehicleType ?? '').trim().toLowerCase();
+      final vehicleType = (widget.ride.vehicleType ?? '').trim().toLowerCase();
       final bool isBike = vehicleType == 'bike';
 
       final double fareBeforeTip;
@@ -889,7 +912,8 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
       final double netEarnings = fare;
       final double estimatedCommission = fare <= 0
           ? 0.0
-          : (fare * HeroWalletService.usageFeeRate > HeroWalletService.usageFeeMinimum
+          : (fare * HeroWalletService.usageFeeRate >
+                  HeroWalletService.usageFeeMinimum
               ? fare * HeroWalletService.usageFeeRate
               : HeroWalletService.usageFeeMinimum);
       final double commission = estimatedCommission;
@@ -921,7 +945,8 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
           }
         }
       } catch (e) {
-        debugPrint('[HeroRideScreen] active_rides read-before-complete failed (non-fatal): $e');
+        debugPrint(
+            '[HeroRideScreen] active_rides read-before-complete failed (non-fatal): $e');
       }
 
       // Update ride status with real-time distance and final bill
@@ -955,8 +980,10 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
       // ✅ FIX: Kill the ride notification when ride completes
       if (widget.rideDocId.isNotEmpty) {
         try {
-          await HeroRideNotificationService.cancelRideNotification(widget.rideDocId);
-          debugPrint('[HeroRideScreen] Ride notification cancelled on trip complete');
+          await HeroRideNotificationService.cancelRideNotification(
+              widget.rideDocId);
+          debugPrint(
+              '[HeroRideScreen] Ride notification cancelled on trip complete');
         } catch (e) {
           debugPrint('[HeroRideScreen] Notification cancel error: $e');
         }
@@ -1046,8 +1073,10 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
       // ✅ FIX: Kill the ride notification when payment is marked received
       if (widget.rideDocId.isNotEmpty) {
         try {
-          await HeroRideNotificationService.cancelRideNotification(widget.rideDocId);
-          debugPrint('[HeroRideScreen] Ride notification cancelled on payment received');
+          await HeroRideNotificationService.cancelRideNotification(
+              widget.rideDocId);
+          debugPrint(
+              '[HeroRideScreen] Ride notification cancelled on payment received');
         } catch (e) {
           debugPrint('[HeroRideScreen] Notification cancel error: $e');
         }
@@ -1136,7 +1165,8 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
       if (rideData['paymentStatus'] == 'settled' ||
           rideData['paymentStatus'] == 'paid' ||
           rideData['paymentStatus'] == 'paid_by_wallet') {
-        debugPrint('[HeroRideScreen] Payment already processed — skipping markPaymentReceived');
+        debugPrint(
+            '[HeroRideScreen] Payment already processed — skipping markPaymentReceived');
         return;
       }
 
@@ -1159,7 +1189,8 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
       // charge).
       final double commission = fare <= 0
           ? 0.0
-          : (fare * HeroWalletService.usageFeeRate > HeroWalletService.usageFeeMinimum
+          : (fare * HeroWalletService.usageFeeRate >
+                  HeroWalletService.usageFeeMinimum
               ? fare * HeroWalletService.usageFeeRate
               : HeroWalletService.usageFeeMinimum);
       final double netEarnings = fare;
@@ -1226,9 +1257,7 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
           },
           SetOptions(merge: true),
         );
-        await FirebaseFirestore.instance
-            .collection('wallet_transactions')
-            .add({
+        await FirebaseFirestore.instance.collection('wallet_transactions').add({
           'heroId': user.uid,
           'type': 'credit',
           'amount': netEarnings,
@@ -1309,7 +1338,8 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
         walletEligible =
             (walletSnap.data()?['isEligibleForRequests'] as bool?) ?? true;
       } catch (e) {
-        debugPrint('[HeroRideScreen] Wallet usage-fee flush failed (non-fatal): $e');
+        debugPrint(
+            '[HeroRideScreen] Wallet usage-fee flush failed (non-fatal): $e');
       }
 
       // FIX (Phase 4a defensive cleanup): _completeTrip() already deletes
@@ -1882,8 +1912,11 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.inventory_2_outlined,
-                      color: _purple, size: 20,),
+                  const Icon(
+                    Icons.inventory_2_outlined,
+                    color: _purple,
+                    size: 20,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -1973,7 +2006,8 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
                 const Text(
                   'Ride reference missing — contact support',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: _text, fontWeight: FontWeight.w700, fontSize: 16),
+                  style: TextStyle(
+                      color: _text, fontWeight: FontWeight.w700, fontSize: 16),
                 ),
                 const SizedBox(height: 8),
                 const Text(
@@ -1986,7 +2020,8 @@ class _CaptainRideScreenState extends State<CaptainRideScreen>
                 ElevatedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: ElevatedButton.styleFrom(backgroundColor: _purple),
-                  child: const Text('Go Back', style: TextStyle(color: Colors.white)),
+                  child: const Text('Go Back',
+                      style: TextStyle(color: Colors.white)),
                 ),
               ],
             ),

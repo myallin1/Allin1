@@ -28,13 +28,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/affiliate_service.dart';
 
-const Color _bg = Color(0xFFFFF6FA);
-const Color _surface = Color(0xFFFFFFFF);
-const Color _card = Color(0xFFFFEAF3);
 const Color _pink = Color(0xFFFF4FA3);
 const Color _pink2 = Color(0xFFBE2A7A);
-const Color _text = Color(0xFF201A22);
-const Color _muted = Color(0xFF8C7A88);
 const Color _whatsapp = Color(0xFF25D366);
 
 /// Who is doing the inviting (Aug 17 2026 — Nizam: "heros avanga innoru
@@ -70,6 +65,12 @@ class InviteFriendsScreen extends StatefulWidget {
 }
 
 class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
+  Color get _bg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _card => Theme.of(context).colorScheme.surfaceContainerHighest;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
+
   String? _code;
   int _invited = 0;
   bool _loading = true;
@@ -161,7 +162,7 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
       appBar: AppBar(
         backgroundColor: _bg,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: _text),
         title: Text('Invite Friends',
             style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: _text),),
       ),
@@ -277,7 +278,7 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
                 errorCorrectionLevel: QrErrorCorrectLevel.H,
                 eyeStyle: const QrEyeStyle(
                     eyeShape: QrEyeShape.circle, color: _pink2,),
-                dataModuleStyle: const QrDataModuleStyle(
+             dataModuleStyle: QrDataModuleStyle(
                     dataModuleShape: QrDataModuleShape.circle, color: _text,),
               ),
             ),

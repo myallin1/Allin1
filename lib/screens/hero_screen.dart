@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/firestore_usage_tracking.dart';
+import '../services/theme_context_extensions.dart';
 
 const Color kBg = Color(0xFF0A0A1A);
 const Color kSurface = Color(0xFF0D0D18);
@@ -262,6 +263,7 @@ class _CaptainScreenState extends State<CaptainScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.colors.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -389,7 +391,7 @@ class _CaptainScreenState extends State<CaptainScreen>
               margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: kCard,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: const Color(0x33F5C542)),
               ),
@@ -403,14 +405,14 @@ class _CaptainScreenState extends State<CaptainScreen>
                       children: [
                         Text(
                           d['pickup'] as String? ?? '',
-                          style: const TextStyle(fontSize: 11, color: kText),
+                          style: TextStyle(fontSize: 11, color: context.colors.text),
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
                           ts != null
                               ? '${ts.toDate().hour}:${ts.toDate().minute.toString().padLeft(2, '0')}'
                               : '',
-                          style: const TextStyle(fontSize: 9, color: kMuted),
+                          style: TextStyle(fontSize: 9, color: context.colors.mutedText),
                         ),
                       ],
                     ),
@@ -435,9 +437,9 @@ class _CaptainScreenState extends State<CaptainScreen>
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: const BoxDecoration(
-        color: kSurface,
-        border: Border(bottom: BorderSide(color: kBorder)),
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         children: [
@@ -453,9 +455,9 @@ class _CaptainScreenState extends State<CaptainScreen>
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: kCard,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: kBorder),
+                border: Border.all(color: context.colors.border),
               ),
               child:
                   const Icon(Icons.arrow_back_ios_new, size: 14, color: kMuted),

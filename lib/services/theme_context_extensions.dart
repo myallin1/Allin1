@@ -31,15 +31,18 @@ import 'package:flutter/material.dart';
 
 /// Semantic color shortcuts. Named for what they MEAN (background,
 /// text, muted text, accent) rather than a specific hex value, so a
-/// screen using these automatically looks correct in all 5 themes
+/// screen using these automatically looks correct in all 6 themes
 /// without knowing which one is active.
 class AppSemanticColors {
-  const AppSemanticColors(this._scheme, this._appBarForeground);
+  const AppSemanticColors(
+      this._scheme, this._appBarForeground, this._background, this._surface,);
   final ColorScheme _scheme;
   final Color _appBarForeground;
+  final Color _background;
+  final Color _surface;
 
-  Color get background => _scheme.surface;
-  Color get surface => _scheme.surfaceContainerHighest;
+  Color get background => _background;
+  Color get surface => _surface;
   Color get text => _scheme.onSurface;
   Color get mutedText => _scheme.onSurface.withValues(alpha: 0.6);
   Color get accent => _scheme.primary;
@@ -57,18 +60,25 @@ class AppSemanticColors {
   // surfaceContainerHighest) so nested elevation levels stay
   // distinguishable, matching what per-screen `_surfaceElevated` /
   // `_kSurface` constants were doing manually before.
-  Color get elevatedSurface => Color.alphaBlend(_scheme.onSurface.withValues(alpha: 0.06), _scheme.surface);
+  Color get elevatedSurface =>
+      Color.alphaBlend(_scheme.onSurface.withValues(alpha: 0.06), _surface);
   // A muted, low-contrast fill for things like the customer's own chat
   // bubble — was a fixed dark-purple hex before; this keeps the same
   // "slightly tinted surface" feel across all 5 themes instead of one
   // hardcoded color that could clash with light themes.
-  Color get subtleFill => Color.alphaBlend(_scheme.onSurface.withValues(alpha: 0.08), _scheme.surface);
+  Color get subtleFill =>
+      Color.alphaBlend(_scheme.onSurface.withValues(alpha: 0.08), _surface);
 }
 
 extension AppThemeContext on BuildContext {
   AppSemanticColors get colors {
     final theme = Theme.of(this);
-    return AppSemanticColors(theme.colorScheme, theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface);
+    return AppSemanticColors(
+      theme.colorScheme,
+      theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface,
+      theme.scaffoldBackgroundColor,
+      theme.cardColor,
+    );
   }
 
   /// Shorthand for the already-unified brandTextTheme() scale — e.g.

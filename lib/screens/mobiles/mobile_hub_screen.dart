@@ -4,11 +4,13 @@
 // Erode's phone destination inside Allin1: buy new, buy used, book a
 // repair, and track it all in one place.
 //
-// FOUR TABS (per spec):
+// FIVE VISUAL TABS:
 //   0  New Mobiles Offer   — every shop's new stock, one query
 //   1  Used Mobiles        — second-hand stock + "sell your old phone"
-//   2  Mobile Service      — repair booking
-//   3  Order & Service Status
+//   2  Accessories        — accessory catalog only
+//   3  Mobile Service     — repair, diagnostics and genuine parts
+//   4  Order & Service Status
+// Legacy initialTab values 2/3 still resolve to Service/Status.
 //
 // COST DESIGN — the whole point of this feature's architecture:
 //   * Catalog metadata (brand/model names) is a bundled JSON asset →
@@ -35,37 +37,46 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/app_minimizer_service.dart';
 import '../../services/mobile_catalog_service.dart';
+import '../../widgets/diwali_decoration.dart';
 import 'mobile_listings_tab.dart';
 import 'mobile_service_tab.dart';
 import 'mobile_status_tab.dart';
+import 'mobile_hub_tab.dart';
+import '../../models/signature_mobile_models.dart';
 import 'signature_mobiles_screen.dart';
 
-// Theme — same palette as nj_tech_store_screen.dart so the hub reads as
-// part of the same app rather than a bolted-on section.
-const Color kMobBg = Color(0xFFFFFFFF);
-const Color kMobSurface = Color(0xFFF8F8FF);
-const Color kMobPink = Color(0xFFFF4FA3);
-const Color kMobText = Color(0xFF1A1A2E);
-const Color kMobMuted = Color(0xFF9999BB);
-const Color kMobBorder = Color(0xFFEEEEF5);
-const Color kMobGreen = Color(0xFF00C853);
-const Color kMobGold = Color(0xFFFFBB00);
-const Color kMobRed = Color(0xFFFF5252);
-const Color kMobBlue = Color(0xFF1565C0);
+// Theme — the whole Mobiles section now draws from ONE palette.
+// The tokens live in mobile_theme.dart and are re-exported here so every
+// existing `import 'mobile_hub_screen.dart'` keeps resolving kMob* unchanged.
+// Do not re-declare colours in this folder — add a token there instead.
+import 'mobile_theme.dart';
+
+export 'mobile_theme.dart';
 
 class MobileHubScreen extends StatefulWidget {
   /// Which tab to land on. Lets the dashboard deep-link straight to
   /// e.g. Used Mobiles later without a new screen.
   final int initialTab;
+  final MobileHubTab? initialSection;
 
-  const MobileHubScreen({super.key, this.initialTab = 0});
+  const MobileHubScreen({super.key, this.initialTab = 0, this.initialSection});
 
   @override
   State<MobileHubScreen> createState() => _MobileHubScreenState();
 }
 
 class _MobileHubScreenState extends State<MobileHubScreen> {
-  late int _tabIndex = widget.initialTab;
+  late int _tabIndex =
+      (widget.initialSection ?? MobileHubTab.fromLegacyIndex(widget.initialTab))
+          .index;
+  late final Set<int> _visitedTabs = {_tabIndex};
+
+  void _selectTab(int index) {
+    setState(() {
+      _tabIndex = index;
+      _visitedTabs.add(index);
+    });
+  }
 
   @override
   void initState() {
@@ -116,13 +127,64 @@ class _MobileHubScreenState extends State<MobileHubScreen> {
       },
       child: Scaffold(
         backgroundColor: kMobBg,
-        body: IndexedStack(
-          index: _tabIndex,
-          children: const [
-            MobileListingsTab(condition: 'new'),
-            MobileListingsTab(condition: 'used'),
-            MobileServiceTab(),
-            MobileStatusTab(),
+        // Festive skin, purely painted: the sparkle layer covers the four
+        // tabs and the greeting strip sits above the nav. Both self-gate on
+        // the Diwali window (widgets/diwali_decoration.dart), so off-season
+        // this column is exactly the old body, and none of it reads or
+        // writes any data.
+        body: Column(
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  IndexedStack(
+                    index: _tabIndex,
+                    children: [
+                      TickerMode(
+                        enabled: _tabIndex == 0,
+                        child: MobileListingsTab(
+                          condition: 'new',
+                          // Lets the New tab's storefront landing jump the
+                          // hub to another tab (the "Pre-Owned" category
+                          // tile). The tab owns no navigation of its own.
+                          onSelectTab: _selectTab,
+                        ),
+                      ),
+                      TickerMode(
+                        enabled: _tabIndex == 1,
+                        child: _visitedTabs.contains(1)
+                            ? const MobileListingsTab(condition: 'used')
+                            : const SizedBox.shrink(),
+                      ),
+                      TickerMode(
+                        enabled: _tabIndex == 2,
+                        child: _visitedTabs.contains(2)
+                            ? const SignatureMobilesScreen(
+                                initialCategory: SignatureCategory.accessory,
+                                embedded: true,
+                                lockCategory: true,
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      TickerMode(
+                        enabled: _tabIndex == 3,
+                        child: _visitedTabs.contains(3)
+                            ? const MobileServiceTab()
+                            : const SizedBox.shrink(),
+                      ),
+                      TickerMode(
+                        enabled: _tabIndex == 4,
+                        child: _visitedTabs.contains(4)
+                            ? const MobileStatusTab()
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                  const Positioned.fill(child: DiwaliSparkleLayer()),
+                ],
+              ),
+            ),
+            const DiwaliGreetingBar(),
           ],
         ),
         bottomNavigationBar: _buildBottomNav(),
@@ -138,12 +200,13 @@ class _MobileHubScreenState extends State<MobileHubScreen> {
     const items = [
       {'icon': Icons.smartphone_rounded, 'label': 'New Mobiles'},
       {'icon': Icons.autorenew_rounded, 'label': 'Used Mobiles'},
+      {'icon': Icons.headphones_rounded, 'label': 'Accessories'},
       {'icon': Icons.build_circle_outlined, 'label': 'Service'},
       {'icon': Icons.receipt_long_rounded, 'label': 'Order & Status'},
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: kMobBg,
+        color: kMobSurface,
         border: const Border(top: BorderSide(color: kMobBorder)),
         boxShadow: [
           BoxShadow(
@@ -161,30 +224,54 @@ class _MobileHubScreenState extends State<MobileHubScreen> {
             final label = items[i]['label']! as String;
             return Expanded(
               child: InkWell(
-                onTap: () => setState(() => _tabIndex = i),
+                onTap: () => _selectTab(i),
+                borderRadius: BorderRadius.circular(16),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        icon,
-                        color: active ? kMobPink : kMobMuted,
-                        size: 24,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          color: active ? kMobPink : kMobMuted,
-                          fontWeight:
-                              active ? FontWeight.w700 : FontWeight.w400,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 6,
+                  ),
+                  // Active tab gets the soft pink pill the reference build
+                  // (com.myallin1.app) uses — it is what turns four flat
+                  // icons into a store's tab bar. Painted, not blurred, so
+                  // it costs nothing per frame.
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: active
+                          ? LinearGradient(colors: kMobPinkGradient)
+                          : null,
+                      color: active ? null : Colors.transparent,
+                      borderRadius: BorderRadius.circular(kMobRadius),
+                      boxShadow: active ? kMobBrandShadow : null,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          icon,
+                          color: active ? Colors.white : kMobMuted,
+                          size: 24,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 3),
+                        Text(
+                          label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 9,
+                            color: active ? Colors.white : kMobMuted,
+                            fontWeight:
+                                active ? FontWeight.w700 : FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -216,14 +303,16 @@ class MobileHubHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const gradientColors = kMobPinkGradient;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFFFF4FA3), Color(0xFFE92879)],
+          colors: gradientColors,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
+        boxShadow: kMobBrandShadow,
       ),
       child: SafeArea(
         bottom: false,
@@ -257,36 +346,7 @@ class MobileHubHeader extends StatelessWidget {
                 ],
               ),
             ),
-            if (trailing != null)
-              trailing!
-            else
-              TextButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SignatureMobilesScreen(),
-                  ),
-                ),
-                icon: const Icon(Icons.stars_rounded,
-                    color: Colors.white, size: 16),
-                label: Text(
-                  'Signature',
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 11,
-                  ),
-                ),
-                style: TextButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.2),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: const BorderSide(color: Colors.white),
-                  ),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                ),
-              ),
+            if (trailing != null) trailing!,
           ],
         ),
       ),

@@ -19,16 +19,19 @@ import 'package:intl/intl.dart';
 import '../models/food_models.dart';
 import '../services/firestore_usage_tracking.dart';
 
-const Color _bg = Color(0xFFF7FAF8);
-const Color _card = Color(0xFFFFFFFF);
 const Color _teal = Color(0xFF11998E);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
 const Color _green = Color(0xFF2E9E63);
 const Color _red = Color(0xFFD64545);
 const Color _gold = Color(0xFFC79200);
 const Color _orange = Color(0xFFE07A00);
+
+extension _SellerEarningsTheme on BuildContext {
+  Color get earningsBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get earningsSurface => Theme.of(this).cardColor;
+  Color get earningsText => Theme.of(this).colorScheme.onSurface;
+  Color get earningsMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+  Color get earningsBorder => Theme.of(this).colorScheme.outlineVariant;
+}
 
 class SellerEarningsScreen extends StatefulWidget {
   const SellerEarningsScreen({required this.seller, super.key});
@@ -144,15 +147,16 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.earningsBackground,
       appBar: AppBar(
         title: Text(
           'Earnings & Wallet',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.w600, color: _text),
+          style: GoogleFonts.outfit(
+              fontWeight: FontWeight.w600, color: context.earningsText,),
         ),
-        backgroundColor: _card,
+        backgroundColor: context.earningsSurface,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.earningsText),
       ),
       // Metrics cards are driven by a live doc snapshot (not the
       // `widget.seller` snapshot the screen was opened with) so a
@@ -200,13 +204,14 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
                     style: GoogleFonts.outfit(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: _text,
+                      color: context.earningsText,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Every credit and debit to your wallet, most recent first.',
-                    style: GoogleFonts.outfit(fontSize: 12, color: _muted),
+                    style: GoogleFonts.outfit(
+                        fontSize: 12, color: context.earningsMuted,),
                   ),
                   const SizedBox(height: 12),
                   _buildLedger(),
@@ -262,9 +267,9 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: _card,
+          color: context.earningsSurface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _border),
+          border: Border.all(color: context.earningsBorder),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,7 +281,7 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
               style: GoogleFonts.outfit(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
-                color: _text,
+                color: context.earningsText,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -287,12 +292,13 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
               style: GoogleFonts.outfit(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: _text,
+                color: context.earningsText,
               ),
             ),
             Text(
               sublabel,
-              style: GoogleFonts.outfit(fontSize: 9.5, color: _muted),
+              style: GoogleFonts.outfit(
+                  fontSize: 9.5, color: context.earningsMuted,),
             ),
           ],
         ),
@@ -325,7 +331,7 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
           return _ledgerMessage(
             Icons.receipt_long_outlined,
             'No transactions yet — this fills up as orders come in.',
-            _muted,
+            context.earningsMuted,
           );
         }
 
@@ -361,7 +367,7 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
                     style: GoogleFonts.outfit(color: _teal, fontWeight: FontWeight.w600),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: _border),
+                    side: BorderSide(color: context.earningsBorder),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -380,9 +386,9 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.earningsSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.earningsBorder),
       ),
       child: Column(
         children: [
@@ -391,7 +397,8 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
           Text(
             text,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(color: _muted, fontSize: 13),
+            style: GoogleFonts.outfit(
+                color: context.earningsMuted, fontSize: 13,),
           ),
         ],
       ),
@@ -423,9 +430,9 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.earningsSurface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.earningsBorder),
       ),
       child: Row(
         children: [
@@ -449,7 +456,7 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
                 Text(
                   title,
                   style: GoogleFonts.outfit(
-                    color: _text,
+                    color: context.earningsText,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
@@ -457,7 +464,8 @@ class _SellerEarningsScreenState extends State<SellerEarningsScreen> {
                 const SizedBox(height: 2),
                 Text(
                   requestId.isNotEmpty ? 'Order #$shortId • $dateLabel' : dateLabel,
-                  style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+                  style: GoogleFonts.outfit(
+                      color: context.earningsMuted, fontSize: 11,),
                 ),
               ],
             ),

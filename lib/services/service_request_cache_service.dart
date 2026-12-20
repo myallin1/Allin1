@@ -130,7 +130,7 @@ class ServiceRequestCacheService {
     return result;
   }
 
-  dynamic _sanitizeValue(value) {
+  dynamic _sanitizeValue(Object? value) {
 
     if (value is Map) {
       final map = <String, dynamic>{};

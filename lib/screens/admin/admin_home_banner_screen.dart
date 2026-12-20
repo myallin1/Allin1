@@ -25,11 +25,15 @@ import '../../services/cloudinary_upload_service.dart';
 import '../../services/firestore_usage_tracking.dart';
 import '../../widgets/video_link_field.dart';
 
-const Color _bg = Color(0xFF0F0B14);
-const Color _surface = Color(0xFF1B1524);
-const Color _text = Colors.white;
 const Color _pink = Color(0xFFFF4FA3);
 const Color _purple = Color(0xFFB21FFF);
+
+extension _AdminHomeBannerTheme on BuildContext {
+  Color get bannerBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get bannerSurface => Theme.of(this).cardColor;
+  Color get bannerText => Theme.of(this).colorScheme.onSurface;
+  Color get bannerMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+}
 
 const String kHomeBannerCollection = 'home_banner_offers';
 
@@ -39,13 +43,14 @@ class AdminHomeBannerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.bannerBackground,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.bannerBackground,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
-        title: const Text('Home Page Banner Offers',
-            style: TextStyle(color: _text, fontWeight: FontWeight.w800),),
+        iconTheme: IconThemeData(color: context.bannerText),
+        title: Text('Home Page Banner Offers',
+            style: TextStyle(
+                color: context.bannerText, fontWeight: FontWeight.w800,),),
         actions: [
           TextButton.icon(
             onPressed: () => _publish(context),
@@ -97,9 +102,10 @@ class AdminHomeBannerScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _surface,
-        title: const Text('Publish banner offers to customers?',
-            style: TextStyle(color: _text, fontWeight: FontWeight.w800),),
+        backgroundColor: context.bannerSurface,
+        title: Text('Publish banner offers to customers?',
+            style: TextStyle(
+                color: context.bannerText, fontWeight: FontWeight.w800,),),
         content: const Text(
           'Every customer will see the current banner offers — including '
           'any you removed — the next time their app checks, or straight '
@@ -147,7 +153,7 @@ class AdminHomeBannerScreen extends StatelessWidget {
   }
 
   static void _showDialog(BuildContext context, {String? offerId, Map<String, dynamic>? existing}) {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (context) => _BannerFormDialog(offerId: offerId, existing: existing),
     );
@@ -171,7 +177,7 @@ class _BannerAdminCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.bannerSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _pink.withValues(alpha: 0.18)),
       ),
@@ -198,7 +204,10 @@ class _BannerAdminCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(shopName.isEmpty ? '(no name)' : shopName,
-                    style: const TextStyle(color: _text, fontWeight: FontWeight.w800, fontSize: 15),),
+                    style: TextStyle(
+                        color: context.bannerText,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,),),
                 if (hasVideo) ...[
                   const SizedBox(height: 3),
                   const Row(children: [
@@ -232,12 +241,14 @@ class _BannerAdminCard extends StatelessWidget {
   }
 
   void _confirmDelete(BuildContext context) {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: _surface,
-        title: const Text('Delete this banner offer?', style: TextStyle(color: _text)),
-        content: const Text('This cannot be undone.', style: TextStyle(color: Colors.white70)),
+        backgroundColor: context.bannerSurface,
+        title: Text('Delete this banner offer?',
+            style: TextStyle(color: context.bannerText,),),
+        content: Text('This cannot be undone.',
+            style: TextStyle(color: context.bannerMuted,),),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           TextButton(
@@ -388,9 +399,9 @@ class _BannerFormDialogState extends State<_BannerFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: _surface,
+      backgroundColor: context.bannerSurface,
       title: Text(widget.offerId != null ? 'Edit Banner Offer' : 'Add Banner Offer',
-          style: const TextStyle(color: _text),),
+          style: TextStyle(color: context.bannerText),),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -407,10 +418,10 @@ class _BannerFormDialogState extends State<_BannerFormDialog> {
               label: 'Banner video',
               helper: 'Optional. Paste a YouTube share link and customers '
                   'get a WATCH badge to play it inside the app.',
-              fillColor: const Color(0xFF241C2F),
-              textColor: _text,
-              mutedColor: Colors.white54,
-              borderColor: Colors.white24,
+              fillColor: context.bannerSurface,
+              textColor: context.bannerText,
+              mutedColor: context.bannerMuted,
+              borderColor: Theme.of(context).colorScheme.outlineVariant,
             ),
           ],
         ),
@@ -435,7 +446,7 @@ class _BannerFormDialogState extends State<_BannerFormDialog> {
         width: double.infinity,
         height: 120,
         decoration: BoxDecoration(
-          color: const Color(0xFF120E18),
+          color: context.bannerSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: _pink.withValues(alpha: 0.25)),
           image: _pickedImageBytes != null
@@ -446,12 +457,15 @@ class _BannerFormDialogState extends State<_BannerFormDialog> {
         ),
         alignment: Alignment.center,
         child: (_pickedImageBytes == null && (_imageUrl == null || _imageUrl!.isEmpty))
-            ? const Column(
+            ? Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.add_photo_alternate_rounded, color: Colors.white54, size: 28),
-                  SizedBox(height: 6),
-                  Text('Add banner image (any size/shape)', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                  Icon(Icons.add_photo_alternate_rounded,
+                      color: context.bannerMuted, size: 28,),
+                  const SizedBox(height: 6),
+                  Text('Add banner image (any size/shape)',
+                      style: TextStyle(
+                          color: context.bannerMuted, fontSize: 12,),),
                 ],
               )
             : _uploadingPhoto
@@ -478,12 +492,14 @@ class _BannerFormDialogState extends State<_BannerFormDialog> {
         controller: ctrl,
         keyboardType: keyboardType,
         maxLines: maxLines,
-        style: const TextStyle(color: _text),
+        style: TextStyle(color: context.bannerText),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: Colors.white54),
-          enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2))),
-          focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: _pink)),
+          labelStyle: TextStyle(color: context.bannerMuted),
+          enabledBorder: OutlineInputBorder(
+              borderSide: BorderSide(color: context.bannerMuted.withValues(alpha: 0.35)),),
+          focusedBorder: const OutlineInputBorder(
+              borderSide: BorderSide(color: _pink),),
         ),
       ),
     );

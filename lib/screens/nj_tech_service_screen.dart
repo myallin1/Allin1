@@ -4,13 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const Color _njSurface = Color(0xFF12121E);
-const Color _njCard = Color(0xFF1A1A2A);
 const Color _njPink = Color(0xFFFF4FA3);
 const Color _njPinkSoft = Color(0xFFFFA4CF);
-const Color _njWhite = Color(0xFFFFFBFE);
-const Color _njMuted = Color(0xFFB89AB0);
-const Color _njBorder = Color(0x1AFFFFFF);
 const Color _njGreen = Color(0xFF00C853);
 const Color _njRed = Color(0xFFFF5252);
 
@@ -60,6 +55,12 @@ class _NjTechServiceScreenState extends State<NjTechServiceScreen> {
   final PageController _pageController = PageController(viewportFraction: 0.92);
   Timer? _carouselTimer;
   int _currentIndex = 0;
+
+  Color get _njSurface => Theme.of(context).colorScheme.surface;
+  Color get _njCard => Theme.of(context).cardColor;
+  Color get _njWhite => Theme.of(context).colorScheme.onSurface;
+  Color get _njMuted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _njBorder => Theme.of(context).colorScheme.outlineVariant;
 
   @override
   void initState() {
@@ -126,7 +127,7 @@ class _NjTechServiceScreenState extends State<NjTechServiceScreen> {
       appBar: AppBar(
         backgroundColor: _njSurface,
         elevation: 0,
-        leading: const BackButton(color: _njWhite),
+       leading: BackButton(color: _njWhite),
         title: Text(
           'NJ Tech Services',
           style: GoogleFonts.outfit(

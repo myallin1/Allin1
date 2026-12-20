@@ -25,18 +25,12 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/firestore_usage_tracking.dart';
 import '../services/session_service.dart';
 import 'login_screen.dart';
+import 'seller_grocery_dashboard_screen.dart';
 import 'seller_home_kitchen_menu_screen.dart';
+import 'seller_mobile_dashboard_screen.dart';
 
-const Color _bg = Color(0xFFF7FAF8);
-const Color _surface = Color(0xFFFFFFFF);
-const Color _card = Color(0xFFFFFFFF);
-const Color _teal = Color(0xFF11998E);
-const Color _tealLight = Color(0xFF38EF7D);
 const Color _green = Color(0xFF2E9E63);
 const Color _red = Color(0xFFD64545);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
 
 class SellerPendingScreen extends StatefulWidget {
   final String sellerId;
@@ -63,6 +57,13 @@ class SellerPendingScreen extends StatefulWidget {
 }
 
 class _SellerPendingScreenState extends State<SellerPendingScreen> {
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _accent => Theme.of(context).colorScheme.secondary;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).textTheme.bodyMedium?.color ??
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+  Color get _border => Theme.of(context).dividerColor;
+
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _statusSub;
   bool _isNavigating = false;
   String _status = 'pending';
@@ -88,17 +89,24 @@ class _SellerPendingScreenState extends State<SellerPendingScreen> {
       if (status == 'active') {
         _isNavigating = true;
         _statusSub?.cancel();
+        final vertical = (snap.data()?['businessVertical'] as String?)?.toLowerCase();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
+          Widget target;
+          if (vertical == 'grocery') {
+            target = const SellerGroceryDashboardScreen();
+          } else if (vertical == 'mobile') {
+            target = const SellerMobileDashboardScreen();
+          } else {
+            target = SellerHomeKitchenMenuScreen(
+              sellerId: widget.sellerId,
+              title: 'My Menu',
+              categoryName: widget.categoryName,
+            );
+          }
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute<void>(
-              builder: (_) => SellerHomeKitchenMenuScreen(
-                sellerId: widget.sellerId,
-                title: 'My Menu',
-                categoryName: widget.categoryName,
-              ),
-            ),
+            MaterialPageRoute<void>(builder: (_) => target),
           );
         });
       } else if (status == 'rejected') {
@@ -148,7 +156,7 @@ class _SellerPendingScreenState extends State<SellerPendingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -161,12 +169,14 @@ class _SellerPendingScreenState extends State<SellerPendingScreen> {
                   height: 80,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: _isApproved ? const [_green, _tealLight] : const [_teal, Color(0xFF0D7A6E)],
+                      colors: _isApproved
+                          ? const [_green, Color(0xFF38EF7D)]
+                          : [_accent, Theme.of(context).colorScheme.secondaryContainer],
                     ),
                     borderRadius: BorderRadius.circular(40),
                     boxShadow: [
                       BoxShadow(
-                        color: (_isApproved ? _green : _teal).withValues(alpha: 0.28),
+                        color: (_isApproved ? _green : _accent).withValues(alpha: 0.28),
                         blurRadius: 20,
                         offset: const Offset(0, 10),
                       ),
@@ -209,12 +219,12 @@ class _SellerPendingScreenState extends State<SellerPendingScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: (_isApproved ? _green : _teal).withValues(alpha: 0.15),
+                          color: (_isApproved ? _green : _accent).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(
                           _isApproved ? Icons.check_circle : Icons.fact_check_outlined,
-                          color: _isApproved ? _green : _teal,
+                          color: _isApproved ? _green : _accent,
                           size: 22,
                         ),
                       ),
@@ -234,12 +244,12 @@ class _SellerPendingScreenState extends State<SellerPendingScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: _card,
+                    color: _surface,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline, color: _muted, size: 18),
+                      Icon(Icons.info_outline, color: _muted, size: 18),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -251,7 +261,7 @@ class _SellerPendingScreenState extends State<SellerPendingScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                CircularProgressIndicator(color: _isApproved ? _green : _teal, strokeWidth: 2),
+                CircularProgressIndicator(color: _isApproved ? _green : _accent, strokeWidth: 2),
               ],
             ),
           ),

@@ -8,8 +8,9 @@ class ComingSoonScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF08080F),
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -18,8 +19,8 @@ class ComingSoonScreen extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               '$role — Coming Soon!',
-              style: const TextStyle(
-                color: Color(0xFFEEEEF5),
+              style: TextStyle(
+                color: theme.colorScheme.onSurface,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
               ),

@@ -5,18 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/default_menu_data.dart';
 import '../models/food_models.dart';
 import '../services/food_seller_service.dart';
-
-const Color _bg = Color(0xFFF7FAF8);
-const Color _surface = Color(0xFFFFFFFF);
-const Color _card = Color(0xFFFFFFFF);
-const Color _card2 = Color(0xFFF1F6F3);
-const Color _teal = Color(0xFF11998E);
-const Color _tealLight = Color(0xFF38EF7D);
-const Color _gold = Color(0xFFC79200);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
-const Color _red = Color(0xFFD64545);
+import '../services/theme_context_extensions.dart';
 
 class _MenuItemEntry {
   final DefaultMenuItem defaultItem;
@@ -44,13 +33,24 @@ class SellerMenuSetupScreen extends StatefulWidget {
 }
 
 class _SellerMenuSetupScreenState extends State<SellerMenuSetupScreen> {
+  Color get _bg => context.colors.background;
+  Color get _surface => context.colors.surface;
+  Color get _card => context.colors.surface;
+  Color get _card2 => context.colors.subtleFill;
+  Color get _teal => context.colors.accent;
+  Color get _tealLight => context.colors.accentSecondary;
+  Color get _gold => context.colors.accentTertiary;
+  Color get _text => context.colors.text;
+  Color get _muted => context.colors.mutedText;
+  Color get _border => context.colors.border;
+  Color get _red => Colors.red;
+
   final FoodSellerService _service = FoodSellerService();
   final Map<String, List<_MenuItemEntry>> _categoryItems = {};
   final Set<String> _expandedCategories = {};
   bool _isSaving = false;
   int _totalEnabled = 0;
   bool _isLoadingSeller = true;
-  String _hotelType = 'both';
 
   @override
   void initState() {
@@ -62,7 +62,6 @@ class _SellerMenuSetupScreenState extends State<SellerMenuSetupScreen> {
     try {
       final seller = await _service.getSeller(widget.sellerId);
       if (seller != null) {
-        _hotelType = seller.hotelType;
         final filteredItems =
             DefaultMenuData.filterByHotelType(seller.hotelType);
         _buildItemList(filteredItems);
@@ -206,7 +205,7 @@ class _SellerMenuSetupScreenState extends State<SellerMenuSetupScreen> {
         backgroundColor: _surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: _text),
+          icon: Icon(Icons.arrow_back, color: context.colors.appBarForeground),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -240,7 +239,7 @@ class _SellerMenuSetupScreenState extends State<SellerMenuSetupScreen> {
         ],
       ),
       body: _isLoadingSeller
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(color: _teal),
             )
           : Column(
@@ -269,7 +268,7 @@ class _SellerMenuSetupScreenState extends State<SellerMenuSetupScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.lightbulb_outline, color: _gold, size: 20),
+          Icon(Icons.lightbulb_outline, color: _gold, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -291,7 +290,7 @@ class _SellerMenuSetupScreenState extends State<SellerMenuSetupScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.restaurant_menu, size: 64, color: _muted),
+              Icon(Icons.restaurant_menu, size: 64, color: _muted),
           const SizedBox(height: 16),
           Text(
             'No menu items available',
@@ -525,7 +524,7 @@ class _SellerMenuSetupScreenState extends State<SellerMenuSetupScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: _teal, width: 1.5),
+              borderSide: BorderSide(color: _teal, width: 1.5),
                 ),
                 prefixText: entry.enabled ? '₹ ' : null,
                 prefixStyle: GoogleFonts.outfit(
@@ -568,7 +567,7 @@ class _SellerMenuSetupScreenState extends State<SellerMenuSetupScreen> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _surface,
         border: Border(top: BorderSide(color: _border)),
       ),

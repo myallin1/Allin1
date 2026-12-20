@@ -20,9 +20,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'custom_food_order_screen.dart';
 
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
 
 class PartnerShop {
   final String name;
@@ -163,8 +160,10 @@ class PartnerShopOrderScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: shop.gradient.first,
         elevation: 0,
@@ -197,11 +196,11 @@ class PartnerShopOrderScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('How this works', style: GoogleFonts.outfit(color: _kText, fontSize: 16, fontWeight: FontWeight.w800)),
+              Text('How this works', style: GoogleFonts.outfit(color: text, fontSize: 16, fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
-              _stepTile(1, "Tap below to open ${shop.name}'s own ordering site and place your order there (pay directly to them)."),
-              _stepTile(2, 'Once your order is confirmed, come back here and tell us your delivery address.'),
-              _stepTile(3, 'One of our nearby Allin1 heroes will pick it up from ${shop.name} and deliver it to you.'),
+              _stepTile(context, 1, "Tap below to open ${shop.name}'s own ordering site and place your order there (pay directly to them)."),
+              _stepTile(context, 2, 'Once your order is confirmed, come back here and tell us your delivery address.'),
+              _stepTile(context, 3, 'One of our nearby Allin1 heroes will pick it up from ${shop.name} and deliver it to you.'),
               const Spacer(),
               ElevatedButton(
                 onPressed: () => _openShopSite(context),
@@ -231,7 +230,8 @@ class PartnerShopOrderScreen extends StatelessWidget {
     );
   }
 
-  Widget _stepTile(int num, String text) {
+  Widget _stepTile(BuildContext context, int num, String text) {
+    final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -245,7 +245,7 @@ class PartnerShopOrderScreen extends StatelessWidget {
             child: Center(child: Text('$num', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12))),
           ),
           const SizedBox(width: 10),
-          Expanded(child: Text(text, style: GoogleFonts.outfit(color: _kMuted, fontSize: 13, height: 1.4))),
+           Expanded(child: Text(text, style: GoogleFonts.outfit(color: muted, fontSize: 13, height: 1.4))),
         ],
       ),
     );

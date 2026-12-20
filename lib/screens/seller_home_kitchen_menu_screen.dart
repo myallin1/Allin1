@@ -30,6 +30,7 @@ import 'package:uuid/uuid.dart';
 import '../models/food_models.dart';
 import '../services/cloudinary_upload_service.dart';
 import '../services/food_seller_service.dart';
+import '../services/theme_context_extensions.dart';
 import '../widgets/cached_cloud_image.dart';
 import '../widgets/menu_photo_pick_crop.dart';
 
@@ -44,16 +45,7 @@ const int kMaxHomeKitchenItems = 10;
 // menu/dish photos only.
 const int _kMenuPhotoTargetBytes = 100 * 1024;
 
-const Color _bg = Color(0xFFF7FAF8);
-const Color _surface = Color(0xFFFFFFFF);
-const Color _card = Color(0xFFFFFFFF);
-const Color _card2 = Color(0xFFF1F6F3);
-const Color _teal = Color(0xFF11998E);
-const Color _tealLight = Color(0xFF38EF7D);
 const Color _gold = Color(0xFFC79200);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
 const Color _red = Color(0xFFD64545);
 
 class SellerHomeKitchenMenuScreen extends StatefulWidget {
@@ -134,17 +126,17 @@ class _SellerHomeKitchenMenuScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: _card,
+        backgroundColor: context.colors.surface,
         title: Text('Delete "${item.name}"?',
-            style: GoogleFonts.outfit(color: _text),),
+            style: GoogleFonts.outfit(color: context.colors.text),),
         content: Text(
           'This dish will be removed from your menu permanently.',
-          style: GoogleFonts.outfit(color: _muted),
+          style: GoogleFonts.outfit(color: context.colors.mutedText),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel', style: GoogleFonts.outfit(color: _muted)),
+            child: Text('Cancel', style: GoogleFonts.outfit(color: context.colors.mutedText)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
@@ -193,17 +185,17 @@ class _SellerHomeKitchenMenuScreenState
   Widget build(BuildContext context) {
     final canAddMore = _items.length < kMaxHomeKitchenItems;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: _text),
+          icon: Icon(Icons.arrow_back, color: context.colors.appBarForeground),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           widget.title,
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600),
+          style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w600),
         ),
         actions: [
           Center(
@@ -211,13 +203,13 @@ class _SellerHomeKitchenMenuScreenState
               margin: const EdgeInsets.only(right: 14),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: _teal.withValues(alpha: 0.15),
+                color: context.colors.accent.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
                 '${_items.length}/$kMaxHomeKitchenItems dishes',
                 style: GoogleFonts.outfit(
-                  color: _tealLight,
+                  color: context.colors.accentSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -227,25 +219,25 @@ class _SellerHomeKitchenMenuScreenState
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: _teal))
+          ? Center(child: CircularProgressIndicator(color: context.colors.accent))
           : Column(
               children: [
-                _buildInfoBanner(),
+                _buildInfoBanner(context),
                 Expanded(
                   child: _items.isEmpty
-                      ? _buildEmptyState()
+                      ? _buildEmptyState(context)
                       : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
                           itemCount: _items.length,
                           itemBuilder: (context, index) =>
-                              _buildDishCard(_items[index]),
+                              _buildDishCard(context, _items[index]),
                         ),
                 ),
               ],
             ),
       floatingActionButton: canAddMore
           ? FloatingActionButton.extended(
-              backgroundColor: _teal,
+              backgroundColor: context.colors.accent,
               onPressed: _openEditor,
               icon: const Icon(Icons.add_a_photo_outlined, color: Colors.white),
               label: Text(
@@ -258,13 +250,13 @@ class _SellerHomeKitchenMenuScreenState
     );
   }
 
-  Widget _buildInfoBanner() {
+  Widget _buildInfoBanner(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       decoration: BoxDecoration(
-        color: _teal.withValues(alpha: 0.1),
-        border: Border(bottom: BorderSide(color: _teal.withValues(alpha: 0.2))),
+        color: context.colors.accent.withValues(alpha: 0.1),
+        border: Border(bottom: BorderSide(color: context.colors.accent.withValues(alpha: 0.2))),
       ),
       child: Row(
         children: [
@@ -274,7 +266,7 @@ class _SellerHomeKitchenMenuScreenState
             child: Text(
               'Add your own dishes with a photo, name and price. Switch a '
               'dish ON to make it live for customers right away.',
-              style: GoogleFonts.outfit(color: _text.withValues(alpha: 0.8), fontSize: 12),
+              style: GoogleFonts.outfit(color: context.colors.text, fontSize: 12),
             ),
           ),
         ],
@@ -282,35 +274,35 @@ class _SellerHomeKitchenMenuScreenState
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(BuildContext context) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.ramen_dining_outlined, size: 64, color: _muted),
+          Icon(Icons.ramen_dining_outlined, size: 64, color: context.colors.mutedText),
           const SizedBox(height: 16),
           Text(
             'No dishes added yet',
-            style: GoogleFonts.outfit(color: _muted, fontSize: 16),
+            style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 16),
           ),
           const SizedBox(height: 6),
           Text(
             'Tap "Add Dish" to add your first home-made dish',
-            style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+            style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDishCard(MenuItemModel item) {
+  Widget _buildDishCard(BuildContext context, MenuItemModel item) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,7 +329,7 @@ class _SellerHomeKitchenMenuScreenState
                 Text(
                   item.name,
                   style: GoogleFonts.outfit(
-                      color: _text, fontSize: 15, fontWeight: FontWeight.w600,),
+                      color: context.colors.text, fontSize: 15, fontWeight: FontWeight.w600,),
                 ),
                 if ((item.description ?? '').isNotEmpty) ...[
                   const SizedBox(height: 2),
@@ -345,7 +337,7 @@ class _SellerHomeKitchenMenuScreenState
                     item.description!,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                    style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12),
                   ),
                 ],
                 const SizedBox(height: 6),
@@ -360,7 +352,7 @@ class _SellerHomeKitchenMenuScreenState
                       Text(
                         '₹${item.discountedPrice!.toStringAsFixed(0)}',
                         style: GoogleFonts.outfit(
-                          color: _tealLight,
+                          color: context.colors.accentSecondary,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -369,7 +361,7 @@ class _SellerHomeKitchenMenuScreenState
                       Text(
                         '₹${item.price.toStringAsFixed(0)}',
                         style: GoogleFonts.outfit(
-                          color: _muted,
+                          color: context.colors.mutedText,
                           fontSize: 12,
                           decoration: TextDecoration.lineThrough,
                         ),
@@ -395,7 +387,7 @@ class _SellerHomeKitchenMenuScreenState
                       Text(
                         '₹${item.price.toStringAsFixed(0)}',
                         style: GoogleFonts.outfit(
-                          color: _tealLight,
+                          color: context.colors.accentSecondary,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -410,14 +402,14 @@ class _SellerHomeKitchenMenuScreenState
                     padding:
                         const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
-                      color: _card2,
+                      color: context.colors.subtleFill,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: _border),
+                      border: Border.all(color: context.colors.border),
                     ),
                     child: Text(
                       item.categoryName!,
                       style: GoogleFonts.outfit(
-                          color: _muted,
+                          color: context.colors.mutedText,
                           fontSize: 10,
                           fontWeight: FontWeight.w600,),
                     ),
@@ -430,14 +422,14 @@ class _SellerHomeKitchenMenuScreenState
             children: [
               Switch(
                 value: item.isAvailable,
-                activeThumbColor: _teal,
+                activeThumbColor: context.colors.accent,
                 onChanged: (_) => _toggleAvailable(item),
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.edit_outlined, color: _muted, size: 18),
+                    icon: Icon(Icons.edit_outlined, color: context.colors.mutedText, size: 18),
                     onPressed: () => _openEditor(existing: item),
                   ),
                   IconButton(
@@ -467,7 +459,7 @@ class _SellerHomeKitchenMenuScreenState
     return Container(
       width: 68,
       height: 68,
-      color: _card2,
+      color: context.colors.subtleFill,
       child: Center(
         // Reusing FluentEmojiFlat.hamburger — a confirmed-valid icon
         // identifier already used elsewhere (dashboard_screen.dart,
@@ -736,8 +728,8 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Container(
-        decoration: const BoxDecoration(
-          color: _surface,
+        decoration: BoxDecoration(
+          color: context.colors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -752,7 +744,7 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
-                    color: _border,
+                    color: context.colors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -760,7 +752,7 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
               Text(
                 widget.existing == null ? 'Add a Dish' : 'Edit Dish',
                 style: GoogleFonts.outfit(
-                    color: _text, fontSize: 18, fontWeight: FontWeight.w700,),
+                    color: context.colors.text, fontSize: 18, fontWeight: FontWeight.w700,),
               ),
               const SizedBox(height: 16),
               GestureDetector(
@@ -769,20 +761,21 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
                   width: double.infinity,
                   height: 140,
                   decoration: BoxDecoration(
-                    color: _card,
+                    color: context.colors.surface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: _border),
+                    border: Border.all(color: context.colors.border),
                   ),
-                  child: _buildImagePreview(),
+                  child: _buildImagePreview(context),
                 ),
               ),
               const SizedBox(height: 14),
-              _buildTextField(_nameCtrl, 'Dish name (e.g. Sambar Rice)'),
+              _buildTextField(context, _nameCtrl, 'Dish name (e.g. Sambar Rice)'),
               const SizedBox(height: 10),
-              _buildTextField(_descCtrl, 'Short description (optional)', maxLines: 2),
+              _buildTextField(context, _descCtrl, 'Short description (optional)', maxLines: 2),
               const SizedBox(height: 10),
               // ── Section / category (Phase 3) ────────────────────
               _buildTextField(
+                context,
                 _categoryCtrl,
                 'Section (e.g. Biriyani, Starters, Combo Offers)',
               ),
@@ -791,13 +784,14 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
                 'Dishes with the same section name appear grouped together '
                 'in the customer app. Leave blank to keep it ungrouped.',
                 style: GoogleFonts.outfit(
-                    color: _muted, fontSize: 11, height: 1.35,),
+                    color: context.colors.mutedText, fontSize: 11, height: 1.35,),
               ),
               const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
                     child: _buildTextField(
+                      context,
                       _priceCtrl,
                       'Price (₹)',
                       keyboardType: TextInputType.number,
@@ -807,6 +801,7 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
                   // ── Offer price (Phase 3) ─────────────────────────
                   Expanded(
                     child: _buildTextField(
+                      context,
                       _offerPriceCtrl,
                       'Offer ₹ (optional)',
                       keyboardType: TextInputType.number,
@@ -819,7 +814,7 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
                 'Set an offer price and customers see it as the live price '
                 'with the old price struck through. Clear it to end the offer.',
                 style: GoogleFonts.outfit(
-                    color: _muted, fontSize: 11, height: 1.35,),
+                    color: context.colors.mutedText, fontSize: 11, height: 1.35,),
               ),
               const SizedBox(height: 10),
               Row(
@@ -828,7 +823,7 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
                   ChoiceChip(
                     label: Text('Veg', style: GoogleFonts.outfit(fontSize: 12)),
                     selected: _isVeg,
-                    selectedColor: _teal.withValues(alpha: 0.3),
+                    selectedColor: context.colors.accent.withValues(alpha: 0.3),
                     onSelected: (v) => setState(() => _isVeg = true),
                   ),
                   const SizedBox(width: 6),
@@ -847,7 +842,7 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
                 child: ElevatedButton(
                   onPressed: _isSaving ? null : _save,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _teal,
+                    backgroundColor: context.colors.accent,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -873,7 +868,7 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
     );
   }
 
-  Widget _buildImagePreview() {
+  Widget _buildImagePreview(BuildContext context) {
     // Preview mirrors the chosen shape so the seller sees exactly
     // what the customer will get, before they save.
     final isRound = _pickedImageShape == MenuPhotoShape.circle;
@@ -903,26 +898,26 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.add_a_photo_outlined, color: _muted, size: 32),
+          Icon(Icons.add_a_photo_outlined, color: context.colors.mutedText, size: 32),
           const SizedBox(height: 6),
-          Text('Tap to add photo', style: GoogleFonts.outfit(color: _muted, fontSize: 12)),
+          Text('Tap to add photo', style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12)),
         ],
       ),
     );
   }
 
-  Widget _buildTextField(TextEditingController ctrl, String hint,
+  Widget _buildTextField(BuildContext context, TextEditingController ctrl, String hint,
       {int maxLines = 1, TextInputType? keyboardType,}) {
     return TextField(
       controller: ctrl,
       maxLines: maxLines,
       keyboardType: keyboardType,
-      style: GoogleFonts.outfit(color: _text, fontSize: 14),
+      style: GoogleFonts.outfit(color: context.colors.text, fontSize: 14),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: GoogleFonts.outfit(color: _muted, fontSize: 13),
+        hintStyle: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 13),
         filled: true,
-        fillColor: _card,
+        fillColor: context.colors.surface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -930,7 +925,7 @@ class _DishEditorSheetState extends State<_DishEditorSheet> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: _teal, width: 1.5),
+          borderSide: BorderSide(color: context.colors.accent, width: 1.5),
         ),
       ),
     );

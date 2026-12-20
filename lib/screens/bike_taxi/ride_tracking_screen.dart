@@ -21,12 +21,14 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/fare_rates.dart';
 import '../../config/payment_config.dart';
+import '../../config/city_config.dart';
 import '../../models/ride_model.dart';
 import '../../services/app_minimizer_service.dart';
 import '../../services/chitti_nudge_service.dart';
 import '../../services/chitti_order_memory_service.dart';
 import '../../services/chitti_overlay_service.dart';
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/city_service.dart';
 import '../../utils/otp_utils.dart';
 import '../../widgets/allin1_map_widget.dart';
 import '../../widgets/rating_feedback_sheet.dart' show updateRateeRatingAverage;
@@ -65,6 +67,13 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
   static const Color _text = Color(0xFF3D1230);
   static const Color _muted = Color(0xFF8F5A78);
   static const Color _border = Color(0x33FF4FA3);
+
+  String _rideCity = kDefaultCity;
+
+  LatLng get _cityFallbackCenter {
+    final center = cityCenterCoordinates(_rideCity);
+    return LatLng(center.$1, center.$2);
+  }
 
   bool get _isCargoRide {
     final type = (widget.ride.vehicleType ?? '').trim().toLowerCase();
@@ -177,7 +186,14 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
   bool get _isPaymentSettled {
     final status = _paymentStatus?.trim() ?? '';
     // Added 'settled' and 'confirmed' to sync with Hero and Admin app updates
-    return ['completed', 'paid', 'paid_by_wallet', 'paid_offline_p2p', 'settled', 'confirmed'].contains(status);
+    return [
+      'completed',
+      'paid',
+      'paid_by_wallet',
+      'paid_offline_p2p',
+      'settled',
+      'confirmed'
+    ].contains(status);
   }
 
   LatLng? _pickupTarget() {
@@ -284,9 +300,11 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
     );
     if (!allowed) return;
     final minsWord = etaMinutes == 1 ? 'min' : 'mins';
-    unawaited(ChittiOverlayService.instance.showNudge(
-      'Your Hero is about $etaMinutes $minsWord away!',
-    ),);
+    unawaited(
+      ChittiOverlayService.instance.showNudge(
+        'Your Hero is about $etaMinutes $minsWord away!',
+      ),
+    );
   }
 
   void _fitTrackingCamera() {
@@ -381,7 +399,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
     final now = DateTime.now();
     if (target != null &&
         (_lastRouteDrawAt == null ||
-         now.difference(_lastRouteDrawAt!).inSeconds >= 30)) {
+            now.difference(_lastRouteDrawAt!).inSeconds >= 30)) {
       _lastRouteDrawAt = now;
       unawaited(
         _drawRoute(
@@ -507,12 +525,14 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
     // ChittiOrderMemoryService.record()'s own contract: a memory-write
     // failure must never block ride closure.
     final dropAddress = widget.ride.dropAddress?.trim();
-    unawaited(ChittiOrderMemoryService.record(
-      service: widget.ride.vehicleType ?? 'bike',
-      summary: (dropAddress != null && dropAddress.isNotEmpty)
-          ? 'ride to $dropAddress'
-          : 'a ride',
-    ),);
+    unawaited(
+      ChittiOrderMemoryService.record(
+        service: widget.ride.vehicleType ?? 'bike',
+        summary: (dropAddress != null && dropAddress.isNotEmpty)
+            ? 'ride to $dropAddress'
+            : 'a ride',
+      ),
+    );
     if (!mounted) return;
     final rating = await showDialog<int>(
       context: context,
@@ -584,7 +604,8 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not open the payment screen. Please try again.'),
+            content:
+                Text('Could not open the payment screen. Please try again.'),
             backgroundColor: Color(0xFFFF5252),
             behavior: SnackBarBehavior.floating,
           ),
@@ -598,10 +619,13 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
       await FirebaseFirestore.instance
           .collection('rides')
           .doc(widget.rideDocId)
-          .set({
-        'preferredPaymentMethod': method,
-        'paymentStatus': 'awaiting_confirmation',
-      }, SetOptions(merge: true),);
+          .set(
+        {
+          'preferredPaymentMethod': method,
+          'paymentStatus': 'awaiting_confirmation',
+        },
+        SetOptions(merge: true),
+      );
       if (!mounted) {
         return;
       }
@@ -627,7 +651,8 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not save your payment method. Please try again.'),
+            content:
+                Text('Could not save your payment method. Please try again.'),
             backgroundColor: Color(0xFFFF5252),
             behavior: SnackBarBehavior.floating,
           ),
@@ -704,11 +729,12 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
   @override
   void initState() {
     super.initState();
+    unawaited(_loadRideCity());
     WidgetsBinding.instance.addObserver(this);
-    
+
     // ✅ Set local OTP immediately upon screen load
-    _rideOtp = generateLocalOtp(widget.rideDocId); 
-    
+    _rideOtp = generateLocalOtp(widget.rideDocId);
+
     _rideStatus = widget.ride.status ?? _rideStatus;
     _firestoreRideStatus = _rideStatus;
     _captainName = widget.ride.heroName;
@@ -720,6 +746,12 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
     }
     _bindRideDocument();
     _listenActiveRideStatus();
+  }
+
+  Future<void> _loadRideCity() async {
+    final city = await CityService.getCurrentCity();
+    if (!mounted) return;
+    setState(() => _rideCity = citySlugFromName(city) ?? kDefaultCity);
   }
 
   // FIX (Phase 4a): live-streams the hero's transient ride-status writes
@@ -736,22 +768,25 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
     _activeRideStatusSub = FirebaseDatabase.instance
         .ref('active_rides/${widget.rideDocId}')
         .onValue
-        .listen((event) {
-      if (!mounted) {
-        return;
-      }
-      final raw = event.snapshot.value;
-      final rtdbStatus = raw is Map ? raw['status'] as String? : null;
-      if (_activeRideRtdbStatus == rtdbStatus) {
-        return;
-      }
-      setState(() {
-        _activeRideRtdbStatus = rtdbStatus;
-        _rideStatus = rtdbStatus ?? _firestoreRideStatus;
-      });
-    }, onError: (Object e) {
-      debugPrint('[RideTrackingScreen] active_rides listener error: $e');
-    },);
+        .listen(
+      (event) {
+        if (!mounted) {
+          return;
+        }
+        final raw = event.snapshot.value;
+        final rtdbStatus = raw is Map ? raw['status'] as String? : null;
+        if (_activeRideRtdbStatus == rtdbStatus) {
+          return;
+        }
+        setState(() {
+          _activeRideRtdbStatus = rtdbStatus;
+          _rideStatus = rtdbStatus ?? _firestoreRideStatus;
+        });
+      },
+      onError: (Object e) {
+        debugPrint('[RideTrackingScreen] active_rides listener error: $e');
+      },
+    );
   }
 
   @override
@@ -781,7 +816,8 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       debugPrint(
-          '[RideTrackingScreen] App paused/inactive',);
+        '[RideTrackingScreen] App paused/inactive',
+      );
     }
   }
 
@@ -821,8 +857,6 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
     }
   }
 
-
-
   void _bindRideDocument() {
     if (widget.rideDocId.isEmpty) {
       _isRideLoading = false;
@@ -859,7 +893,8 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
           .doc(heroId)
           .get();
       String? phone =
-          (heroSnap.data()?['phoneNumber'] as String?)?.trim().isNotEmpty ?? false
+          (heroSnap.data()?['phoneNumber'] as String?)?.trim().isNotEmpty ??
+                  false
               ? (heroSnap.data()!['phoneNumber'] as String).trim()
               : (heroSnap.data()?['phone'] as String?)?.trim();
 
@@ -869,7 +904,8 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
             .doc(heroId)
             .get();
         phone =
-            (userSnap.data()?['phoneNumber'] as String?)?.trim().isNotEmpty ?? false
+            (userSnap.data()?['phoneNumber'] as String?)?.trim().isNotEmpty ??
+                    false
                 ? (userSnap.data()!['phoneNumber'] as String).trim()
                 : (userSnap.data()?['phone'] as String?)?.trim();
       }
@@ -971,10 +1007,10 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
               widget.ride.vehicleType)
           ?.toString(),
     );
-    
+
     // ✅ Always use local deterministic OTP based on rideDocId
-    final nextRideOtp = generateLocalOtp(widget.rideDocId); 
-    
+    final nextRideOtp = generateLocalOtp(widget.rideDocId);
+
     final nextCaptainLat = ((data['captainLat'] ??
             data['heroLat'] ??
             data['latitude'] ??
@@ -1093,7 +1129,8 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
         );
 
         debugPrint(
-            '🛰️ Hero location updated (RTDB): ${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}',);
+          '🛰️ Hero location updated (RTDB): ${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}',
+        );
       }
     });
   }
@@ -1103,7 +1140,9 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
       context,
       MaterialPageRoute(
         builder: (_) => LocationPickerScreen(
-          initialCenter: LatLng(widget.ride.dropLatitude ?? widget.ride.pickupLatitude ?? 0.0, widget.ride.dropLongitude ?? widget.ride.pickupLongitude ?? 0.0),
+          initialCenter: LatLng(
+              widget.ride.dropLatitude ?? widget.ride.pickupLatitude ?? 0.0,
+              widget.ride.dropLongitude ?? widget.ride.pickupLongitude ?? 0.0),
           title: 'Update Destination',
         ),
       ),
@@ -1111,16 +1150,22 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
     if (picked == null || !mounted) return;
 
     final double distMeters = Geolocator.distanceBetween(
-      widget.ride.pickupLatitude ?? 0.0, widget.ride.pickupLongitude ?? 0.0,
-      picked.lat, picked.lng,
+      widget.ride.pickupLatitude ?? 0.0,
+      widget.ride.pickupLongitude ?? 0.0,
+      picked.lat,
+      picked.lng,
     );
     final double distKm = distMeters / 1000.0;
     final double roadDistKm = distKm * 1.3;
 
-    final double newFare = RideModel.calculateFare(roadDistKm, widget.ride.vehicleType ?? 'bike');
+    final double newFare =
+        RideModel.calculateFare(roadDistKm, widget.ride.vehicleType ?? 'bike');
 
     try {
-      await FirebaseFirestore.instance.collection('rides').doc(widget.ride.id).update({
+      await FirebaseFirestore.instance
+          .collection('rides')
+          .doc(widget.ride.id)
+          .update({
         'dropAddress': picked.name,
         'dropLatitude': picked.lat,
         'dropLongitude': picked.lng,
@@ -1131,11 +1176,13 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
         'estimatedFare': newFare,
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Destination updated! Fare recalculated.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Destination updated! Fare recalculated.')));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Failed to update destination')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to update destination')));
       }
     }
   }
@@ -1365,7 +1412,8 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
           const Text('🎉', style: TextStyle(fontSize: 40)),
           const SizedBox(height: 8),
           Text(
-            _paymentStatus == 'pending_collection' || _paymentStatus == 'awaiting_confirmation'
+            _paymentStatus == 'pending_collection' ||
+                    _paymentStatus == 'awaiting_confirmation'
                 ? 'Ride Completed — Awaiting Payment'
                 : 'Ride Successful — Paid Offline',
             style: const TextStyle(
@@ -1716,12 +1764,18 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
           children: [
             _rRow('🔴', 'Pickup', widget.ride.pickupAddress ?? ''),
             const SizedBox(height: 10),
-            _rRow('🟢', 'Drop', widget.ride.dropAddress ?? '', trailing: IconButton(
-              icon: const Icon(Icons.edit_location_alt_rounded, size: 18, color: _gold),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              onPressed: _changeDestination,
-            ),),
+            _rRow(
+              '🟢',
+              'Drop',
+              widget.ride.dropAddress ?? '',
+              trailing: IconButton(
+                icon: const Icon(Icons.edit_location_alt_rounded,
+                    size: 18, color: _gold),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: _changeDestination,
+              ),
+            ),
             const Divider(color: _border, height: 20),
             if (_tipAmount != null && _tipAmount! > 0) ...[
               Row(
@@ -1824,9 +1878,10 @@ class _RideTrackingScreenState extends State<RideTrackingScreen>
   }
 
   Widget _buildTrackingMap() {
+    final fallback = _cityFallbackCenter;
     final pickup = LatLng(
-      widget.ride.pickupLatitude ?? 11.3410,
-      widget.ride.pickupLongitude ?? 77.7172,
+      widget.ride.pickupLatitude ?? fallback.latitude,
+      widget.ride.pickupLongitude ?? fallback.longitude,
     );
 
     final markers = <MapMarker>[

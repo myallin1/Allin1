@@ -100,8 +100,8 @@ class CachedTileProvider extends TileProvider {
   CachedTileProvider({Map<String, String>? headers})
       : super(
           headers: kIsWeb
-              ? const <String, String>{}
-              : (headers ?? defaultTileHeaders),
+              ? <String, String>{}
+              : Map<String, String>.from(headers ?? defaultTileHeaders),
         );
 
   @override

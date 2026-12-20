@@ -356,6 +356,22 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
       'section',
     ],
   ),
+  ChittiTool(
+    name: 'navigate_back',
+    domain: ChittiDomain.navigation,
+    variants: {'customer', 'hero', 'seller', 'admin'},
+    description: 'Go back to the previous screen or close the current page.',
+    keywords: [
+      'back',
+      'go back',
+      'பேக்',
+      'பின்னாடி',
+      'திரும்பு',
+      'previous screen',
+      'close this',
+      'mudi',
+    ],
+  ),
 
   // ── ACCOUNT / READS (customer) ──────────────────────────────────
   ChittiTool(
@@ -548,6 +564,37 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
   // existing Call/WhatsApp buttons on car_wash_screen.dart and
   // biriyani_menu_screen.dart, nothing that reads or controls another
   // app's screen.
+  ChittiTool(
+    name: 'send_whatsapp',
+    domain: ChittiDomain.support,
+    variants: {'customer', 'hero', 'seller', 'admin'},
+    description:
+        'Send a WhatsApp text to a specific phone number using the enabled '
+        'accessibility service. Requires explicit human confirmation and '
+        'reports whether the Send button was actually tapped.',
+    requiresConfirmation: true,
+    keywords: [
+      'send whatsapp',
+      'whatsapp send',
+      'whatsapp message anupu',
+      'message anupu',
+      'send this message',
+    ],
+    parameters: <String, dynamic>{
+      'type': 'object',
+      'properties': <String, dynamic>{
+        'phone': <String, dynamic>{
+          'type': 'string',
+          'description': 'Recipient phone number with country code.',
+        },
+        'message': <String, dynamic>{
+          'type': 'string',
+          'description': 'Exact WhatsApp message to send.',
+        },
+      },
+      'required': ['phone', 'message'],
+    },
+  ),
   ChittiTool(
     name: 'open_external_app',
     domain: ChittiDomain.support,
@@ -860,8 +907,7 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
     name: 'get_app_error_logs',
     domain: ChittiDomain.admin,
     variants: {'admin'},
-    description:
-        "Read today's (or a specific date's) app error logs and crash "
+    description: "Read today's (or a specific date's) app error logs and crash "
         'diagnostics from the on-device error monitor. Read-only.',
     keywords: [
       'error log',
@@ -913,7 +959,7 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
         },
         'engine': <String, dynamic>{
           'type': 'string',
-          'enum': ['claude', 'gemini', 'antigravity'],
+          'enum': ['claude', 'gemini', 'antigravity', 'codex'],
           'description':
               'Which AI coding engine should audit and propose the fix. Defaults to claude.',
         },
@@ -948,14 +994,14 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
           'type': 'string',
           'description':
               'Section key to rearrange, e.g., "super_admin_home.services", '
-              '"super_admin_home.dev", "super_admin_home.approvals", or "all".',
+                  '"super_admin_home.dev", "super_admin_home.approvals", or "all".',
         },
         'priority_tiles': <String, dynamic>{
           'type': 'array',
           'items': <String, dynamic>{'type': 'string'},
           'description':
               'Keywords or IDs of tiles to move to the front / top, e.g., '
-              '["approvals", "errors", "campaigns", "finance", "browser"].',
+                  '["approvals", "errors", "campaigns", "finance", "browser"].',
         },
         'action_type': <String, dynamic>{
           'type': 'string',
@@ -964,6 +1010,161 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
         },
       },
       'required': ['action_type'],
+    },
+  ),
+  ChittiTool(
+    name: 'save_shop_memory',
+    domain: ChittiDomain.support,
+    variants: {'customer', 'seller', 'admin', 'hero'},
+    description:
+        'Save an explicit shop or user preference the owner asked Chitti to remember. Never infer or save secrets, passwords, payment data, or raw transcripts.',
+    keywords: [
+      'remember',
+      'save this',
+      'keep in mind',
+      'nyabagam vachuko',
+      'gnabagam vachuko',
+      'marakkathe',
+      'ஞாபகம்',
+      'நோட்',
+      'நினைவு',
+      'வச்சுக்கோ',
+      'குறிப்பு',
+      'note panniko',
+      'maranthudathe',
+    ],
+    parameters: <String, dynamic>{
+      'type': 'object',
+      'properties': <String, dynamic>{
+        'dimension': <String, dynamic>{
+          'type': 'string',
+          'enum': ['party', 'sales', 'stock', 'alias', 'habit', 'preference'],
+        },
+        'insight': <String, dynamic>{
+          'type': 'string',
+          'description': 'One short, explicit fact to remember.',
+        },
+      },
+      'required': ['dimension', 'insight'],
+    },
+  ),
+  ChittiTool(
+    name: 'share_work_item',
+    domain: ChittiDomain.support,
+    variants: {'admin', 'seller', 'hero', 'customer'},
+    requiresConfirmation: true,
+    description:
+        'Open the saved work share flow. The user reviews the work and '
+        'chooses WhatsApp or another app; never send silently.',
+    keywords: [
+      'share work',
+      'share file',
+      'send this work',
+      'whatsapp this file',
+      'வேலை share',
+      'ஃபைல் அனுப்பு',
+      'whatsapp அனுப்பு',
+    ],
+    parameters: <String, dynamic>{
+      'type': 'object',
+      'properties': <String, dynamic>{
+        'title': <String, dynamic>{'type': 'string'},
+      },
+      'required': ['title'],
+    },
+  ),
+  ChittiTool(
+    name: 'rename_work_item',
+    domain: ChittiDomain.support,
+    variants: {'admin', 'seller', 'hero', 'customer'},
+    requiresConfirmation: true,
+    description: 'Rename one saved work item without deleting its history.',
+    keywords: [
+      'rename work',
+      'rename file',
+      'வேலை பெயர் மாற்று',
+      'ஃபைல் rename',
+    ],
+    parameters: <String, dynamic>{
+      'type': 'object',
+      'properties': <String, dynamic>{
+        'current_title': <String, dynamic>{'type': 'string'},
+        'new_title': <String, dynamic>{'type': 'string'},
+      },
+      'required': ['current_title', 'new_title'],
+    },
+  ),
+  ChittiTool(
+    name: 'archive_work_item',
+    domain: ChittiDomain.support,
+    variants: {'admin', 'seller', 'hero', 'customer'},
+    requiresConfirmation: true,
+    description:
+        'Archive saved work without deleting it; it can be restored later.',
+    keywords: ['archive work', 'hide work', 'வேலை archive', 'வேண்டாம் archive'],
+    parameters: <String, dynamic>{
+      'type': 'object',
+      'properties': <String, dynamic>{
+        'title': <String, dynamic>{'type': 'string'},
+      },
+      'required': ['title'],
+    },
+  ),
+  ChittiTool(
+    name: 'save_work_item',
+    domain: ChittiDomain.support,
+    variants: {'admin', 'seller', 'hero', 'customer'},
+    description:
+        'Save or update a recoverable local work item so it can be resumed '
+        'after an app crash or phone restart. Never delete work items; '
+        'archive them when they are no longer active.',
+    keywords: [
+      'save work',
+      'remember this work',
+      'resume later',
+      'work file',
+      'save this file',
+      'வேலை சேமி',
+      'பிறகு தொடரு',
+      'ஃபைல் சேமி',
+    ],
+    parameters: <String, dynamic>{
+      'type': 'object',
+      'properties': <String, dynamic>{
+        'title': <String, dynamic>{'type': 'string'},
+        'summary': <String, dynamic>{'type': 'string'},
+        'filePath': <String, dynamic>{'type': 'string'},
+        'stage': <String, dynamic>{'type': 'string'},
+        'resumeRoute': <String, dynamic>{
+          'type': 'string',
+          'description': 'Optional safe named route to reopen on Continue.',
+        },
+        'resumeArgs': <String, dynamic>{
+          'type': 'object',
+          'description': 'Small JSON-safe arguments for the resume route.',
+        },
+      },
+      'required': ['title'],
+    },
+  ),
+  ChittiTool(
+    name: 'list_work_history',
+    domain: ChittiDomain.support,
+    variants: {'admin', 'seller', 'hero', 'customer'},
+    description:
+        'List recoverable local work items and identify the latest one to resume.',
+    keywords: [
+      'work history',
+      'show saved work',
+      'what was I doing',
+      'continue my work',
+      'வேலை history',
+      'முந்தைய வேலை',
+      'தொடரு',
+    ],
+    parameters: <String, dynamic>{
+      'type': 'object',
+      'properties': <String, dynamic>{},
     },
   ),
   ChittiTool(
@@ -1283,9 +1484,9 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
     name: 'create_dev_task',
     domain: ChittiDomain.admin,
     variants: {'admin'},
-    description:
-        'Create a GitHub issue describing a new feature or bug fix, tagged '
-        'for an AI coding engine to pick up and implement automatically. '
+    description: 'Queue a development task for the active project. Antigravity '
+        'returns a plan for admin approval; Claude/Gemini use a GitHub '
+        'plan issue for Allin1. Code does not start until plan approval. '
         'Use when the admin asks to build/add/fix something in the app '
         'itself. Requires explicit human confirmation before creating.',
     requiresConfirmation: true,
@@ -1318,25 +1519,25 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
           'type': 'string',
           'description':
               "Detailed description of what's needed, in the admin's own "
-                  'words — this becomes the GitHub issue body the coding '
-                  'engine reads to do the work.',
+                  'words for the selected project.',
+        },
+        'projectId': <String, dynamic>{
+          'type': 'string',
+          'description': 'Optional project ID. Use the project named in the '
+              'request: allin1, mbook, mbook_api, vendor_assistant, '
+              'mobile_cctv, dadcare_cctv, subagent_system, kathai_studio.',
         },
         // NEW (Sep 17 2026 — Nizam: "admin app la enaku anti gravity and
         // claude 2um namma app kulla varanum"). Which coding engine's
-        // GitHub Actions workflow should pick up the issue — see
-        // claude.yml (@claude), gemini_coder.yml (@gemini) and
-        // antigravity_coder.yml (@agy). Defaults to claude when the
-        // admin doesn't name one, matching existing behavior exactly.
+        // GitHub Actions workflow should pick up an Allin1 issue.
+        // Antigravity uses the laptop bridge and is the default.
         'engine': <String, dynamic>{
           'type': 'string',
-          'enum': ['claude', 'gemini', 'antigravity'],
+          'enum': ['claude', 'gemini', 'antigravity', 'codex'],
           'description':
-              'Which AI coding engine should implement this. "claude" '
-                  '(default) — most reliable, unlimited via Claude Pro. '
-                  '"gemini" or "antigravity" — only when the admin '
-                  'explicitly names one; both share a free-tier Gemini API '
-                  'quota that is easy to exhaust, so mention that '
-                  'tradeoff if asked which to use.',
+              'Which engine should prepare the plan. Antigravity is the '
+                  'default for all local projects. Claude or Gemini '
+                  'can be selected for the Allin1 GitHub issue path.',
         },
       },
       'required': ['title', 'description'],
@@ -1381,7 +1582,8 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
       'properties': <String, dynamic>{
         'title': <String, dynamic>{
           'type': 'string',
-          'description': 'Short title summarizing the requested feature or fix.',
+          'description':
+              'Short title summarizing the requested feature or fix.',
         },
         'description': <String, dynamic>{
           'type': 'string',
@@ -1396,7 +1598,7 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
         // when the admin explicitly names another engine.
         'engine': <String, dynamic>{
           'type': 'string',
-          'enum': ['claude', 'gemini', 'antigravity'],
+          'enum': ['claude', 'gemini', 'antigravity', 'codex'],
           'description':
               'Which AI coding engine should audit this and propose a '
                   'plan. "claude" (default) — most reliable, unlimited via '
@@ -1516,6 +1718,63 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
           'type': 'integer',
           'description': 'Specific PR number to check. Omit to get the most '
               'recently updated pull request instead.',
+        },
+      },
+      'required': <String>[],
+    },
+  ),
+  ChittiTool(
+    name: 'switch_active_project',
+    domain: ChittiDomain.admin,
+    variants: {'admin'},
+    description:
+        'Switch the active project or sub-workspace for Antigravity remote dev. '
+        'Known projects: allin1, mbook, mbook_api, vendor_assistant, mobile_cctv, '
+        'dadcare_cctv, subagent_system, kathai_studio.',
+    keywords: [
+      'switch project',
+      'change project',
+      'project mathu',
+      'mbook project',
+      'allin1 project',
+      'cctv project',
+      'vendor assistant',
+      'ப்ராஜெக்ட் மாத்து',
+      'ப்ராஜெக்ட்',
+    ],
+    parameters: <String, dynamic>{
+      'type': 'object',
+      'properties': <String, dynamic>{
+        'projectId': <String, dynamic>{
+          'type': 'string',
+          'description':
+              'Target project ID: allin1, mbook, mbook_api, vendor_assistant, mobile_cctv, dadcare_cctv, subagent_system, kathai_studio.',
+        },
+      },
+      'required': ['projectId'],
+    },
+  ),
+  ChittiTool(
+    name: 'get_project_status',
+    domain: ChittiDomain.admin,
+    variants: {'admin'},
+    description:
+        'Get the status, active branch, or recent tasks for the currently active project or a specified project.',
+    keywords: [
+      'project status',
+      'project enna aachu',
+      'project report',
+      'mbook status',
+      'allin1 status',
+      'ப்ராஜெக்ட் ஸ்டேட்டஸ்',
+    ],
+    parameters: <String, dynamic>{
+      'type': 'object',
+      'properties': <String, dynamic>{
+        'projectId': <String, dynamic>{
+          'type': 'string',
+          'description':
+              'Optional project ID to check. Defaults to active project.',
         },
       },
       'required': <String>[],

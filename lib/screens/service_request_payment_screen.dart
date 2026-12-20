@@ -36,12 +36,15 @@ import '../widgets/animated_meter_fare.dart';
 import '../widgets/rating_feedback_sheet.dart';
 
 const Color _kPink = Color(0xFFFF4FA3);
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kSurface = Color(0xFFF8F8FF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
 const Color _kGreen = Color(0xFF00C853);
-const Color _kBorder = Color(0xFFEEEEF5);
+
+extension _ServiceRequestPaymentTheme on BuildContext {
+  Color get paymentBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get paymentSurface => Theme.of(this).cardColor;
+  Color get paymentText => Theme.of(this).colorScheme.onSurface;
+  Color get paymentMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+  Color get paymentBorder => Theme.of(this).colorScheme.outlineVariant;
+}
 
 class ServiceRequestPaymentScreen extends StatefulWidget {
   final String requestId;
@@ -160,18 +163,20 @@ class _ServiceRequestPaymentScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: context.paymentBackground,
       appBar: AppBar(
-        backgroundColor: _kBg,
+        backgroundColor: context.paymentBackground,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: _kText, size: 20,),
+              size: 20,),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text('Task Bill',
             style: GoogleFonts.outfit(
-                color: _kText, fontWeight: FontWeight.w800, fontSize: 18,),),
+                color: context.paymentText,
+                fontWeight: FontWeight.w800,
+                fontSize: 18,),),
         centerTitle: true,
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -186,8 +191,7 @@ class _ServiceRequestPaymentScreenState
           }
           if (!snapshot.hasData || !snapshot.data!.exists) {
             return const Center(
-                child: Text('Task not found.',
-                    style: TextStyle(color: _kMuted),),);
+                child: Text('Task not found.'),);
           }
 
           final request = ServiceRequestModel.fromFirestore(
@@ -235,16 +239,16 @@ class _ServiceRequestPaymentScreenState
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: _kSurface,
+                    color: context.paymentSurface,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: _kBorder),
+                    border: Border.all(color: context.paymentBorder),
                   ),
                   child: Column(
                     children: [
                       Text(
                         finalAmount != null ? 'Final Bill' : 'Estimated Amount',
                         style: GoogleFonts.outfit(
-                            color: _kMuted,
+                            color: context.paymentMuted,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,),
                       ),
@@ -252,7 +256,7 @@ class _ServiceRequestPaymentScreenState
                       AnimatedMeterFare(
                         value: amount,
                         style: GoogleFonts.outfit(
-                            color: _kText,
+                            color: context.paymentText,
                             fontSize: 40,
                             fontWeight: FontWeight.w900,),
                       ),
@@ -298,7 +302,7 @@ class _ServiceRequestPaymentScreenState
                       'confirms the payment was received.',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.outfit(
-                          color: _kText,
+                          color: context.paymentText,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,),
                     ),
@@ -324,15 +328,17 @@ class _ServiceRequestPaymentScreenState
                     ),
                   ),
                 ] else if (!isPaid) ...[
-                  const Text(
+                  Text(
                     'Waiting for the hero to complete the task and generate the final bill.',
-                    style: TextStyle(color: _kMuted, fontSize: 12),
+                    style: TextStyle(
+                        color: context.paymentMuted,
+                        fontSize: 12,),
                     textAlign: TextAlign.center,
                   ),
                 ] else if (needsRating) ...[
                   Text('Rate your Hero',
                       style: GoogleFonts.outfit(
-                          color: _kText,
+                          color: context.paymentText,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,),),
                   const SizedBox(height: 10),
@@ -388,13 +394,18 @@ class _CouponPickerSheet extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Apply a Gift Coupon',
-                    style: GoogleFonts.outfit(color: _kText, fontSize: 17, fontWeight: FontWeight.w800),),
+                    style: GoogleFonts.outfit(
+                        color: context.paymentText,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,),),
                 const SizedBox(height: 4),
                 // CTO audit: state the no-rollover rule before they
                 // pick, not after — a ₹50 coupon on a ₹30 bill loses
                 // the difference.
                 Text('One coupon per bill. Any unused value is not carried over.',
-                    style: GoogleFonts.outfit(color: _kMuted, fontSize: 11.5),),
+                    style: GoogleFonts.outfit(
+                        color: context.paymentMuted,
+                        fontSize: 11.5,),),
                 const SizedBox(height: 12),
                 if (snapshot.connectionState == ConnectionState.waiting)
                   const Padding(
@@ -408,7 +419,9 @@ class _CouponPickerSheet extends StatelessWidget {
                         'No gift coupons ready to use. Scratch one open in '
                         'Rewards first — you earn one each time you pay for '
                         'a service.',
-                        style: GoogleFonts.outfit(color: _kMuted, fontSize: 13),),
+                        style: GoogleFonts.outfit(
+                            color: context.paymentMuted,
+                            fontSize: 13,),),
                   )
                 else
                   ...coupons.map(
@@ -421,9 +434,9 @@ class _CouponPickerSheet extends StatelessWidget {
                           width: double.infinity,
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: _kSurface,
+                            color: context.paymentSurface,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: _kBorder),
+                            border: Border.all(color: context.paymentBorder),
                           ),
                           child: Row(
                             children: [
@@ -432,7 +445,10 @@ class _CouponPickerSheet extends StatelessWidget {
                               Expanded(
                                 child: Text('${c.giftDescription}'
                                     '${c.sourceSummary.isNotEmpty ? ' — ${c.sourceSummary}' : ''}',
-                                    style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w700, fontSize: 13),),
+                                    style: GoogleFonts.outfit(
+                                        color: context.paymentText,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,),),
                               ),
                             ],
                           ),

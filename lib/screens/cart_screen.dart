@@ -14,21 +14,15 @@ import '../providers/cart_provider.dart';
 // GUEST MODE (Aug 11 2026): requireRealAuth() guard on the submit action.
 import '../services/auth_prompt_service.dart';
 import '../services/auth_service.dart';
+import '../services/theme_context_extensions.dart';
 
 // ── Theme tokens (Aug 20 2026 — Global Food Theme Overhaul) ─────
 // Recolored from the old dark palette to the brand's pure white +
 // hot pink. This screen is currently UNREACHABLE dead code (see the
 // header comment on CartScreen) but stays brand-consistent.
-const Color kSurface = Color(0xFFF8F8FF);
-const Color kCard = Color(0xFFFFFFFF);
-const Color kCard2 = Color(0xFFF0F0FA);
-const Color kPurple = Color(0xFF7B6FE0);
 const Color kGreen = Color(0xFF3DBA6F);
 const Color kGold = Color(0xFFF5C542);
 const Color kRed = Color(0xFFE05555);
-const Color kText = Color(0xFF1A1A2E);
-const Color kMuted = Color(0xFF9999BB);
-const Color kBorder = Color(0x26FF4FA3);
 
 class CartScreen extends StatefulWidget {
   // ================================================================
@@ -76,17 +70,17 @@ class _CartScreenState extends State<CartScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: kSurface,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: kSurface,
+        backgroundColor: context.colors.surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: kText),
+          icon: Icon(Icons.arrow_back_ios_new, color: context.colors.appBarForeground),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'My Cart',
-          style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: kText),
+          style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: context.colors.appBarForeground),
         ),
         actions: [
           Consumer<CartProvider>(
@@ -94,7 +88,7 @@ class _CartScreenState extends State<CartScreen> {
                 ? TextButton(
                     onPressed: () => _showClearCartDialog(context, cart),
                     child:
-                        Text('Clear', style: GoogleFonts.outfit(color: kRed)),
+                        Text('Clear', style: GoogleFonts.outfit(color: context.colors.accent)),
                   )
                 : const SizedBox.shrink(),
           ),
@@ -103,15 +97,15 @@ class _CartScreenState extends State<CartScreen> {
       body: Consumer<CartProvider>(
         builder: (context, cart, _) {
           if (cart.isEmpty) {
-            return _buildEmptyState();
+            return _buildEmptyState(context);
           }
-          return _buildCartContent(cart);
+          return _buildCartContent(context, cart);
         },
       ),
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(BuildContext context) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -120,18 +114,18 @@ class _CartScreenState extends State<CartScreen> {
           const SizedBox(height: 16),
           Text(
             'Your cart is empty',
-            style: GoogleFonts.outfit(color: kText, fontSize: 20),
+            style: GoogleFonts.outfit(color: context.colors.text, fontSize: 20),
           ),
           const SizedBox(height: 8),
           Text(
             'Add items to get started',
-            style: GoogleFonts.outfit(color: kMuted),
+            style: GoogleFonts.outfit(color: context.colors.mutedText),
           ),
           const SizedBox(height: 24),
           ElevatedButton(
             onPressed: () => Navigator.pop(context),
             style: ElevatedButton.styleFrom(
-              backgroundColor: kPurple,
+              backgroundColor: context.colors.accent,
               foregroundColor: Colors.white,
             ),
             child: const Text('Browse Stores'),
@@ -141,36 +135,36 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _buildCartContent(CartProvider cart) {
+  Widget _buildCartContent(BuildContext context, CartProvider cart) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Cart items
-          ...cart.items.map((item) => _buildCartItem(cart, item)),
+          ...cart.items.map((item) => _buildCartItem(context, cart, item)),
 
           const SizedBox(height: 20),
-          _buildPriceBreakdown(cart),
+          _buildPriceBreakdown(context, cart),
 
           const SizedBox(height: 20),
-          _buildDeliveryAddress(),
+          _buildDeliveryAddress(context),
 
           const SizedBox(height: 20),
-          _buildPlaceOrderButton(cart),
+          _buildPlaceOrderButton(context, cart),
         ],
       ),
     );
   }
 
-  Widget _buildCartItem(CartProvider cart, CartItem item) {
+  Widget _buildCartItem(BuildContext context, CartProvider cart, CartItem item) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: kCard2,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: kBorder),
+        border: Border.all(color: context.colors.border),
       ),
       child: Row(
         children: [
@@ -183,14 +177,14 @@ class _CartScreenState extends State<CartScreen> {
                 Text(
                   item.name,
                   style: GoogleFonts.outfit(
-                    color: kText,
+                    color: context.colors.text,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
                 Text(
                   '₹${item.price.toStringAsFixed(0)}',
-                  style: GoogleFonts.outfit(color: kMuted, fontSize: 12),
+                  style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12),
                 ),
               ],
             ),
@@ -198,14 +192,14 @@ class _CartScreenState extends State<CartScreen> {
           // Quantity controls
           DecoratedBox(
             decoration: BoxDecoration(
-              color: kCard,
+              color: context.colors.subtleFill,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
               children: [
                 IconButton(
                   icon: const Icon(Icons.remove, size: 18),
-                  color: kText,
+                  color: context.colors.text,
                   onPressed: () => cart.decrementQuantity(item.id),
                   constraints:
                       const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -213,11 +207,11 @@ class _CartScreenState extends State<CartScreen> {
                 ),
                 Text(
                   '${item.quantity}',
-                  style: GoogleFonts.outfit(color: kText, fontSize: 14),
+                  style: GoogleFonts.outfit(color: context.colors.text, fontSize: 14),
                 ),
                 IconButton(
                   icon: const Icon(Icons.add, size: 18),
-                  color: kText,
+                  color: context.colors.text,
                   onPressed: () => cart.incrementQuantity(item.id),
                   constraints:
                       const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -240,19 +234,20 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _buildPriceBreakdown(CartProvider cart) {
+  Widget _buildPriceBreakdown(BuildContext context, CartProvider cart) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: kCard2,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: kBorder),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         children: [
-          _buildPriceRow('Subtotal', cart.subtotal),
+          _buildPriceRow(context, 'Subtotal', cart.subtotal),
           const SizedBox(height: 8),
           _buildPriceRow(
+            context,
             'Delivery Fee',
             cart.deliveryFee,
             subtitle: cart.hasFreeDelivery ? 'FREE' : null,
@@ -261,17 +256,18 @@ class _CartScreenState extends State<CartScreen> {
             const SizedBox(height: 4),
             Text(
               'Free delivery on orders above ₹200',
-              style: GoogleFonts.outfit(color: kMuted, fontSize: 11),
+              style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11),
             ),
           ],
-          const Divider(color: kBorder, height: 20),
-          _buildPriceRow('Total', cart.total, isTotal: true),
+          Divider(color: context.colors.border, height: 20),
+          _buildPriceRow(context, 'Total', cart.total, isTotal: true),
         ],
       ),
     );
   }
 
   Widget _buildPriceRow(
+    BuildContext context,
     String label,
     double amount, {
     String? subtitle,
@@ -283,7 +279,7 @@ class _CartScreenState extends State<CartScreen> {
         Text(
           label,
           style: GoogleFonts.outfit(
-            color: isTotal ? kText : kMuted,
+            color: isTotal ? context.colors.text : context.colors.mutedText,
             fontSize: isTotal ? 16 : 14,
             fontWeight: isTotal ? FontWeight.w600 : FontWeight.normal,
           ),
@@ -291,7 +287,7 @@ class _CartScreenState extends State<CartScreen> {
         Text(
           subtitle ?? '₹${amount.toStringAsFixed(0)}',
           style: GoogleFonts.outfit(
-            color: subtitle != null ? kGreen : (isTotal ? kGold : kText),
+            color: subtitle != null ? kGreen : (isTotal ? context.colors.accentSecondary : context.colors.text),
             fontSize: isTotal ? 20 : 14,
             fontWeight: isTotal ? FontWeight.bold : FontWeight.w500,
           ),
@@ -300,14 +296,14 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _buildDeliveryAddress() {
+  Widget _buildDeliveryAddress(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'DELIVERY ADDRESS',
           style: GoogleFonts.outfit(
-            color: kMuted,
+            color: context.colors.mutedText,
             fontSize: 12,
             fontWeight: FontWeight.w600,
             letterSpacing: 1,
@@ -317,19 +313,19 @@ class _CartScreenState extends State<CartScreen> {
         TextFormField(
           controller: _addressController,
           maxLines: 2,
-          style: GoogleFonts.outfit(color: kText),
+          style: GoogleFonts.outfit(color: context.colors.text),
           decoration: InputDecoration(
             hintText: 'Enter your delivery address',
-            hintStyle: GoogleFonts.outfit(color: kMuted),
+            hintStyle: GoogleFonts.outfit(color: context.colors.mutedText),
             filled: true,
-            fillColor: kCard2,
+            fillColor: context.colors.subtleFill,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide.none,
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: kPurple),
+              borderSide: BorderSide(color: context.colors.accent),
             ),
           ),
           validator: (v) => v!.isEmpty ? 'Address required' : null,
@@ -337,11 +333,11 @@ class _CartScreenState extends State<CartScreen> {
         const SizedBox(height: 8),
         Row(
           children: [
-            const Icon(Icons.access_time, color: kMuted, size: 14),
+            Icon(Icons.access_time, color: context.colors.mutedText, size: 14),
             const SizedBox(width: 4),
             Text(
               'Estimated time: 30-45 minutes',
-              style: GoogleFonts.outfit(color: kMuted, fontSize: 12),
+              style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12),
             ),
           ],
         ),
@@ -349,15 +345,15 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _buildPlaceOrderButton(CartProvider cart) {
+  Widget _buildPlaceOrderButton(BuildContext context, CartProvider cart) {
     return SizedBox(
       width: double.infinity,
       height: 56,
       child: ElevatedButton(
         onPressed: _isOrdering ? null : () => _placeOrder(cart),
         style: ElevatedButton.styleFrom(
-          backgroundColor: kGold,
-          foregroundColor: Colors.black,
+          backgroundColor: context.colors.accent,
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -387,23 +383,23 @@ class _CartScreenState extends State<CartScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: kCard2,
-        title: Text('Clear Cart?', style: GoogleFonts.outfit(color: kText)),
+        backgroundColor: context.colors.surface,
+        title: Text('Clear Cart?', style: GoogleFonts.outfit(color: context.colors.text)),
         content: Text(
           'Remove all items from your cart?',
-          style: GoogleFonts.outfit(color: kMuted),
+          style: GoogleFonts.outfit(color: context.colors.mutedText),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: GoogleFonts.outfit(color: kMuted)),
+            child: Text('Cancel', style: GoogleFonts.outfit(color: context.colors.mutedText)),
           ),
           TextButton(
             onPressed: () {
               cart.clearCart();
               Navigator.pop(ctx);
             },
-            child: Text('Clear', style: GoogleFonts.outfit(color: kRed)),
+            child: Text('Clear', style: GoogleFonts.outfit(color: context.colors.accent)),
           ),
         ],
       ),

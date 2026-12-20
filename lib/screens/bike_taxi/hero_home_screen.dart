@@ -8,7 +8,8 @@ import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart' as rtdb show Transaction;
+import 'package:firebase_database/firebase_database.dart' as rtdb
+    show Transaction;
 import 'package:firebase_database/firebase_database.dart' hide Transaction;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -95,9 +96,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
   // in main_hero.dart's background handler (same string, duplicated
   // locally same as _pendingHeroRideIdKey/kPendingHeroRideIdKey already
   // are, to avoid an extra cross-file import for a single constant).
-  static const String _pendingHeroServiceRequestIdKey = 'pending_hero_service_request_id';
-  // T1: Corrected to Erode Bus Stand (was Mullamparappu at 11.2825, 77.7275)
-  static const LatLng _erodeBusStandCenter = LatLng(11.3418, 77.7171);
+  static const String _pendingHeroServiceRequestIdKey =
+      'pending_hero_service_request_id';
   static const double _serviceZoneRadiusMeters = 5000;
   static const List<String> _restorableRideStatuses = <String>[
     'accepted',
@@ -179,8 +179,7 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
   /// takes effect on a hero who is ALREADY online. Without this the
   /// change would only apply the next time they went offline and back
   /// on — which, for a hero working a full shift, could be hours.
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
-      _serviceAccessSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _serviceAccessSub;
 
   // Cached stats — loaded once per session in _loadHeroData()
   int _totalRides = 0;
@@ -411,19 +410,26 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
 
   String _normalizeHeroVehicleType(String? value) {
     switch (value?.trim().toLowerCase() ?? '') {
-      case 'auto': return 'auto';
+      case 'auto':
+        return 'auto';
       case 'emergency_manpower':
-      case 'manpower': return 'emergency_manpower';
+      case 'manpower':
+        return 'emergency_manpower';
       case 'mini_truck':
       case 'mini-truck':
-      case 'truck': return 'mini_truck';
-      case 'lorry': return 'lorry';
-      case 'parcel': return 'parcel';
+      case 'truck':
+        return 'mini_truck';
+      case 'lorry':
+        return 'lorry';
+      case 'parcel':
+        return 'parcel';
       case 'cab':
       case 'car':
-      case 'mini': return 'car';
+      case 'mini':
+        return 'car';
       case 'bike':
-      default: return 'bike';
+      default:
+        return 'bike';
     }
   }
 
@@ -794,8 +800,10 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
       // broadcast .snapshots() stream to count docs per snapshot; the
       // stream already has _serviceRequestBusySub as a listener below, so
       // this adds no extra Firestore reads. See db_usage_tracker.dart.
-      _activeServiceRequestsStream!.listen((s) => DbUsageTracker.instance
-          .recordRead(s.docs.length, 'hero_active_service_requests'),);
+      _activeServiceRequestsStream!.listen(
+        (s) => DbUsageTracker.instance
+            .recordRead(s.docs.length, 'hero_active_service_requests'),
+      );
       _serviceRequestBusySub = _activeServiceRequestsStream!.listen((snap) {
         // FIX (CTO mandate — Final UI Migration Sweep): map to typed
         // models here so both this busy-gate check and the GPS-tracking
@@ -825,11 +833,13 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
         // limit) still lists and can Release it. The manual hub remains
         // the primary fix; this is just the same defense-in-depth
         // rides already had.
-        final activeDocs = models.where((m) =>
-            m.status != 'completed' &&
-            DateTime.now()
-                    .difference(m.updatedAt ?? m.createdAt ?? DateTime.now())
-                <= _staleRideWindow,);
+        final activeDocs = models.where(
+          (m) =>
+              m.status != 'completed' &&
+              DateTime.now().difference(
+                      m.updatedAt ?? m.createdAt ?? DateTime.now()) <=
+                  _staleRideWindow,
+        );
         final hasActive = activeDocs.isNotEmpty;
         if (mounted && hasActive != _hasActiveServiceRequest) {
           setState(() => _hasActiveServiceRequest = hasActive);
@@ -875,11 +885,14 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     // pushed to their client forever.
     _activeSosAlertsStream = FirebaseFirestore.instance
         .collection('sos_alerts')
-        .where('status', whereIn: [
-          SosAlertStatus.active,
-          SosAlertStatus.claimed,
-          SosAlertStatus.escalated,
-        ],)
+        .where(
+          'status',
+          whereIn: [
+            SosAlertStatus.active,
+            SosAlertStatus.claimed,
+            SosAlertStatus.escalated,
+          ],
+        )
         .limit(10)
         .trackedSnapshots();
     _pulseCtrl = AnimationController(
@@ -978,13 +991,10 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           // "Go Offline" tap still hard-removes the node (see the
           // offline-toggle cleanup) — that remains the only immediate,
           // intentional way to disappear from radar.
-          FirebaseDatabase.instance
-              .ref('online_heroes/${_user!.uid}')
-              .update({
-                'connectionLost': true,
-                'disconnectedAt': ServerValue.timestamp,
-              })
-              .catchError((Object e) {
+          FirebaseDatabase.instance.ref('online_heroes/${_user!.uid}').update({
+            'connectionLost': true,
+            'disconnectedAt': ServerValue.timestamp,
+          }).catchError((Object e) {
             debugPrint('RTDB radar cleanup error (detached): $e');
           });
         }
@@ -1010,7 +1020,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           .collection('heroes')
           .doc(_user!.uid)
           .get();
-      DbUsageTracker.instance.recordRead(1, 'hero_home_screen', 'profile_fetch');
+      DbUsageTracker.instance
+          .recordRead(1, 'hero_home_screen', 'profile_fetch');
       final data = doc.data() ?? {};
       String vehicleType =
           (data['vehicleType'] as String?)?.trim().isNotEmpty ?? false
@@ -1021,7 +1032,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
             .collection('users')
             .doc(_user!.uid)
             .get();
-        DbUsageTracker.instance.recordRead(1, 'hero_home_screen', 'vehicle_type_lookup');
+        DbUsageTracker.instance
+            .recordRead(1, 'hero_home_screen', 'vehicle_type_lookup');
         final userVehicle = userDoc.data()?['vehicleType'] as String?;
         if (userVehicle != null && userVehicle.trim().isNotEmpty) {
           vehicleType = userVehicle.trim();
@@ -1072,12 +1084,11 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           _firstLoginToday = isFirstToday;
           _waiverCompleted = rate <= 0.0;
           _vehicleType = vehicleType;
-          _heroCity = (data['city'] as String?)?.trim().toLowerCase().isNotEmpty ?? false
-              ? (data['city'] as String).trim().toLowerCase()
-              : kDefaultCity;
+          _heroCity = citySlugFromName(data['city'] as String?) ?? kDefaultCity;
           _serviceAccess = data[kHeroServiceAccessField] is Map
               ? Map<String, dynamic>.from(
-                  data[kHeroServiceAccessField] as Map,)
+                  data[kHeroServiceAccessField] as Map,
+                )
               : null;
           _heroSkills = heroSkillsOf(data);
           _isOnline = restoredOnline;
@@ -1120,9 +1131,7 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
               .collection('rides')
               .where('captainId', isEqualTo: _user!.uid)
               .where('status', isEqualTo: 'completed');
-          final agg = await baseQuery
-              .aggregate(count(), sum('fare'))
-              .get();
+          final agg = await baseQuery.aggregate(count(), sum('fare')).get();
           DbUsageTracker.instance.recordRead(1, 'hero_completed_rides_count');
           if (mounted) {
             setState(() {
@@ -1145,7 +1154,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           {'last_login_date': FieldValue.serverTimestamp()},
           SetOptions(merge: true),
         );
-        DbUsageTracker.instance.recordWrite(1, 'hero_home_screen', 'last_login_stamp');
+        DbUsageTracker.instance
+            .recordWrite(1, 'hero_home_screen', 'last_login_stamp');
       }
     } catch (e) {
       debugPrint('Hero data load error: $e');
@@ -1307,8 +1317,7 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                 currentPos.latitude,
                 currentPos.longitude,
               );
-              shouldWriteRadar =
-                  movedMeters >= _idleRadarMoveThresholdMeters;
+              shouldWriteRadar = movedMeters >= _idleRadarMoveThresholdMeters;
               if (!shouldWriteRadar) {
                 debugPrint(
                   '[ONLINE] Skipped radar write — no state change, '
@@ -1334,12 +1343,13 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
               'vehicleType': _normalizeHeroVehicleType(_vehicleType),
               'isAvailable': _activeRideId.isEmpty,
               'category': _normalizeHeroVehicleType(_vehicleType).toLowerCase(),
-        // PER-HERO SERVICE ACCESS (Aug 17 2026): mirrored into the
-        // presence node so both dispatchers can honour it without
-        // spending a Firestore read per hero per booking. See
-        // lib/config/hero_service_access.dart.
-        if (_serviceAccess != null) kHeroServiceAccessField: _serviceAccess,
-        if (_heroSkills.isNotEmpty) kHeroSkillsField: _heroSkills,
+              // PER-HERO SERVICE ACCESS (Aug 17 2026): mirrored into the
+              // presence node so both dispatchers can honour it without
+              // spending a Firestore read per hero per booking. See
+              // lib/config/hero_service_access.dart.
+              if (_serviceAccess != null)
+                kHeroServiceAccessField: _serviceAccess,
+              if (_heroSkills.isNotEmpty) kHeroSkillsField: _heroSkills,
               'city': _heroCity,
               'lastUpdated': ServerValue.timestamp,
             });
@@ -1386,15 +1396,15 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
             // the grace window lapses, and the broadcast already pings
             // ALL nearby heroes simultaneously, so one stale entry can
             // never block dispatch.
-            unawaited(onlineHeroRef
-                .onDisconnect()
-                .update({
-                  'connectionLost': true,
-                  'disconnectedAt': ServerValue.timestamp,
-                })
-                .catchError((Object e) {
-              debugPrint('[HeroHomeScreen] onDisconnect() registration failed: $e');
-            }),);
+            unawaited(
+              onlineHeroRef.onDisconnect().update({
+                'connectionLost': true,
+                'disconnectedAt': ServerValue.timestamp,
+              }).catchError((Object e) {
+                debugPrint(
+                    '[HeroHomeScreen] onDisconnect() registration failed: $e');
+              }),
+            );
             _lastUploadedPosition = currentPos;
             debugPrint(
               '🔥 [ONLINE] Wrote hero position to RTDB '
@@ -1478,10 +1488,10 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           unawaited(
             HeroWalletService()
                 .flushUsageCost(
-                  heroId: _user!.uid,
-                  orderAmounts: orderAmounts,
-                  heroName: _captainName,
-                )
+              heroId: _user!.uid,
+              orderAmounts: orderAmounts,
+              heroName: _captainName,
+            )
                 .catchError((Object e) {
               debugPrint(
                 '[HeroHomeScreen] Usage-fee flush on offline-toggle failed (non-fatal): $e',
@@ -1501,11 +1511,13 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
             final durationMinutes =
                 now.difference(trueSessionStart).inSeconds / 60.0;
             if (durationMinutes > 0) {
-              unawaited(_logHeroSession(
-                heroId: _user!.uid,
-                startedAt: trueSessionStart,
-                durationMinutes: durationMinutes,
-              ),);
+              unawaited(
+                _logHeroSession(
+                  heroId: _user!.uid,
+                  startedAt: trueSessionStart,
+                  durationMinutes: durationMinutes,
+                ),
+              );
             }
           }
         }
@@ -1526,7 +1538,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
             .ref('online_heroes/${_user!.uid}')
             .remove()
             .catchError((Object e) {
-          debugPrint('[HeroHomeScreen] online_heroes cleanup on offline-toggle failed: $e');
+          debugPrint(
+              '[HeroHomeScreen] online_heroes cleanup on offline-toggle failed: $e');
         });
       }
     } catch (e) {
@@ -1565,58 +1578,60 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     _presenceConnectedSub?.cancel();
     final uid = _user?.uid;
     if (uid == null) return;
-    _presenceConnectedSub = FirebaseDatabase.instance
-        .ref('.info/connected')
-        .onValue
-        .listen((event) {
-      final connected = event.snapshot.value == true;
-      // Also covers the very first connect right after _syncOnlineStatus's
-      // own write above — a harmless, one-time redundant write, not a
-      // recurring one, since this only re-fires on genuine
-      // connect/disconnect transitions.
-      if (!connected || !_isOnline) return;
-      final onlineHeroRef = FirebaseDatabase.instance.ref('online_heroes/$uid');
-      final pos = _latestPosition;
-      final payload = <String, dynamic>{
-        'name': _captainName,
-        'vehicleType': _normalizeHeroVehicleType(_vehicleType),
-        'isAvailable': _activeRideId.isEmpty,
-        'category': _normalizeHeroVehicleType(_vehicleType).toLowerCase(),
-        // PER-HERO SERVICE ACCESS (Aug 17 2026): mirrored into the
-        // presence node so both dispatchers can honour it without
-        // spending a Firestore read per hero per booking. See
-        // lib/config/hero_service_access.dart.
-        if (_serviceAccess != null) kHeroServiceAccessField: _serviceAccess,
-        if (_heroSkills.isNotEmpty) kHeroSkillsField: _heroSkills,
-        'city': _heroCity,
-        'lastUpdated': ServerValue.timestamp,
-        // Clear the disconnect stamp — this is a live reconnect, so the
-        // hero is genuinely back. (This is an .update()/merge, unlike the
-        // .set() calls elsewhere which replace the node wholesale and
-        // therefore drop these fields automatically.)
-        'connectionLost': false,
-        if (pos != null) 'lat': pos.latitude,
-        if (pos != null) 'lng': pos.longitude,
-        if (pos != null) 'latitude': pos.latitude,
-        if (pos != null) 'longitude': pos.longitude,
-      };
-      unawaited(
-        onlineHeroRef.update(payload).then((_) {
-          // See the detailed comment on the first onDisconnect()
-          // registration in _syncOnlineStatus — stamp-don't-delete, so a
-          // backgrounded/suspended tab stays discoverable for the grace
-          // window instead of vanishing from customer-side search.
-          return onlineHeroRef.onDisconnect().update({
-            'connectionLost': true,
-            'disconnectedAt': ServerValue.timestamp,
-          });
-        }).catchError((Object e) {
-          debugPrint('[HeroHomeScreen] .info/connected re-arm failed: $e');
-        }),
-      );
-    }, onError: (Object e) {
-      debugPrint('[HeroHomeScreen] .info/connected listener error: $e');
-    },);
+    _presenceConnectedSub =
+        FirebaseDatabase.instance.ref('.info/connected').onValue.listen(
+      (event) {
+        final connected = event.snapshot.value == true;
+        // Also covers the very first connect right after _syncOnlineStatus's
+        // own write above — a harmless, one-time redundant write, not a
+        // recurring one, since this only re-fires on genuine
+        // connect/disconnect transitions.
+        if (!connected || !_isOnline) return;
+        final onlineHeroRef =
+            FirebaseDatabase.instance.ref('online_heroes/$uid');
+        final pos = _latestPosition;
+        final payload = <String, dynamic>{
+          'name': _captainName,
+          'vehicleType': _normalizeHeroVehicleType(_vehicleType),
+          'isAvailable': _activeRideId.isEmpty,
+          'category': _normalizeHeroVehicleType(_vehicleType).toLowerCase(),
+          // PER-HERO SERVICE ACCESS (Aug 17 2026): mirrored into the
+          // presence node so both dispatchers can honour it without
+          // spending a Firestore read per hero per booking. See
+          // lib/config/hero_service_access.dart.
+          if (_serviceAccess != null) kHeroServiceAccessField: _serviceAccess,
+          if (_heroSkills.isNotEmpty) kHeroSkillsField: _heroSkills,
+          'city': _heroCity,
+          'lastUpdated': ServerValue.timestamp,
+          // Clear the disconnect stamp — this is a live reconnect, so the
+          // hero is genuinely back. (This is an .update()/merge, unlike the
+          // .set() calls elsewhere which replace the node wholesale and
+          // therefore drop these fields automatically.)
+          'connectionLost': false,
+          if (pos != null) 'lat': pos.latitude,
+          if (pos != null) 'lng': pos.longitude,
+          if (pos != null) 'latitude': pos.latitude,
+          if (pos != null) 'longitude': pos.longitude,
+        };
+        unawaited(
+          onlineHeroRef.update(payload).then((_) {
+            // See the detailed comment on the first onDisconnect()
+            // registration in _syncOnlineStatus — stamp-don't-delete, so a
+            // backgrounded/suspended tab stays discoverable for the grace
+            // window instead of vanishing from customer-side search.
+            return onlineHeroRef.onDisconnect().update({
+              'connectionLost': true,
+              'disconnectedAt': ServerValue.timestamp,
+            });
+          }).catchError((Object e) {
+            debugPrint('[HeroHomeScreen] .info/connected re-arm failed: $e');
+          }),
+        );
+      },
+      onError: (Object e) {
+        debugPrint('[HeroHomeScreen] .info/connected listener error: $e');
+      },
+    );
   }
 
   void _stopPresenceConnectionWatcher() {
@@ -1659,9 +1674,7 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     });
 
     // Listen to location stream to keep _latestPosition fresh
-    _globalLocationSub = LocationService().getLocationStream(
-      
-    ).listen(
+    _globalLocationSub = LocationService().getLocationStream().listen(
       (position) {
         _latestPosition = position;
         _animateHeroMarkerTo(position);
@@ -1719,27 +1732,27 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           'vehicleType': _normalizeHeroVehicleType(_vehicleType),
           'isAvailable': _activeRideId.isEmpty,
           'category': _normalizeHeroVehicleType(_vehicleType).toLowerCase(),
-        // PER-HERO SERVICE ACCESS (Aug 17 2026): mirrored into the
-        // presence node so both dispatchers can honour it without
-        // spending a Firestore read per hero per booking. See
-        // lib/config/hero_service_access.dart.
-        if (_serviceAccess != null) kHeroServiceAccessField: _serviceAccess,
-        if (_heroSkills.isNotEmpty) kHeroSkillsField: _heroSkills,
+          // PER-HERO SERVICE ACCESS (Aug 17 2026): mirrored into the
+          // presence node so both dispatchers can honour it without
+          // spending a Firestore read per hero per booking. See
+          // lib/config/hero_service_access.dart.
+          if (_serviceAccess != null) kHeroServiceAccessField: _serviceAccess,
+          if (_heroSkills.isNotEmpty) kHeroSkillsField: _heroSkills,
           'lastUpdated': ServerValue.timestamp,
         });
         // See the matching comment on the other online_heroes.set() call
         // above — server-side stamp (NOT delete) for ungraceful exits, so
         // a suspended background tab stays discoverable for the grace
         // window rather than disappearing from customer-side search.
-        unawaited(onlineHeroRef
-            .onDisconnect()
-            .update({
-              'connectionLost': true,
-              'disconnectedAt': ServerValue.timestamp,
-            })
-            .catchError((Object e) {
-          debugPrint('[HeroHomeScreen] onDisconnect() re-registration failed: $e');
-        }),);
+        unawaited(
+          onlineHeroRef.onDisconnect().update({
+            'connectionLost': true,
+            'disconnectedAt': ServerValue.timestamp,
+          }).catchError((Object e) {
+            debugPrint(
+                '[HeroHomeScreen] onDisconnect() re-registration failed: $e');
+          }),
+        );
 
         // Firestore: SKIPPED in timer — status writes are handled by
         // _syncOnlineStatus with its own 3-minute gate.
@@ -1770,51 +1783,52 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
         .collection('heroes')
         .doc(uid)
         .trackedSnapshots()
-        .listen((snap) {
-      final data = snap.data();
-      if (data == null) return;
-      final next = data[kHeroServiceAccessField] is Map
-          ? Map<String, dynamic>.from(data[kHeroServiceAccessField] as Map)
-          : null;
+        .listen(
+      (snap) {
+        final data = snap.data();
+        if (data == null) return;
+        final next = data[kHeroServiceAccessField] is Map
+            ? Map<String, dynamic>.from(data[kHeroServiceAccessField] as Map)
+            : null;
 
-      // Skills ride along on this same listener rather than getting a
-      // second one: it is already watching the whole hero doc, and an
-      // admin granting a hero a second trade mid-shift should reach
-      // dispatch on the next booking, not the next app restart.
-      final nextSkills = heroSkillsOf(data);
+        // Skills ride along on this same listener rather than getting a
+        // second one: it is already watching the whole hero doc, and an
+        // admin granting a hero a second trade mid-shift should reach
+        // dispatch on the next booking, not the next app restart.
+        final nextSkills = heroSkillsOf(data);
 
-      // Cheap equality check — this listener also fires for every other
-      // field on the hero doc (coins, commission, status...), and we do
-      // not want an RTDB presence rewrite on each of those.
-      if (next.toString() == _serviceAccess.toString() &&
-          nextSkills.join(',') == _heroSkills.join(',')) {
-        return;
-      }
+        // Cheap equality check — this listener also fires for every other
+        // field on the hero doc (coins, commission, status...), and we do
+        // not want an RTDB presence rewrite on each of those.
+        if (next.toString() == _serviceAccess.toString() &&
+            nextSkills.join(',') == _heroSkills.join(',')) {
+          return;
+        }
 
-      _serviceAccess = next;
-      _heroSkills = nextSkills;
-      if (!mounted) return;
-      setState(() {});
+        _serviceAccess = next;
+        _heroSkills = nextSkills;
+        if (!mounted) return;
+        setState(() {});
 
-      // Republish presence immediately so dispatch honours the new
-      // permissions on the very next booking, not the next GPS tick.
-      if (_isOnline && _user != null) {
-        FirebaseDatabase.instance
-            .ref('online_heroes/${_user!.uid}')
-            .update({
-          if (next != null) kHeroServiceAccessField: next,
-          if (next == null) kHeroServiceAccessField: null,
-          // Null, not an omitted key: this is an update(), so writing
-          // null is what actually CLEARS a stale skill list from the
-          // presence node when an admin removes a hero's trade.
-          kHeroSkillsField: nextSkills.isEmpty ? null : nextSkills,
-        }).catchError((Object e) {
-          debugPrint('[HeroHome] serviceAccess presence sync failed: $e');
-        });
-      }
-    }, onError: (Object e) {
-      debugPrint('[HeroHome] serviceAccess watcher error: $e');
-    },);
+        // Republish presence immediately so dispatch honours the new
+        // permissions on the very next booking, not the next GPS tick.
+        if (_isOnline && _user != null) {
+          FirebaseDatabase.instance.ref('online_heroes/${_user!.uid}').update({
+            if (next != null) kHeroServiceAccessField: next,
+            if (next == null) kHeroServiceAccessField: null,
+            // Null, not an omitted key: this is an update(), so writing
+            // null is what actually CLEARS a stale skill list from the
+            // presence node when an admin removes a hero's trade.
+            kHeroSkillsField: nextSkills.isEmpty ? null : nextSkills,
+          }).catchError((Object e) {
+            debugPrint('[HeroHome] serviceAccess presence sync failed: $e');
+          });
+        }
+      },
+      onError: (Object e) {
+        debugPrint('[HeroHome] serviceAccess watcher error: $e');
+      },
+    );
   }
 
   // ================================================================
@@ -1861,8 +1875,11 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
         children: [
           Row(
             children: [
-              const Icon(Icons.system_update_rounded,
-                  color: Color(0xFF6C63FF), size: 20,),
+              const Icon(
+                Icons.system_update_rounded,
+                color: Color(0xFF6C63FF),
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1878,8 +1895,10 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           ),
           if (notes.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(notes,
-                style: GoogleFonts.outfit(fontSize: 12, height: 1.4),),
+            Text(
+              notes,
+              style: GoogleFonts.outfit(fontSize: 12, height: 1.4),
+            ),
           ],
           const SizedBox(height: 4),
           Text(
@@ -1894,14 +1913,17 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
             child: ElevatedButton.icon(
               onPressed: _runHeroUpdate,
               icon: const Icon(Icons.download_rounded, size: 17),
-              label: Text('Update now',
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.w800),),
+              label: Text(
+                'Update now',
+                style: GoogleFonts.outfit(fontWeight: FontWeight.w800),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF6C63FF),
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(11),),
+                  borderRadius: BorderRadius.circular(11),
+                ),
               ),
             ),
           ),
@@ -2181,7 +2203,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
       await _fetchTargetedServiceRequestOnce(requestId.trim());
       await prefs.remove(_pendingHeroServiceRequestIdKey);
     } catch (e) {
-      debugPrint('[HeroHomeScreen] Pending service-request push restore failed: $e');
+      debugPrint(
+          '[HeroHomeScreen] Pending service-request push restore failed: $e');
     }
   }
 
@@ -2280,9 +2303,7 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     // server-side dispatch (which reads online_heroes) considered this
     // hero online when it sent it; re-checking the local (possibly still
     // stale) _isOnline flag here just silently swallowed real rides.
-    if (_user == null ||
-        _activeRideId.isNotEmpty ||
-        _hasActiveServiceRequest) {
+    if (_user == null || _activeRideId.isNotEmpty || _hasActiveServiceRequest) {
       return;
     }
     try {
@@ -2360,7 +2381,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
       final pingExpiresAt = (data['pingExpiresAt'] as num?)?.toInt();
       if (pingExpiresAt != null &&
           DateTime.now().toUtc().millisecondsSinceEpoch > pingExpiresAt) {
-        debugPrint('[HeroHomeScreen] Ignored expired service-request push: $requestId');
+        debugPrint(
+            '[HeroHomeScreen] Ignored expired service-request push: $requestId');
         return;
       }
       if (showLocalNotification && !kIsWeb) {
@@ -2541,150 +2563,163 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     // Track when listener was attached — ignore pings older than this
     final listenerAttachedAt = DateTime.now().toUtc().millisecondsSinceEpoch;
 
-    _heroPingSub = FirebaseDatabase.instance
-        .ref('hero_pings/$uid')
-        .onChildAdded
-        .listen((event) async {
-      // FIX (same root cause as _fetchTargetedRideOnce above): removed
-      // the `!_isOnline` guard. hero_pings/$uid only ever receives an
-      // entry because the write side (ride_search_screen.dart) already
-      // found this hero inside online_heroes and pinged them by uid —
-      // by the time this listener fires, the ping's existence IS the
-      // online proof. Gating on the local _isOnline flag (which can lag
-      // true by several seconds after app resume/cold start) was
-      // silently dropping real, valid ride pings.
-      // Each of these three used to swallow a ping with no trace at all.
-      // If a hero says "I got nothing", this is where the answer is.
-      if (!mounted) {
-        _pingLog('DROPPED: hero_home_screen not mounted');
-        return;
-      }
-      if (_activeRideId.isNotEmpty) {
-        _pingLog('DROPPED: hero already on ride $_activeRideId');
-        return;
-      }
-      if (_hasActiveServiceRequest) {
-        _pingLog('DROPPED: hero already on a service request');
-        return;
-      }
-      if (_isShowingRideDialog) {
-        _pingLog('DROPPED: a ride dialog is already showing');
-        return;
-      }
-
-      final pingData = event.snapshot.value as Map<dynamic, dynamic>?;
-      final requestId = event.snapshot.key ?? '';
-      if (pingData == null || requestId.isEmpty) return;
-
-      _pingLog('ping arrived: $requestId  data=${pingData.keys.toList()}');
-
-      final pingExpiresAt = (pingData['pingExpiresAt'] as num?)?.toInt();
-      if (pingExpiresAt == null) {
-        _pingLog('DROPPED $requestId: no pingExpiresAt field');
-        return;
-      }
-
-      // FIX (Aug 11 2026 — "customer books, hero app just sits there"):
-      // this compared the customer's clock (pingExpiresAt is stamped from
-      // the CUSTOMER's device via DateTime.now()) against the HERO's
-      // clock, then DELETED the ping if it looked expired. Two phones
-      // whose clocks differ by more than the 90s window would therefore
-      // destroy every incoming ping on arrival — silently, with the hero
-      // showing nothing and the customer searching forever. Device clocks
-      // routinely drift, and a browser/PWA has no NTP discipline at all.
-      //
-      // Now corrected by RTDB's own server-time offset (.info/
-      // serverTimeOffset, maintained by the SDK), so both sides measure
-      // against Firebase's clock rather than their own.
-      final nowServer = _serverNowMs();
-      if (nowServer > pingExpiresAt) {
-        final lateBy = nowServer - pingExpiresAt;
-        _pingLog('EXPIRED $requestId by ${(lateBy / 1000).toStringAsFixed(0)}s');
-        // Only sweep pings that are expired beyond any plausible skew.
-        // Deleting a merely-borderline ping used to destroy the only
-        // evidence that dispatch had happened at all.
-        if (lateBy > const Duration(minutes: 5).inMilliseconds) {
-          FirebaseDatabase.instance.ref('hero_pings/$uid/$requestId').remove();
+    _heroPingSub =
+        FirebaseDatabase.instance.ref('hero_pings/$uid').onChildAdded.listen(
+      (event) async {
+        // FIX (same root cause as _fetchTargetedRideOnce above): removed
+        // the `!_isOnline` guard. hero_pings/$uid only ever receives an
+        // entry because the write side (ride_search_screen.dart) already
+        // found this hero inside online_heroes and pinged them by uid —
+        // by the time this listener fires, the ping's existence IS the
+        // online proof. Gating on the local _isOnline flag (which can lag
+        // true by several seconds after app resume/cold start) was
+        // silently dropping real, valid ride pings.
+        // Each of these three used to swallow a ping with no trace at all.
+        // If a hero says "I got nothing", this is where the answer is.
+        if (!mounted) {
+          _pingLog('DROPPED: hero_home_screen not mounted');
+          return;
         }
-        return;
-      }
-
-      // ✅ FIX: Ignore pings that existed before this listener attached
-      // Prevents stale pings from re-triggering on app resume.
-      // TASK 2 (Aug 8 2026): was `- 10000`, matching the old sequential
-      // model's 15s-per-hero ping window. Ride pings now use the same
-      // 90s broadcast window as service-request pings (see
-      // _startBroadcastPinging in ride_search_screen.dart) — this MUST
-      // track that window, or every fresh broadcast ping's derived
-      // "created at" lands far in the future and this dedup check goes
-      // silent, letting an already-seen/dismissed ping re-trigger the
-      // Accept dialog on every app resume for the rest of the window.
-      // FIX (Aug 11 2026): prefer the EXPLICIT server-stamped createdAt
-      // that ride_search_screen now writes. The old derivation
-      // (pingExpiresAt - 90000) silently assumed the customer's broadcast
-      // window constant and inherited the customer's clock — if either
-      // moved, every fresh ping's derived age was wrong and real pings
-      // were dropped as "pre-existing". The subtraction is kept only as a
-      // fallback for pings written by an older customer build still in
-      // the wild during rollout.
-      final pingCreatedAt =
-          (pingData['createdAt'] as num?)?.toInt() ?? (pingExpiresAt - 90000);
-      if (pingCreatedAt < listenerAttachedAt - 18000) {
-        _pingLog(
-          'DROPPED $requestId as pre-existing '
-          '(created=$pingCreatedAt, listenerAttached=$listenerAttachedAt)',
-        );
-        return;
-      }
-
-      _pingLog('ACCEPTED for display: $requestId');
-
-      // ── CATEGORY FILTER: Only show rides matching hero's vehicle ──
-      final requestedCategory = (pingData['category'] as String?)?.trim().toLowerCase() ??
-          (pingData['vehicleType'] as String?)?.trim().toLowerCase() ?? '';
-      // Ensure _vehicleType is converted to lowercase for comparison
-      final heroCategory = _vehicleType.trim().toLowerCase();
-
-      // ── SMART MODE: parcel requests are accepted by BOTH parcel and bike
-      // heroes — must mirror the customer-side filter in ride_search_screen,
-      // otherwise bike heroes get pinged for parcels but silently drop them.
-      bool categoryMatch = true;
-      if (requestedCategory.isNotEmpty && heroCategory.isNotEmpty) {
-        if (requestedCategory == 'parcel') {
-          categoryMatch = heroCategory == 'parcel' || heroCategory == 'bike';
-        } else {
-          categoryMatch = heroCategory == requestedCategory;
+        if (_activeRideId.isNotEmpty) {
+          _pingLog('DROPPED: hero already on ride $_activeRideId');
+          return;
         }
-      }
-      if (!categoryMatch) {
-        _pingLog(
-          'DROPPED $requestId on category: requested=$requestedCategory '
-          'hero=$heroCategory',
-        );
-        // Silently remove the ping to clean up RTDB node
-        FirebaseDatabase.instance.ref('hero_pings/${_user!.uid}/$requestId').remove();
-        return;
-      }
+        if (_hasActiveServiceRequest) {
+          _pingLog('DROPPED: hero already on a service request');
+          return;
+        }
+        if (_isShowingRideDialog) {
+          _pingLog('DROPPED: a ride dialog is already showing');
+          return;
+        }
 
-      // Notification: only if global listener hasn't fired yet
-      if (!kIsWeb && !await HeroRideNotificationService.shouldProcessRideNotification(requestId)) {
-        debugPrint('[HeroHomeScreen] Notification already fired by global listener. Showing dialog only.');
-      } else if (!kIsWeb) {
-        try {
-          HeroRideNotificationService.showRideAssigned(
-            rideId: requestId,
-            data: Map<String, dynamic>.from(pingData),
+        final pingData = event.snapshot.value as Map<dynamic, dynamic>?;
+        final requestId = event.snapshot.key ?? '';
+        if (pingData == null || requestId.isEmpty) return;
+
+        _pingLog('ping arrived: $requestId  data=${pingData.keys.toList()}');
+
+        final pingExpiresAt = (pingData['pingExpiresAt'] as num?)?.toInt();
+        if (pingExpiresAt == null) {
+          _pingLog('DROPPED $requestId: no pingExpiresAt field');
+          return;
+        }
+
+        // FIX (Aug 11 2026 — "customer books, hero app just sits there"):
+        // this compared the customer's clock (pingExpiresAt is stamped from
+        // the CUSTOMER's device via DateTime.now()) against the HERO's
+        // clock, then DELETED the ping if it looked expired. Two phones
+        // whose clocks differ by more than the 90s window would therefore
+        // destroy every incoming ping on arrival — silently, with the hero
+        // showing nothing and the customer searching forever. Device clocks
+        // routinely drift, and a browser/PWA has no NTP discipline at all.
+        //
+        // Now corrected by RTDB's own server-time offset (.info/
+        // serverTimeOffset, maintained by the SDK), so both sides measure
+        // against Firebase's clock rather than their own.
+        final nowServer = _serverNowMs();
+        if (nowServer > pingExpiresAt) {
+          final lateBy = nowServer - pingExpiresAt;
+          _pingLog(
+              'EXPIRED $requestId by ${(lateBy / 1000).toStringAsFixed(0)}s');
+          // Only sweep pings that are expired beyond any plausible skew.
+          // Deleting a merely-borderline ping used to destroy the only
+          // evidence that dispatch had happened at all.
+          if (lateBy > const Duration(minutes: 5).inMilliseconds) {
+            FirebaseDatabase.instance
+                .ref('hero_pings/$uid/$requestId')
+                .remove();
+          }
+          return;
+        }
+
+        // ✅ FIX: Ignore pings that existed before this listener attached
+        // Prevents stale pings from re-triggering on app resume.
+        // TASK 2 (Aug 8 2026): was `- 10000`, matching the old sequential
+        // model's 15s-per-hero ping window. Ride pings now use the same
+        // 90s broadcast window as service-request pings (see
+        // _startBroadcastPinging in ride_search_screen.dart) — this MUST
+        // track that window, or every fresh broadcast ping's derived
+        // "created at" lands far in the future and this dedup check goes
+        // silent, letting an already-seen/dismissed ping re-trigger the
+        // Accept dialog on every app resume for the rest of the window.
+        // FIX (Aug 11 2026): prefer the EXPLICIT server-stamped createdAt
+        // that ride_search_screen now writes. The old derivation
+        // (pingExpiresAt - 90000) silently assumed the customer's broadcast
+        // window constant and inherited the customer's clock — if either
+        // moved, every fresh ping's derived age was wrong and real pings
+        // were dropped as "pre-existing". The subtraction is kept only as a
+        // fallback for pings written by an older customer build still in
+        // the wild during rollout.
+        final pingCreatedAt =
+            (pingData['createdAt'] as num?)?.toInt() ?? (pingExpiresAt - 90000);
+        if (pingCreatedAt < listenerAttachedAt - 18000) {
+          _pingLog(
+            'DROPPED $requestId as pre-existing '
+            '(created=$pingCreatedAt, listenerAttached=$listenerAttachedAt)',
           );
-        } catch (e) {
-          debugPrint('[HeroHomeScreen] Ringtone error: $e');
+          return;
         }
-      }
 
-      _showRideRequestDialog(
-          requestId, Map<String, dynamic>.from(pingData),);
-    }, onError: (Object e) {
-      debugPrint('[HeroHomeScreen] RTDB ping listener error: $e');
-    },);
+        _pingLog('ACCEPTED for display: $requestId');
+
+        // ── CATEGORY FILTER: Only show rides matching hero's vehicle ──
+        final requestedCategory =
+            (pingData['category'] as String?)?.trim().toLowerCase() ??
+                (pingData['vehicleType'] as String?)?.trim().toLowerCase() ??
+                '';
+        // Ensure _vehicleType is converted to lowercase for comparison
+        final heroCategory = _vehicleType.trim().toLowerCase();
+
+        // ── SMART MODE: parcel requests are accepted by BOTH parcel and bike
+        // heroes — must mirror the customer-side filter in ride_search_screen,
+        // otherwise bike heroes get pinged for parcels but silently drop them.
+        bool categoryMatch = true;
+        if (requestedCategory.isNotEmpty && heroCategory.isNotEmpty) {
+          if (requestedCategory == 'parcel') {
+            categoryMatch = heroCategory == 'parcel' || heroCategory == 'bike';
+          } else {
+            categoryMatch = heroCategory == requestedCategory;
+          }
+        }
+        if (!categoryMatch) {
+          _pingLog(
+            'DROPPED $requestId on category: requested=$requestedCategory '
+            'hero=$heroCategory',
+          );
+          // Silently remove the ping to clean up RTDB node
+          FirebaseDatabase.instance
+              .ref('hero_pings/${_user!.uid}/$requestId')
+              .remove();
+          return;
+        }
+
+        // Notification: only if global listener hasn't fired yet
+        if (!kIsWeb &&
+            !await HeroRideNotificationService.shouldProcessRideNotification(
+                requestId)) {
+          debugPrint(
+              '[HeroHomeScreen] Notification already fired by global listener. Showing dialog only.');
+        } else if (!kIsWeb) {
+          try {
+            HeroRideNotificationService.showRideAssigned(
+              rideId: requestId,
+              data: Map<String, dynamic>.from(pingData),
+            );
+          } catch (e) {
+            debugPrint('[HeroHomeScreen] Ringtone error: $e');
+          }
+        }
+
+        _showRideRequestDialog(
+          requestId,
+          Map<String, dynamic>.from(pingData),
+        );
+      },
+      onError: (Object e) {
+        debugPrint('[HeroHomeScreen] RTDB ping listener error: $e');
+      },
+    );
   }
 
   // ================================================================
@@ -2702,76 +2737,87 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     if (_servicePingSub != null) {
       return;
     }
-    debugPrint('🔥 [DEBUG] Hero is LISTENING to EXACT PATH: hero_service_pings/$uid');
+    debugPrint(
+        '🔥 [DEBUG] Hero is LISTENING to EXACT PATH: hero_service_pings/$uid');
 
     final listenerAttachedAt = DateTime.now().toUtc().millisecondsSinceEpoch;
 
     _servicePingSub = FirebaseDatabase.instance
         .ref('hero_service_pings/$uid')
         .onChildAdded
-        .listen((event) async {
-      // FIX (same root cause as _listenForHeroPings): removed `!_isOnline`.
-      if (!mounted ||
-          _activeRideId.isNotEmpty ||
-          _hasActiveServiceRequest) {
-        return;
-      }
-      if (_isShowingServiceDialog) return;
-
-      final pingData = event.snapshot.value as Map<dynamic, dynamic>?;
-      final requestId = event.snapshot.key ?? '';
-      if (pingData == null || requestId.isEmpty) return;
-
-      final pingExpiresAt = (pingData['pingExpiresAt'] as num?)?.toInt();
-      if (pingExpiresAt == null) return;
-      if (DateTime.now().toUtc().millisecondsSinceEpoch > pingExpiresAt) {
-        FirebaseDatabase.instance.ref('hero_service_pings/$uid/$requestId').remove();
-        return;
-      }
-
-      // Ignore pings that existed before this listener attached (same
-      // guard as ride pings — prevents stale-ping re-trigger on resume).
-      // 90s broadcast window, same reasoning as the 10s ride window.
-      final pingCreatedAt = pingExpiresAt - kServiceRequestPingExpirySeconds * 1000;
-      if (pingCreatedAt < listenerAttachedAt - 90000) {
-        debugPrint('[HeroHomeScreen] Ignoring pre-existing service ping: $requestId');
-        return;
-      }
-
-      if (_shownServicePingIds.contains(requestId)) return;
-      _shownServicePingIds.add(requestId);
-
-      debugPrint('[HeroHomeScreen] RTDB service ping received: $requestId');
-
-      if (!kIsWeb && !await HeroRideNotificationService.shouldProcessRideNotification(requestId)) {
-        debugPrint('[HeroHomeScreen] Notification already fired by global listener. Showing dialog only.');
-      } else if (!kIsWeb) {
-        try {
-          HeroRideNotificationService.showRideAssigned(
-            rideId: requestId,
-            data: Map<String, dynamic>.from(pingData),
-            pushType: 'service_request',
-            title: 'New Service Request',
-            channelDescription:
-                'Lock-screen ride and service-request alerts with ACCEPT action and ringtone.',
-            ticker: 'New service request assigned',
-            emptyBodyFallback: 'Tap ACCEPT to open the request.',
-          );
-        } catch (e) {
-          debugPrint('[HeroHomeScreen] Ringtone error: $e');
+        .listen(
+      (event) async {
+        // FIX (same root cause as _listenForHeroPings): removed `!_isOnline`.
+        if (!mounted || _activeRideId.isNotEmpty || _hasActiveServiceRequest) {
+          return;
         }
-      }
+        if (_isShowingServiceDialog) return;
 
-      _showServiceRequestDialog(requestId, Map<String, dynamic>.from(pingData));
-    }, onError: (Object e) {
-      debugPrint('[HeroHomeScreen] RTDB service ping listener error: $e');
-    },);
+        final pingData = event.snapshot.value as Map<dynamic, dynamic>?;
+        final requestId = event.snapshot.key ?? '';
+        if (pingData == null || requestId.isEmpty) return;
+
+        final pingExpiresAt = (pingData['pingExpiresAt'] as num?)?.toInt();
+        if (pingExpiresAt == null) return;
+        if (DateTime.now().toUtc().millisecondsSinceEpoch > pingExpiresAt) {
+          FirebaseDatabase.instance
+              .ref('hero_service_pings/$uid/$requestId')
+              .remove();
+          return;
+        }
+
+        // Ignore pings that existed before this listener attached (same
+        // guard as ride pings — prevents stale-ping re-trigger on resume).
+        // 90s broadcast window, same reasoning as the 10s ride window.
+        final pingCreatedAt =
+            pingExpiresAt - kServiceRequestPingExpirySeconds * 1000;
+        if (pingCreatedAt < listenerAttachedAt - 90000) {
+          debugPrint(
+              '[HeroHomeScreen] Ignoring pre-existing service ping: $requestId');
+          return;
+        }
+
+        if (_shownServicePingIds.contains(requestId)) return;
+        _shownServicePingIds.add(requestId);
+
+        debugPrint('[HeroHomeScreen] RTDB service ping received: $requestId');
+
+        if (!kIsWeb &&
+            !await HeroRideNotificationService.shouldProcessRideNotification(
+                requestId)) {
+          debugPrint(
+              '[HeroHomeScreen] Notification already fired by global listener. Showing dialog only.');
+        } else if (!kIsWeb) {
+          try {
+            HeroRideNotificationService.showRideAssigned(
+              rideId: requestId,
+              data: Map<String, dynamic>.from(pingData),
+              pushType: 'service_request',
+              title: 'New Service Request',
+              channelDescription:
+                  'Lock-screen ride and service-request alerts with ACCEPT action and ringtone.',
+              ticker: 'New service request assigned',
+              emptyBodyFallback: 'Tap ACCEPT to open the request.',
+            );
+          } catch (e) {
+            debugPrint('[HeroHomeScreen] Ringtone error: $e');
+          }
+        }
+
+        _showServiceRequestDialog(
+            requestId, Map<String, dynamic>.from(pingData));
+      },
+      onError: (Object e) {
+        debugPrint('[HeroHomeScreen] RTDB service ping listener error: $e');
+      },
+    );
   }
 
   void _showServiceRequestDialog(String requestId, Map<String, dynamic> data) {
     if (!mounted) return;
     if (_isShowingServiceDialog) {
-      debugPrint('[HeroHomeScreen] Service dialog already open — skipping $requestId');
+      debugPrint(
+          '[HeroHomeScreen] Service dialog already open — skipping $requestId');
       return;
     }
     setState(() => _isShowingServiceDialog = true);
@@ -2790,11 +2836,13 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     });
   }
 
-  void _doShowServiceDialog(String requestId, Map<String, dynamic> data, [int attempt = 0]) {
+  void _doShowServiceDialog(String requestId, Map<String, dynamic> data,
+      [int attempt = 0]) {
     final dialogContext = navigatorKey.currentContext;
     if (dialogContext == null) {
       if (attempt >= 2) {
-        debugPrint('[HeroHomeScreen] dialogContext null after 2 retries — giving up');
+        debugPrint(
+            '[HeroHomeScreen] dialogContext null after 2 retries — giving up');
         if (mounted) setState(() => _isShowingServiceDialog = false);
         return;
       }
@@ -2807,7 +2855,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
 
     final requestType = data['requestType'] as String? ?? 'hero_booking';
     final customerName = data['customerName'] as String? ?? 'Customer';
-    final details = (data['details'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
+    final details = (data['details'] as Map?)?.cast<String, dynamic>() ??
+        <String, dynamic>{};
     final summary = _serviceRequestSummary(requestType, details);
 
     // Hygiene: clear any earlier quiet background notification for this
@@ -2847,8 +2896,9 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           Navigator.of(popContext).pop();
           ScaffoldMessenger.of(popContext).showSnackBar(
             const SnackBar(
-                content: Text('This request was already taken by another hero.'),
-                backgroundColor: Colors.grey,),
+              content: Text('This request was already taken by another hero.'),
+              backgroundColor: Colors.grey,
+            ),
           );
         }
       }
@@ -2862,123 +2912,141 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     // session. Wrapped defensively for the same reason, applying the
     // "unified fix across all 4 request types" requirement.
     try {
-    showDialog<void>(
-      context: dialogContext,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(_serviceRequestTitle(requestType), style: GoogleFonts.outfit(fontWeight: FontWeight.w800)),
-        content: SingleChildScrollView(
-          child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('From: $customerName', style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Text(summary, style: const TextStyle(color: Colors.black54)),
-            // UNIFIED POPUP SPEC (Aug 8 2026): grocery/food/hero-booking
-            // requests DO capture pinned pickup/delivery locations at
-            // creation time (grocery_order_screen.dart's
-            // LocationCaptureField, custom_food_order_screen.dart's shop +
-            // delivery picker, hero_booking_screen.dart's from/to picker)
-            // and that data already reaches this dialog intact inside
-            // `details` (service_request_service.dart's
-            // createServiceRequest/_broadcastToEligibleHeroes writes the
-            // whole `details` map verbatim into the RTDB ping). The gap
-            // was purely that this dialog never rendered it — fixed by
-            // _serviceRequestLocationLines() below, styled to match the
-            // taxi dialog's pink PICKUP/DROP rows for a consistent look.
-            for (final line in _serviceRequestLocationLines(requestType, details)) ...[
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1F8),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0x33FF4FA3)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(line.emoji, style: const TextStyle(fontSize: 16)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(line.label,
-                              style: const TextStyle(
+      showDialog<void>(
+        context: dialogContext,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(_serviceRequestTitle(requestType),
+              style: GoogleFonts.outfit(fontWeight: FontWeight.w800)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('From: $customerName',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Text(summary, style: const TextStyle(color: Colors.black54)),
+                // UNIFIED POPUP SPEC (Aug 8 2026): grocery/food/hero-booking
+                // requests DO capture pinned pickup/delivery locations at
+                // creation time (grocery_order_screen.dart's
+                // LocationCaptureField, custom_food_order_screen.dart's shop +
+                // delivery picker, hero_booking_screen.dart's from/to picker)
+                // and that data already reaches this dialog intact inside
+                // `details` (service_request_service.dart's
+                // createServiceRequest/_broadcastToEligibleHeroes writes the
+                // whole `details` map verbatim into the RTDB ping). The gap
+                // was purely that this dialog never rendered it — fixed by
+                // _serviceRequestLocationLines() below, styled to match the
+                // taxi dialog's pink PICKUP/DROP rows for a consistent look.
+                for (final line
+                    in _serviceRequestLocationLines(requestType, details)) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF1F8),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0x33FF4FA3)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(line.emoji, style: const TextStyle(fontSize: 16)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                line.label,
+                                style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF8F5A78),),),
-                          Text(line.value,
-                              style: const TextStyle(
+                                  color: Color(0xFF8F5A78),
+                                ),
+                              ),
+                              Text(
+                                line.value,
+                                style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.black87,),),
-                        ],
-                      ),
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            ],
-            // NEW (per Nizam's "screenshot the DMart cart, hero fulfills
-            // manually" workflow — details['listImageUrls']/'listImageUrl'
-            // written by grocery_order_screen.dart): the hero must
-            // actually SEE these screenshots to fulfill the order, not
-            // just a "photo attached" text badge, which is all this
-            // dialog showed before.
-            if (requestType == 'grocery_order' && orderPhotoUrlsFromDetails(details).isNotEmpty) ...[
-              const SizedBox(height: 10),
-              OrderPhotoGallery(
-                imageUrls: orderPhotoUrlsFromDetails(details),
-                label: 'Cart screenshots',
-              ),
-            ],
+                  ),
+                ],
+                // NEW (per Nizam's "screenshot the DMart cart, hero fulfills
+                // manually" workflow — details['listImageUrls']/'listImageUrl'
+                // written by grocery_order_screen.dart): the hero must
+                // actually SEE these screenshots to fulfill the order, not
+                // just a "photo attached" text badge, which is all this
+                // dialog showed before.
+                if (requestType == 'grocery_order' &&
+                    orderPhotoUrlsFromDetails(details).isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  OrderPhotoGallery(
+                    imageUrls: orderPhotoUrlsFromDetails(details),
+                    label: 'Cart screenshots',
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                // MINIMIZE (Aug 8 2026 unified-popup spec): same contract
+                // as the taxi dialog's MINIMIZE — just closes the dialog,
+                // does NOT remove the hero_service_pings node, so the
+                // request stays valid for the rest of its broadcast window.
+                Navigator.pop(ctx);
+              },
+              child:
+                  const Text('Minimize', style: TextStyle(color: Colors.grey)),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _rejectServiceRequest(requestId);
+              },
+              child: const Text('Reject',
+                  style: TextStyle(color: Color(0xFFFF5252))),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF4FA3)),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _acceptServiceRequest(requestId, data);
+              },
+              child: const Text('ACCEPT',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
           ],
-          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              // MINIMIZE (Aug 8 2026 unified-popup spec): same contract
-              // as the taxi dialog's MINIMIZE — just closes the dialog,
-              // does NOT remove the hero_service_pings node, so the
-              // request stays valid for the rest of its broadcast window.
-              Navigator.pop(ctx);
-            },
-            child: const Text('Minimize', style: TextStyle(color: Colors.grey)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _rejectServiceRequest(requestId);
-            },
-            child: const Text('Reject', style: TextStyle(color: Color(0xFFFF5252))),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4FA3)),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _acceptServiceRequest(requestId, data);
-            },
-            child: const Text('ACCEPT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    ).then((_) {
-      staleSub?.cancel();
-      if (mounted) setState(() => _isShowingServiceDialog = false);
-    }).catchError((Object e, StackTrace st) {
-      debugPrint('[HeroHomeScreen] Service dialog showDialog() future error: $e\n$st');
-      staleSub?.cancel();
-      if (mounted) setState(() => _isShowingServiceDialog = false);
-    });
+      ).then((_) {
+        staleSub?.cancel();
+        if (mounted) setState(() => _isShowingServiceDialog = false);
+      }).catchError((Object e, StackTrace st) {
+        debugPrint(
+            '[HeroHomeScreen] Service dialog showDialog() future error: $e\n$st');
+        staleSub?.cancel();
+        if (mounted) setState(() => _isShowingServiceDialog = false);
+      });
     } catch (e, st) {
-      debugPrint('[HeroHomeScreen] Service dialog showDialog() threw synchronously: $e\n$st');
+      debugPrint(
+          '[HeroHomeScreen] Service dialog showDialog() threw synchronously: $e\n$st');
       staleSub.cancel();
       if (mounted) setState(() => _isShowingServiceDialog = false);
       return;
@@ -2986,7 +3054,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     // Belt-and-braces safety net — same rationale as the taxi dialog's.
     Future.delayed(const Duration(seconds: 20), () {
       if (mounted && _isShowingServiceDialog) {
-        debugPrint('[HeroHomeScreen] Safety-net: force-clearing stuck _isShowingServiceDialog');
+        debugPrint(
+            '[HeroHomeScreen] Safety-net: force-clearing stuck _isShowingServiceDialog');
         setState(() => _isShowingServiceDialog = false);
       }
     });
@@ -3025,7 +3094,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     switch (requestType) {
       case 'hero_booking':
         final itemsSummary = _itemsListSummary(details);
-        if (itemsSummary != null && itemsSummary.isNotEmpty) return itemsSummary;
+        if (itemsSummary != null && itemsSummary.isNotEmpty)
+          return itemsSummary;
         return (details['taskDescription'] as String?) ?? '';
       case 'custom_order':
         return (details['orderDescription'] as String?) ?? '';
@@ -3035,14 +3105,19 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
             ? itemsSummary
             : (details['items'] as String?) ?? '';
         final pref = (details['restaurantOrPreference'] as String?) ?? '';
-        return [if (pref.isNotEmpty) 'From: $pref', if (items.isNotEmpty) items].join('\n');
+        return [if (pref.isNotEmpty) 'From: $pref', if (items.isNotEmpty) items]
+            .join('\n');
       case 'grocery_order':
         final itemsSummary = _itemsListSummary(details);
         final text = (itemsSummary != null && itemsSummary.isNotEmpty)
             ? itemsSummary
             : (details['listText'] as String?) ?? '';
-        final hasImage = (details['listImageUrl'] as String?)?.isNotEmpty ?? false;
-        return [if (text.isNotEmpty) text, if (hasImage) '📷 Photo list attached'].join('\n');
+        final hasImage =
+            (details['listImageUrl'] as String?)?.isNotEmpty ?? false;
+        return [
+          if (text.isNotEmpty) text,
+          if (hasImage) '📷 Photo list attached'
+        ].join('\n');
       default:
         return '';
     }
@@ -3057,7 +3132,9 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
   // (e.g. plain 'custom_order') or the customer's picker didn't
   // capture anything for this particular request.
   List<_ServiceRequestLocationLine> _serviceRequestLocationLines(
-      String requestType, Map details,) {
+    String requestType,
+    Map details,
+  ) {
     String? s(String key) {
       final v = details[key];
       if (v is String && v.trim().isNotEmpty) return v.trim();
@@ -3075,8 +3152,10 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
         final shop = s('shopAddress');
         final delivery = s('deliveryAddress');
         return [
-          if (shop != null) _ServiceRequestLocationLine('🟢', 'PICKUP (SHOP)', shop),
-          if (delivery != null) _ServiceRequestLocationLine('🔴', 'DELIVER TO', delivery),
+          if (shop != null)
+            _ServiceRequestLocationLine('🟢', 'PICKUP (SHOP)', shop),
+          if (delivery != null)
+            _ServiceRequestLocationLine('🔴', 'DELIVER TO', delivery),
         ];
       case 'hero_booking':
         final from = s('fromLocation');
@@ -3090,7 +3169,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     }
   }
 
-  Future<void> _acceptServiceRequest(String requestId, Map<String, dynamic> data) async {
+  Future<void> _acceptServiceRequest(
+      String requestId, Map<String, dynamic> data) async {
     if (_user == null) return;
 
     // Same clock-skew-tolerant expiry buffer as _acceptRide — reject
@@ -3113,12 +3193,16 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
         heroPhone: resolvedHeroPhone,
       );
       if (!won) {
-        debugPrint('[HeroHomeScreen] Service request already accepted by another hero — aborting');
+        debugPrint(
+            '[HeroHomeScreen] Service request already accepted by another hero — aborting');
         return;
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Request accepted! Check "My Requests" to update status.'), backgroundColor: Color(0xFF00C853)),
+          const SnackBar(
+              content: Text(
+                  'Request accepted! Check "My Requests" to update status.'),
+              backgroundColor: Color(0xFF00C853)),
         );
       }
     } catch (e) {
@@ -3130,7 +3214,9 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     final uid = _user?.uid;
     if (uid == null) return;
     try {
-      await FirebaseDatabase.instance.ref('hero_service_pings/$uid/$requestId').remove();
+      await FirebaseDatabase.instance
+          .ref('hero_service_pings/$uid/$requestId')
+          .remove();
     } catch (e) {
       debugPrint('[HeroHomeScreen] rejectServiceRequest error: $e');
     }
@@ -3191,7 +3277,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
             if (thirdCtx != null) {
               _showDialogNow(thirdCtx, rideId, rideData);
             } else {
-              debugPrint('[HeroHomeScreen] dialogContext null after 2 retries — giving up');
+              debugPrint(
+                  '[HeroHomeScreen] dialogContext null after 2 retries — giving up');
               setState(() => _isShowingRideDialog = false);
             }
           });
@@ -3203,7 +3290,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     _showDialogNow(dialogContext, rideId, rideData);
   }
 
-  void _showDialogNow(BuildContext dialogContext, String rideId, Map<String, dynamic> rideData) {
+  void _showDialogNow(BuildContext dialogContext, String rideId,
+      Map<String, dynamic> rideData) {
     // Force-stop any sound left over from the earlier quiet background
     // notification, and cancel that notification, right as the in-app
     // dialog is about to take over — regardless of whether this dialog
@@ -3231,15 +3319,20 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           .onValue
           .listen((event) {
         final status = event.snapshot.value as String?;
-        if ((status == 'accepted' || status == 'cancelled' || status == 'timeout') &&
+        if ((status == 'accepted' ||
+                status == 'cancelled' ||
+                status == 'timeout') &&
             _isShowingRideDialog) {
-          debugPrint('[HeroHomeScreen] Ride $rideId taken/closed elsewhere ($status) — auto-dismissing open dialog');
+          debugPrint(
+              '[HeroHomeScreen] Ride $rideId taken/closed elsewhere ($status) — auto-dismissing open dialog');
           if (Navigator.of(dialogContext).canPop()) {
             Navigator.of(dialogContext).pop();
           }
           if (mounted) {
             ScaffoldMessenger.of(dialogContext).showSnackBar(
-              const SnackBar(content: Text('This ride was already accepted by another hero.')),
+              const SnackBar(
+                  content:
+                      Text('This ride was already accepted by another hero.')),
             );
           }
         }
@@ -3302,7 +3395,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     // silently missing every future ride for the rest of the session.
     Future.delayed(const Duration(seconds: 20), () {
       if (mounted && _isShowingRideDialog) {
-        debugPrint('[HeroHomeScreen] Safety-net: force-clearing stuck _isShowingRideDialog');
+        debugPrint(
+            '[HeroHomeScreen] Safety-net: force-clearing stuck _isShowingRideDialog');
         setState(() => _isShowingRideDialog = false);
       }
     });
@@ -3334,8 +3428,10 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
 
   // Accept a ride from Firestore — DISPATCH v2.0
   Future<void> _acceptRide(
-      String requestId, Map<String, dynamic> pingData,
-      {BuildContext? dialogContext,}) async {
+    String requestId,
+    Map<String, dynamic> pingData, {
+    BuildContext? dialogContext,
+  }) async {
     if (_user == null) return;
     setState(() => _accepting = true);
     debugPrint('[HeroHomeScreen] Accepting ride via RTDB: $requestId');
@@ -3362,7 +3458,7 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
       // ── P0 FIX 1: Clock-skew-tolerant expiry check (5s buffer) ──
       final pingExpiresAt = (pingData['pingExpiresAt'] as num?)?.toInt() ?? 0;
       final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
-      
+
       // 🚀 FIX: Only enforce expiry check if pingExpiresAt was explicitly provided (>0)
       if (pingExpiresAt > 0 && nowMs > pingExpiresAt + 5000) {
         // 5-second tolerance for device clock skew
@@ -3393,8 +3489,11 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
         debugPrint('🔍 [DEBUG] Current DB Status is: "$status"');
 
         // BLACKLIST APPROACH: Only abort if explicitly taken by another hero or cancelled
-        if (status == 'accepted' || status == 'cancelled' || status == 'timeout') {
-          debugPrint('❌ [TRANSACTION ABORTED] Ride already taken/dead. Status: $status');
+        if (status == 'accepted' ||
+            status == 'cancelled' ||
+            status == 'timeout') {
+          debugPrint(
+              '❌ [TRANSACTION ABORTED] Ride already taken/dead. Status: $status');
           return rtdb.Transaction.abort();
         }
 
@@ -3411,7 +3510,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
 
       if (!transResult.committed) {
         // Another hero accepted first — abort silently
-        debugPrint('[HeroHomeScreen] Ride already accepted by another hero — aborting');
+        debugPrint(
+            '[HeroHomeScreen] Ride already accepted by another hero — aborting');
         await FirebaseDatabase.instance
             .ref('hero_pings/$uid/$requestId')
             .remove();
@@ -3510,7 +3610,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           status: 'accepted',
           heroId: uid,
         );
-        debugPrint('✅ [RIDE ACCEPTED] firestoreDocId confirmed: $firestoreDocId');
+        debugPrint(
+            '✅ [RIDE ACCEPTED] firestoreDocId confirmed: $firestoreDocId');
         // Pop the ACCEPT dialog's own route BEFORE pushing the ride
         // screen. Previously the dialog popped itself (via its own
         // ambient `context`) only after awaiting this whole method —
@@ -3537,18 +3638,23 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
             Navigator.pop(dialogContext);
             debugPrint('🔍 [DIALOG-POP-CHECK] branch=popped (no exception)');
           } catch (e, st) {
-            debugPrint('❌ [DIALOG-POP-ERROR] Navigator.pop(dialogContext) threw: $e\n$st');
+            debugPrint(
+                '❌ [DIALOG-POP-ERROR] Navigator.pop(dialogContext) threw: $e\n$st');
           }
         } else {
-          debugPrint('🔍 [DIALOG-POP-CHECK] branch=skipped (null or unmounted)');
+          debugPrint(
+              '🔍 [DIALOG-POP-CHECK] branch=skipped (null or unmounted)');
         }
-        debugPrint('🔍 [DIALOG-POP-CHECK] about to call Navigator.push for CaptainRideScreen');
+        debugPrint(
+            '🔍 [DIALOG-POP-CHECK] about to call Navigator.push for CaptainRideScreen');
         mark('STEP-5 reached Navigator.push (UI transition starts here)');
         Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-                builder: (_) =>
-                    CaptainRideScreen(ride: rideModel, rideDocId: firestoreDocId),),);
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                CaptainRideScreen(ride: rideModel, rideDocId: firestoreDocId),
+          ),
+        );
       }
     } catch (e) {
       debugPrint('[HeroHomeScreen] Accept ride error: $e');
@@ -3591,7 +3697,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
         'durationMinutes': durationMinutes,
       });
     } catch (e) {
-      debugPrint('[HeroHomeScreen] hero_sessions log write failed (non-fatal): $e');
+      debugPrint(
+          '[HeroHomeScreen] hero_sessions log write failed (non-fatal): $e');
     }
   }
 
@@ -3640,7 +3747,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     final heroEarning = fare;
     final estimatedCommission = fare <= 0
         ? 0.0
-        : (fare * HeroWalletService.usageFeeRate > HeroWalletService.usageFeeMinimum
+        : (fare * HeroWalletService.usageFeeRate >
+                HeroWalletService.usageFeeMinimum
             ? fare * HeroWalletService.usageFeeRate
             : HeroWalletService.usageFeeMinimum);
 
@@ -3755,9 +3863,11 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
     _heroPingSub?.cancel();
     _heroPingSub = null;
     _stopServicePingListening();
-    _locationSubscription = LocationService().getLocationStream(
+    _locationSubscription = LocationService()
+        .getLocationStream(
       highAccuracy: true, // active ride — full navigation accuracy
-    ).listen(
+    )
+        .listen(
       (position) {
         _latestPosition = position;
         _animateHeroMarkerTo(position);
@@ -3958,16 +4068,27 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
         // now lives (unchanged logic, just moved off the main page).
         return Column(
           children: visibleRequests.map((request) {
-            final customerName = request.customerName.isNotEmpty ? request.customerName : 'Customer';
-            final requestType = request.requestType.isNotEmpty ? request.requestType : 'hero_booking';
-            final status = request.status.isNotEmpty ? request.status : 'hero_assigned';
+            final customerName = request.customerName.isNotEmpty
+                ? request.customerName
+                : 'Customer';
+            final requestType = request.requestType.isNotEmpty
+                ? request.requestType
+                : 'hero_booking';
+            final status =
+                request.status.isNotEmpty ? request.status : 'hero_assigned';
             return Container(
               margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFFF4FA3).withValues(alpha: 0.2)),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3))],
+                border: Border.all(
+                    color: const Color(0xFFFF4FA3).withValues(alpha: 0.2)),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3))
+                ],
               ),
               child: Material(
                 color: Colors.transparent,
@@ -3976,7 +4097,9 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                   borderRadius: BorderRadius.circular(16),
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => HeroTaskDetailScreen(requestId: request.requestId)),
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            HeroTaskDetailScreen(requestId: request.requestId)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
@@ -3988,19 +4111,31 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                             children: [
                               Text(
                                 requestType.replaceAll('_', ' '),
-                                style: GoogleFonts.outfit(fontWeight: FontWeight.w800, fontSize: 13),
+                                style: GoogleFonts.outfit(
+                                    fontWeight: FontWeight.w800, fontSize: 13),
                               ),
-                              Text('For $customerName', style: const TextStyle(color: Colors.black54, fontSize: 11)),
+                              Text('For $customerName',
+                                  style: const TextStyle(
+                                      color: Colors.black54, fontSize: 11)),
                             ],
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: const Color(0xFFFF4FA3).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                          child: Text(status.replaceAll('_', ' '), style: const TextStyle(color: Color(0xFFFF4FA3), fontSize: 10, fontWeight: FontWeight.w700)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                              color: const Color(0xFFFF4FA3)
+                                  .withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8)),
+                          child: Text(status.replaceAll('_', ' '),
+                              style: const TextStyle(
+                                  color: Color(0xFFFF4FA3),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700)),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(Icons.chevron_right_rounded, color: Colors.black38),
+                        const Icon(Icons.chevron_right_rounded,
+                            color: Colors.black38),
                       ],
                     ),
                   ),
@@ -4117,7 +4252,9 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           }
         }
 
-        if (nearestMeters == null || nearestData == null || nearestDocId == null) {
+        if (nearestMeters == null ||
+            nearestData == null ||
+            nearestDocId == null) {
           return const SizedBox.shrink();
         }
 
@@ -4126,12 +4263,12 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
         final location = nearestData['location'] as GeoPoint;
         final status =
             nearestData['status'] as String? ?? SosAlertStatus.active;
-        final isMine =
-            status == SosAlertStatus.claimed &&
-                nearestData['claimedByHeroId'] == myUid;
+        final isMine = status == SosAlertStatus.claimed &&
+            nearestData['claimedByHeroId'] == myUid;
         final customerName = (nearestData['userName'] as String?)?.trim();
         final customerPhone = (nearestData['userPhone'] as String?)?.trim();
-        final escalatedCount = (nearestData['escalatedCount'] as num?)?.toInt() ?? 0;
+        final escalatedCount =
+            (nearestData['escalatedCount'] as num?)?.toInt() ?? 0;
 
         return Positioned.fill(
           child: ColoredBox(
@@ -4149,9 +4286,7 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      isMine
-                          ? "YOU'RE RESPONDING"
-                          : 'EMERGENCY SOS NEARBY!',
+                      isMine ? "YOU'RE RESPONDING" : 'EMERGENCY SOS NEARBY!',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.outfit(
                         color: Colors.white,
@@ -4200,7 +4335,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                       // committed to this one by claiming it, so the
                       // only ways out are actually resolving it.
                       FilledButton.icon(
-                        onPressed: (customerPhone == null || customerPhone.isEmpty)
+                        onPressed: (customerPhone == null ||
+                                customerPhone.isEmpty)
                             ? null
                             : () => unawaited(_callSosCustomer(customerPhone)),
                         icon: const Icon(Icons.call_rounded),
@@ -4226,7 +4362,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                       OutlinedButton.icon(
                         onPressed: () =>
                             unawaited(_navigateToSosLocation(location)),
-                        icon: const Icon(Icons.navigation_rounded, color: Colors.white),
+                        icon: const Icon(Icons.navigation_rounded,
+                            color: Colors.white),
                         label: const Text('Navigate there'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white,
@@ -4254,16 +4391,19 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                             child: OutlinedButton(
                               onPressed: _sosActionBusy
                                   ? null
-                                  : () => unawaited(_resolveSosNoProblem(alertId)),
+                                  : () =>
+                                      unawaited(_resolveSosNoProblem(alertId)),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: Colors.white,
                                 side: const BorderSide(color: Colors.white54),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
                               ),
                               child: Text(
                                 'No problem —\nclose',
                                 textAlign: TextAlign.center,
-                                style: GoogleFonts.outfit(fontWeight: FontWeight.w800),
+                                style: GoogleFonts.outfit(
+                                    fontWeight: FontWeight.w800),
                               ),
                             ),
                           ),
@@ -4272,16 +4412,19 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                             child: FilledButton(
                               onPressed: _sosActionBusy
                                   ? null
-                                  : () => unawaited(_escalateSosNoAnswer(alertId)),
+                                  : () =>
+                                      unawaited(_escalateSosNoAnswer(alertId)),
                               style: FilledButton.styleFrom(
                                 backgroundColor: Colors.white,
                                 foregroundColor: const Color(0xFFB00020),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
                               ),
                               child: Text(
                                 'No answer —\nnotify others',
                                 textAlign: TextAlign.center,
-                                style: GoogleFonts.outfit(fontWeight: FontWeight.w800),
+                                style: GoogleFonts.outfit(
+                                    fontWeight: FontWeight.w800),
                               ),
                             ),
                           ),
@@ -4607,7 +4750,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-              'SOS sent! NJ Tech team and nearby customers have been alerted.',),
+            'SOS sent! NJ Tech team and nearby customers have been alerted.',
+          ),
           backgroundColor: Color(0xFF00C853),
           behavior: SnackBarBehavior.floating,
         ),
@@ -4633,8 +4777,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
       return const [];
     }
     return [
-      const MapCircle(
-        center: _erodeBusStandCenter,
+      MapCircle(
+        center: _heroCityCenter,
         radiusMeters: _serviceZoneRadiusMeters,
         fillColor: Colors.transparent, // FIX T1: transparent fill
         borderColor: _njPink, // FIX T1: pink stroke
@@ -4646,13 +4790,20 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
   void _toggleServiceZone() {
     setState(() => _showServiceZone = !_showServiceZone);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Current Service Limit: 5km from Erode Bus Stand'),
+      SnackBar(
+        content: Text(
+          'Current Service Limit: 5km from ${cityLabelFor(_heroCity)}',
+        ),
         backgroundColor: _red,
         behavior: SnackBarBehavior.floating,
         duration: Duration(seconds: 3),
       ),
     );
+  }
+
+  LatLng get _heroCityCenter {
+    final coordinates = cityCenterCoordinates(_heroCity);
+    return LatLng(coordinates.$1, coordinates.$2);
   }
 
   Widget _buildServiceZoneMapCard() {
@@ -4677,8 +4828,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
           children: [
             // FIX T1: Direct OSM map — bypasses OLA API error entirely
             FlutterMap(
-              options: const MapOptions(
-                initialCenter: _erodeBusStandCenter,
+              options: MapOptions(
+                initialCenter: _heroCityCenter,
                 initialZoom: 12.2,
                 minZoom: 10,
                 maxZoom: 18,
@@ -4693,10 +4844,10 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                   // cached_tile_provider.dart.
                   tileProvider: CachedTileProvider(),
                 ),
-                const CircleLayer(
+                CircleLayer(
                   circles: [
                     CircleMarker(
-                      point: _erodeBusStandCenter,
+                      point: _heroCityCenter,
                       radius: _serviceZoneRadiusMeters,
                       useRadiusInMeter: true,
                       // T1: NJ Pink fill + border — was transparent/orange
@@ -4706,10 +4857,10 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                     ),
                   ],
                 ),
-                const MarkerLayer(
+                MarkerLayer(
                   markers: [
                     Marker(
-                      point: _erodeBusStandCenter,
+                      point: _heroCityCenter,
                       width: 36,
                       height: 36,
                       child: Icon(
@@ -5220,7 +5371,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                   // FIX-B1: Use the cached stream object. Passing the same
                   // Stream instance on every build() means StreamBuilder never
                   // resets to ConnectionState.waiting on GPS-tick setStates.
-                  stream: const Stream<QuerySnapshot<Map<String, dynamic>>>.empty(),
+                  stream:
+                      const Stream<QuerySnapshot<Map<String, dynamic>>>.empty(),
                   builder: (context, snap) {
                     // T2 FIX: The full-screen HeroPremiumLoader was blocking
                     // the ride list even when rides were available.
@@ -5232,15 +5384,19 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                       Future.delayed(const Duration(seconds: 4), () {
                         if (!mounted || !_isOnline) return;
                         debugPrint(
-                            '[HeroHomeScreen] Stream error — auto-retrying: ${snap.error}',);
+                          '[HeroHomeScreen] Stream error — auto-retrying: ${snap.error}',
+                        );
                         setState(() {});
                       });
                       return const Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.wifi_off_rounded,
-                                color: _red, size: 32,),
+                            Icon(
+                              Icons.wifi_off_rounded,
+                              color: _red,
+                              size: 32,
+                            ),
                             SizedBox(height: 8),
                             Text(
                               'Connection error — retrying...',
@@ -5267,12 +5423,14 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                               children: [
                                 // Base layer: Map showing the service zone
                                 FlutterMap(
-                                  options: const MapOptions(
-                                    initialCenter: _erodeBusStandCenter,
+                                  options: MapOptions(
+                                    initialCenter: _heroCityCenter,
+                                    initialZoom: 12.2,
                                     minZoom: 10,
                                     maxZoom: 18,
                                     interactionOptions: InteractionOptions(
-                                        flags: InteractiveFlag.none,),
+                                      flags: InteractiveFlag.none,
+                                    ),
                                   ),
                                   children: [
                                     TileLayer(
@@ -5284,23 +5442,26 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                                       // — see cached_tile_provider.dart.
                                       tileProvider: CachedTileProvider(),
                                     ),
-                                    const CircleLayer(circles: [
-                                      CircleMarker(
-                                        point: _erodeBusStandCenter,
-                                        radius: 5000,
-                                        useRadiusInMeter: true,
-                                        color: Color(0x08FF4FA3),
-                                        borderColor: Color(0x40FF4FA3),
-                                        borderStrokeWidth: 2,
-                                      ),
-                                    ],),
+                                    CircleLayer(
+                                      circles: [
+                                        CircleMarker(
+                                          point: _heroCityCenter,
+                                          radius: 5000,
+                                          useRadiusInMeter: true,
+                                          color: Color(0x08FF4FA3),
+                                          borderColor: Color(0x40FF4FA3),
+                                          borderStrokeWidth: 2,
+                                        ),
+                                      ],
+                                    ),
                                   ],
                                 ),
                                 // Radar animation calibrated to match service zone circle
                                 Positioned.fill(
                                   child: LayoutBuilder(
                                     builder: (_, constraints) {
-                                      final rawDiameter = constraints.maxWidth < constraints.maxHeight
+                                      final rawDiameter = constraints.maxWidth <
+                                              constraints.maxHeight
                                           ? constraints.maxWidth
                                           : constraints.maxHeight;
                                       // FIX (Aug 31 2026 — "hero main
@@ -5328,13 +5489,15 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
                                       // glitch. A floor identical in
                                       // spirit to the one on the
                                       // registration screen closes it.
-                                      final diameter =
-                                          rawDiameter < 40.0 ? 40.0 : rawDiameter;
+                                      final diameter = rawDiameter < 40.0
+                                          ? 40.0
+                                          : rawDiameter;
                                       return Center(
                                         child: SizedBox(
                                           width: diameter,
                                           height: diameter,
-                                          child: _HeroRadarVisual(size: diameter),
+                                          child:
+                                              _HeroRadarVisual(size: diameter),
                                         ),
                                       );
                                     },
@@ -6086,7 +6249,8 @@ class _HeroHomeScreenState extends State<HeroHomeScreen>
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: _muted.withValues(alpha: 0.10),
-                border: Border.all(color: _muted.withValues(alpha: 0.28), width: 2),
+                border:
+                    Border.all(color: _muted.withValues(alpha: 0.28), width: 2),
               ),
               child: const Icon(
                 Icons.wifi_tethering_off_rounded,
@@ -6180,14 +6344,20 @@ class HeroTaskDetailScreen extends StatelessWidget {
         backgroundColor: const Color(0xFFFFFBFE),
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.black87),
-        title: const Text('Task', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w800)),
+        title: const Text('Task',
+            style:
+                TextStyle(color: Colors.black87, fontWeight: FontWeight.w800)),
         centerTitle: true,
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance.collection('service_requests').doc(requestId).trackedSnapshots(),
+        stream: FirebaseFirestore.instance
+            .collection('service_requests')
+            .doc(requestId)
+            .trackedSnapshots(),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: Color(0xFFFF4FA3)));
+            return const Center(
+                child: CircularProgressIndicator(color: Color(0xFFFF4FA3)));
           }
           final doc = snapshot.data!;
           if (!doc.exists) {
@@ -6207,8 +6377,10 @@ class HeroTaskDetailScreen extends StatelessWidget {
           // the model already centralizes the root-vs-details lookup
           // for, eliminating the manual `(data['estimatedAmount'] as
           // num?)` casts that used to live here).
-          final request = ServiceRequestModel.fromFirestore(doc.data()!, doc.id);
-          final status = request.status.isNotEmpty ? request.status : 'hero_assigned';
+          final request =
+              ServiceRequestModel.fromFirestore(doc.data()!, doc.id);
+          final status =
+              request.status.isNotEmpty ? request.status : 'hero_assigned';
           final paymentStatus = request.paymentStatus;
           // Fully closed out — same terminal condition the home list
           // uses to stop showing a task. Auto-return the hero to the
@@ -6224,9 +6396,13 @@ class HeroTaskDetailScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: _ServiceRequestStatusCard(
               requestId: request.requestId,
-              requestType: request.requestType.isNotEmpty ? request.requestType : 'hero_booking',
+              requestType: request.requestType.isNotEmpty
+                  ? request.requestType
+                  : 'hero_booking',
               status: status,
-              customerName: request.customerName.isNotEmpty ? request.customerName : 'Customer',
+              customerName: request.customerName.isNotEmpty
+                  ? request.customerName
+                  : 'Customer',
               estimatedAmount: request.estimatedAmount?.toDouble(),
               finalAmount: request.finalAmount?.toDouble(),
               paymentStatus: paymentStatus,
@@ -6264,6 +6440,7 @@ class _ServiceRequestStatusCard extends StatefulWidget {
   final String requestType;
   final String status;
   final String customerName;
+
   /// Manually-entered quote (see service_request_service.dart's
   /// "Unified Hero Task System: money fields" section) — null until
   /// the hero (or, optionally, an admin at assignment time) enters
@@ -6271,17 +6448,20 @@ class _ServiceRequestStatusCard extends StatefulWidget {
   final double? estimatedAmount;
   final double? finalAmount;
   final String? paymentStatus;
+
   /// null = customer hasn't responded yet, true = approved, false =
   /// rejected (transient — rejectEstimate() clears estimatedAmount
   /// back to null in the same write, so `false` is never actually
   /// observed here in practice, only null/true).
   final bool? estimateApprovedByCustomer;
+
   /// NEW (per Nizam's request — Negotiate flow): set when the customer
   /// tapped "Negotiate" instead of "Approve" on the hero's estimate —
   /// the amount they'd rather pay, shown to the hero as a starting
   /// point for a revised quote. Cleared automatically once the hero
   /// submits a new estimate (see setEstimatedAmount()).
   final double? customerCounterOffer;
+
   /// NEW (per Nizam's request): raw `details` map off the service_
   /// requests doc — used to pull whatever pickup/drop coordinates that
   /// particular request type actually captured, to power the
@@ -6303,7 +6483,8 @@ class _ServiceRequestStatusCard extends StatefulWidget {
   });
 
   @override
-  State<_ServiceRequestStatusCard> createState() => _ServiceRequestStatusCardState();
+  State<_ServiceRequestStatusCard> createState() =>
+      _ServiceRequestStatusCardState();
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
@@ -6315,8 +6496,10 @@ class _ServiceRequestStatusCard extends StatefulWidget {
     properties.add(DoubleProperty('estimatedAmount', estimatedAmount));
     properties.add(DoubleProperty('finalAmount', finalAmount));
     properties.add(StringProperty('paymentStatus', paymentStatus));
-    properties.add(DiagnosticsProperty<bool?>('estimateApprovedByCustomer', estimateApprovedByCustomer));
-    properties.add(DiagnosticsProperty<Map<String, dynamic>>('details', details));
+    properties.add(DiagnosticsProperty<bool?>(
+        'estimateApprovedByCustomer', estimateApprovedByCustomer));
+    properties
+        .add(DiagnosticsProperty<Map<String, dynamic>>('details', details));
   }
 }
 
@@ -6401,7 +6584,9 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open Google Maps.'), backgroundColor: Colors.red),
+        const SnackBar(
+            content: Text('Could not open Google Maps.'),
+            backgroundColor: Colors.red),
       );
     }
   }
@@ -6416,7 +6601,8 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
           padding: const EdgeInsets.symmetric(vertical: 8),
         ),
         icon: const Icon(Icons.navigation_rounded, size: 15),
-        label: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+        label: Text(label,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -6458,7 +6644,8 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
           (widget.estimateApprovedByCustomer ?? false)) {
         setState(() => _updating = true);
         try {
-          await ServiceRequestService().advanceStatus(widget.requestId, newStatus);
+          await ServiceRequestService()
+              .advanceStatus(widget.requestId, newStatus);
         } catch (e) {
           debugPrint('[ServiceRequestStatusCard] advanceStatus error: $e');
           _showActionError(e);
@@ -6481,7 +6668,9 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
       final counter = widget.customerCounterOffer;
       final amount = await _promptForAmount(
         context,
-        title: counter != null ? 'Customer offered ₹${counter.toStringAsFixed(0)}' : 'Estimated amount',
+        title: counter != null
+            ? 'Customer offered ₹${counter.toStringAsFixed(0)}'
+            : 'Estimated amount',
         message: counter != null
             ? 'The customer asked for a lower price — ₹${counter.toStringAsFixed(0)}. '
                 'Enter the amount you can actually do this task for.'
@@ -6492,7 +6681,8 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
       if (amount == null) return; // cancelled — stay on current status
       setState(() => _updating = true);
       try {
-        await ServiceRequestService().setEstimatedAmount(widget.requestId, amount);
+        await ServiceRequestService()
+            .setEstimatedAmount(widget.requestId, amount);
       } catch (e) {
         debugPrint('[ServiceRequestStatusCard] setEstimatedAmount error: $e');
         _showActionError(e);
@@ -6518,7 +6708,8 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
         await ServiceRequestService()
             .completeWithFinalAmount(widget.requestId, amount);
       } catch (e) {
-        debugPrint('[ServiceRequestStatusCard] completeWithFinalAmount error: $e');
+        debugPrint(
+            '[ServiceRequestStatusCard] completeWithFinalAmount error: $e');
         _showActionError(e);
       } finally {
         if (mounted) setState(() => _updating = false);
@@ -6566,7 +6757,8 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
   @override
   Widget build(BuildContext context) {
     final currentIndex = kServiceRequestAdvanceOrder.indexOf(widget.status);
-    final nextStatus = currentIndex >= 0 && currentIndex < kServiceRequestAdvanceOrder.length - 1
+    final nextStatus = currentIndex >= 0 &&
+            currentIndex < kServiceRequestAdvanceOrder.length - 1
         ? kServiceRequestAdvanceOrder[currentIndex + 1]
         : null;
 
@@ -6576,8 +6768,14 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFF4FA3).withValues(alpha: 0.2)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3))],
+        border:
+            Border.all(color: const Color(0xFFFF4FA3).withValues(alpha: 0.2)),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 3))
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -6588,15 +6786,25 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_typeLabel(), style: GoogleFonts.outfit(fontWeight: FontWeight.w800, fontSize: 13)),
-                    Text('For ${widget.customerName}', style: const TextStyle(color: Colors.black54, fontSize: 11)),
+                    Text(_typeLabel(),
+                        style: GoogleFonts.outfit(
+                            fontWeight: FontWeight.w800, fontSize: 13)),
+                    Text('For ${widget.customerName}',
+                        style: const TextStyle(
+                            color: Colors.black54, fontSize: 11)),
                   ],
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: const Color(0xFFFF4FA3).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                child: Text(widget.status.replaceAll('_', ' '), style: const TextStyle(color: Color(0xFFFF4FA3), fontSize: 10, fontWeight: FontWeight.w700)),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFFF4FA3).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8)),
+                child: Text(widget.status.replaceAll('_', ' '),
+                    style: const TextStyle(
+                        color: Color(0xFFFF4FA3),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -6605,7 +6813,8 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
           // dialog above, but here in the full task-detail card, since
           // this is where the hero actually works the order through to
           // completion (not just the first accept/decline moment).
-          if (widget.requestType == 'grocery_order' && orderPhotoUrlsFromDetails(widget.details).isNotEmpty) ...[
+          if (widget.requestType == 'grocery_order' &&
+              orderPhotoUrlsFromDetails(widget.details).isNotEmpty) ...[
             const SizedBox(height: 10),
             OrderPhotoGallery(
               imageUrls: orderPhotoUrlsFromDetails(widget.details),
@@ -6613,11 +6822,15 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
             ),
           ],
           if (widget.status != 'completed') _buildNavigateRow(),
-          if (widget.estimatedAmount != null && widget.status != 'completed') ...[
+          if (widget.estimatedAmount != null &&
+              widget.status != 'completed') ...[
             const SizedBox(height: 6),
             Text(
               'Estimated: ₹${widget.estimatedAmount!.toStringAsFixed(0)}',
-              style: const TextStyle(color: Colors.black54, fontSize: 11, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                  color: Colors.black54,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600),
             ),
           ],
           if (nextStatus == 'in_progress' &&
@@ -6634,7 +6847,10 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
               ),
               child: const Text(
                 'Waiting for customer to approve estimate…',
-                style: TextStyle(color: Colors.orange, fontSize: 11, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                    color: Colors.orange,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -6644,10 +6860,15 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
               width: double.infinity,
               height: 38,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4FA3)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF4FA3)),
                 onPressed: _updating ? null : () => _advanceTo(nextStatus),
                 child: _updating
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2))
                     // FIX (UI polish, Aug 11 2026 — Hero button text
                     // overflow bug): this SizedBox pins height to 38, but
                     // the longest label here ('Nearing Completion', 19
@@ -6660,7 +6881,11 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
                     // never grows.
                     : FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(_buttonLabelFor(nextStatus), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                        child: Text(_buttonLabelFor(nextStatus),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12)),
                       ),
               ),
             ),
@@ -6688,10 +6913,13 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
                 onPressed: _updating ? null : _releaseTask,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF8F5A78),
-                  side: BorderSide(color: const Color(0xFFFF4FA3).withValues(alpha: 0.35)),
+                  side: BorderSide(
+                      color: const Color(0xFFFF4FA3).withValues(alpha: 0.35)),
                 ),
-                child: const Text('Release Task',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),),
+                child: const Text(
+                  'Release Task',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                ),
               ),
             ),
           ],
@@ -6706,7 +6934,10 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
             if (widget.finalAmount != null)
               Text(
                 'Final bill: ₹${widget.finalAmount!.toStringAsFixed(0)}',
-                style: GoogleFonts.outfit(color: const Color(0xFF3D1230), fontSize: 12, fontWeight: FontWeight.w700),
+                style: GoogleFonts.outfit(
+                    color: const Color(0xFF3D1230),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700),
               ),
             const SizedBox(height: 6),
             // FIX (per Nizam's explicit request — payment authority now
@@ -6718,13 +6949,19 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
             // show here.
             if (widget.paymentStatus == 'paid')
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: const Color(0xFF00C853).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: const Text('Payment Received ✓',
-                    style: TextStyle(color: Color(0xFF00C853), fontSize: 11, fontWeight: FontWeight.w800),),
+                child: const Text(
+                  'Payment Received ✓',
+                  style: TextStyle(
+                      color: Color(0xFF00C853),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800),
+                ),
               )
             else
               SizedBox(
@@ -6737,7 +6974,11 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
                     side: const BorderSide(color: Color(0xFF00C853)),
                   ),
                   child: _updating
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF00C853)))
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Color(0xFF00C853)))
                       // FIX (UI polish, Aug 11 2026 — Hero button text
                       // overflow bug): 'Payment Received (Cash/UPI)' is
                       // 28 characters at fontSize 11 bold inside a fixed
@@ -6747,7 +6988,9 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
                       // guarantee it always fits on one line instead.
                       : const FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text('Payment Received (Cash/UPI)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11)),
+                          child: Text('Payment Received (Cash/UPI)',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 11)),
                         ),
                 ),
               ),
@@ -6768,8 +7011,10 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
               onPressed: _updating ? null : _deleteTask,
               style: TextButton.styleFrom(foregroundColor: Colors.red),
               icon: const Icon(Icons.delete_outline_rounded, size: 16),
-              label: const Text('Delete Task',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),),
+              label: const Text(
+                'Delete Task',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              ),
             ),
           ),
         ],
@@ -6814,7 +7059,9 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
       debugPrint('[ServiceRequestStatusCard] cancelServiceRequest error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not delete task: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Could not delete task: $e'),
+              backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -6828,7 +7075,8 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
       await ServiceRequestService()
           .markServiceRequestPaymentReceived(widget.requestId);
     } catch (e) {
-      debugPrint('[ServiceRequestStatusCard] markServiceRequestPaymentReceived error: $e');
+      debugPrint(
+          '[ServiceRequestStatusCard] markServiceRequestPaymentReceived error: $e');
     } finally {
       if (mounted) setState(() => _updating = false);
     }
@@ -6870,7 +7118,9 @@ class _ServiceRequestStatusCardState extends State<_ServiceRequestStatusCard> {
       debugPrint('[ServiceRequestStatusCard] releaseServiceRequest error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not release task: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Could not release task: $e'),
+              backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -6915,7 +7165,8 @@ Future<double?> _promptForAmount(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(message, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          Text(message,
+              style: const TextStyle(fontSize: 12, color: Colors.black54)),
           const SizedBox(height: 12),
           TextField(
             controller: controller,
@@ -7694,7 +7945,8 @@ class _HeroSoundboxPromoButton extends StatelessWidget {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(
-        DiagnosticsProperty<AnimationController>('controller', controller),);
+      DiagnosticsProperty<AnimationController>('controller', controller),
+    );
     properties.add(ObjectFlagProperty<VoidCallback>.has('onTap', onTap));
   }
 }
@@ -7702,8 +7954,11 @@ class _HeroSoundboxPromoButton extends StatelessWidget {
 class _PingCountdownDialog extends StatefulWidget {
   final String requestId;
   final Map<String, dynamic> pingData;
-  final Function(String requestId, Map<String, dynamic> pingData,
-      BuildContext dialogContext,) onAccept;
+  final Function(
+    String requestId,
+    Map<String, dynamic> pingData,
+    BuildContext dialogContext,
+  ) onAccept;
   final Function(String requestId) onReject;
   const _PingCountdownDialog({
     required this.requestId,
@@ -7718,9 +7973,13 @@ class _PingCountdownDialog extends StatefulWidget {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(StringProperty('requestId', requestId));
-    properties.add(DiagnosticsProperty<Map<String, dynamic>>('pingData', pingData));
-    properties.add(ObjectFlagProperty<Function(String requestId, Map<String, dynamic> pingData, BuildContext dialogContext)>.has('onAccept', onAccept));
-    properties.add(ObjectFlagProperty<Function(String requestId)>.has('onReject', onReject));
+    properties
+        .add(DiagnosticsProperty<Map<String, dynamic>>('pingData', pingData));
+    properties.add(ObjectFlagProperty<
+        Function(String requestId, Map<String, dynamic> pingData,
+            BuildContext dialogContext)>.has('onAccept', onAccept));
+    properties.add(ObjectFlagProperty<Function(String requestId)>.has(
+        'onReject', onReject));
   }
 }
 
@@ -7737,18 +7996,20 @@ class _PingCountdownDialogState extends State<_PingCountdownDialog> {
   @override
   void initState() {
     super.initState();
-    int pingExpiresAt = (widget.pingData['pingExpiresAt'] as num?)?.toInt() ?? 0;
-    
+    int pingExpiresAt =
+        (widget.pingData['pingExpiresAt'] as num?)?.toInt() ?? 0;
+
     // 🚀 FIX: Fallback for Push Notifications (Firestore data doesn't have pingExpiresAt)
     if (pingExpiresAt == 0) {
-      pingExpiresAt = DateTime.now().toUtc().millisecondsSinceEpoch + 15000; // 15s from now
+      pingExpiresAt =
+          DateTime.now().toUtc().millisecondsSinceEpoch + 15000; // 15s from now
     }
-    
+
     final remainingMs =
         (pingExpiresAt - DateTime.now().toUtc().millisecondsSinceEpoch)
             .clamp(0, 15000);
     _remainingSec = (remainingMs / 1000).ceil();
-    
+
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) {
         t.cancel();
@@ -7803,9 +8064,10 @@ class _PingCountdownDialogState extends State<_PingCountdownDialog> {
       ),
       titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
       contentPadding: const EdgeInsets.fromLTRB(24, 18, 24, 10),
-      title: const Text('🚀 New Ride Request',
-          style:
-              TextStyle(color: Color(0xFFFF4FA3), fontWeight: FontWeight.w800),),
+      title: const Text(
+        '🚀 New Ride Request',
+        style: TextStyle(color: Color(0xFFFF4FA3), fontWeight: FontWeight.w800),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -7814,60 +8076,80 @@ class _PingCountdownDialogState extends State<_PingCountdownDialog> {
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-                color: const Color(0xFFFFF1F8),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0x33FF4FA3)),),
-            child: Row(children: [
-              const Text('🟢', style: TextStyle(fontSize: 14)),
-              const SizedBox(width: 10),
-              Expanded(
+              color: const Color(0xFFFFF1F8),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0x33FF4FA3)),
+            ),
+            child: Row(
+              children: [
+                const Text('🟢', style: TextStyle(fontSize: 14)),
+                const SizedBox(width: 10),
+                Expanded(
                   child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('PICKUP',
-                      style: TextStyle(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'PICKUP',
+                        style: TextStyle(
                           color: Color(0xFF8F5A78),
                           fontSize: 10,
-                          fontWeight: FontWeight.w700,),),
-                  const SizedBox(height: 4),
-                  Text(pickup,
-                      style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        pickup,
+                        style: const TextStyle(
                           color: Colors.black87,
                           fontSize: 13,
-                          fontWeight: FontWeight.w700,),),
-                ],
-              ),),
-            ],),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-                color: const Color(0xFFFFF1F8),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0x33FF4FA3)),),
-            child: Row(children: [
-              const Text('🔴', style: TextStyle(fontSize: 14)),
-              const SizedBox(width: 10),
-              Expanded(
+              color: const Color(0xFFFFF1F8),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0x33FF4FA3)),
+            ),
+            child: Row(
+              children: [
+                const Text('🔴', style: TextStyle(fontSize: 14)),
+                const SizedBox(width: 10),
+                Expanded(
                   child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('DROP',
-                      style: TextStyle(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'DROP',
+                        style: TextStyle(
                           color: Color(0xFF8F5A78),
                           fontSize: 10,
-                          fontWeight: FontWeight.w700,),),
-                  const SizedBox(height: 4),
-                  Text(drop,
-                      style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        drop,
+                        style: const TextStyle(
                           color: Colors.black87,
                           fontSize: 13,
-                          fontWeight: FontWeight.w700,),),
-                ],
-              ),),
-            ],),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           Container(
@@ -7877,236 +8159,284 @@ class _PingCountdownDialogState extends State<_PingCountdownDialog> {
               color: const Color(0xFFFFF1F8),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                  color: tipAmount > 0
-                      ? const Color(0xFF00A86B).withValues(alpha: 0.45)
-                      : const Color(0x33FF4FA3),),
-            ),
-            child: Row(children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Fare',
-                        style: TextStyle(
-                            color: Color(0xFF8F5A78),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,),),
-                    const SizedBox(height: 2),
-                    Text('\u{20b9}${estimatedFare.toStringAsFixed(0)}',
-                        style: const TextStyle(
-                            color: Color(0xFFFF4FA3),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,),),
-                  ],
-                ),
+                color: tipAmount > 0
+                    ? const Color(0xFF00A86B).withValues(alpha: 0.45)
+                    : const Color(0x33FF4FA3),
               ),
-              if (tipAmount > 0) ...[
-                const Text('  +  ',
-                    style: TextStyle(color: Color(0xFF8F5A78), fontSize: 11),),
+            ),
+            child: Row(
+              children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Tip',
-                          style: TextStyle(
-                              color: Color(0xFF8F5A78),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,),),
+                      const Text(
+                        'Fare',
+                        style: TextStyle(
+                          color: Color(0xFF8F5A78),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      Text('\u{20b9}${tipAmount.toStringAsFixed(0)}',
+                      Text(
+                        '\u{20b9}${estimatedFare.toStringAsFixed(0)}',
+                        style: const TextStyle(
+                          color: Color(0xFFFF4FA3),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (tipAmount > 0) ...[
+                  const Text(
+                    '  +  ',
+                    style: TextStyle(color: Color(0xFF8F5A78), fontSize: 11),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Tip',
+                          style: TextStyle(
+                            color: Color(0xFF8F5A78),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '\u{20b9}${tipAmount.toStringAsFixed(0)}',
                           style: const TextStyle(
-                              color: Color(0xFFFFBB00),
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,),),
+                            color: Color(0xFFFFBB00),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const Text(
+                  '  =  ',
+                  style: TextStyle(
+                    color: Color(0xFF8F5A78),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Total',
+                        style: TextStyle(
+                          color: Color(0xFF8F5A78),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '\u{20b9}${boostedFare.toStringAsFixed(0)}',
+                        style: const TextStyle(
+                          color: Color(0xFF00A86B),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ],
-              const Text('  =  ',
-                  style: TextStyle(
-                      color: Color(0xFF8F5A78),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,),),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Total',
-                        style: TextStyle(
-                            color: Color(0xFF8F5A78),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,),),
-                    const SizedBox(height: 2),
-                    Text('\u{20b9}${boostedFare.toStringAsFixed(0)}',
-                        style: const TextStyle(
-                            color: Color(0xFF00A86B),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,),),
-                  ],
-                ),
-              ),
-            ],),
+            ),
           ),
           const SizedBox(height: 12),
           Center(
-            child: Text('Expires in $_remainingSec s',
-                style: const TextStyle(
-                    color: Color(0xFFFF5252),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,),),
+            child: Text(
+              'Expires in $_remainingSec s',
+              style: const TextStyle(
+                color: Color(0xFFFF5252),
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),
       actions: [
-        Row(children: [
-          Expanded(
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFFFF5252),
                   side: const BorderSide(color: Color(0x40FF5252)),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),),
-                  padding: const EdgeInsets.symmetric(vertical: 14),),
-              onPressed: () {
-                _countdownTimer?.cancel();
-                widget.onReject(widget.requestId);
-                Navigator.pop(context);
-              },
-              child: const Text('REJECT',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11),),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                onPressed: () {
+                  _countdownTimer?.cancel();
+                  widget.onReject(widget.requestId);
+                  Navigator.pop(context);
+                },
+                child: const Text(
+                  'REJECT',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF8F5A78),
                   side: const BorderSide(color: Color(0x338F5A78)),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),),
-                  padding: const EdgeInsets.symmetric(vertical: 14),),
-              onPressed: () {
-                // MINIMIZE (Aug 8 2026 unified-popup spec): unlike
-                // REJECT, this does NOT touch the RTDB ping — the
-                // request stays valid/active for the rest of its
-                // broadcast window, this just closes the dialog so the
-                // hero isn't blocked from using the app. No reopen
-                // surface exists yet for a minimized ping (tracked
-                // separately); tapping the original lock-screen
-                // notification still works as a reopen path.
-                _countdownTimer?.cancel();
-                Navigator.pop(context);
-              },
-              child: const Text('MINIMIZE',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11),),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                onPressed: () {
+                  // MINIMIZE (Aug 8 2026 unified-popup spec): unlike
+                  // REJECT, this does NOT touch the RTDB ping — the
+                  // request stays valid/active for the rest of its
+                  // broadcast window, this just closes the dialog so the
+                  // hero isn't blocked from using the app. No reopen
+                  // surface exists yet for a minimized ping (tracked
+                  // separately); tapping the original lock-screen
+                  // notification still works as a reopen path.
+                  _countdownTimer?.cancel();
+                  Navigator.pop(context);
+                },
+                child: const Text(
+                  'MINIMIZE',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 2,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    colors: [Color(0xFFFF4FA3), Color(0xFFFF9AC8)],),
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: const [
-                  BoxShadow(
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFF4FA3), Color(0xFFFF9AC8)],
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: const [
+                    BoxShadow(
                       color: Color(0x40FF4FA3),
                       blurRadius: 16,
-                      offset: Offset(0, 6),),
-                ],
-              ),
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
+                      offset: Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),),
-                    padding: const EdgeInsets.symmetric(vertical: 14),),
-                onPressed: _isAccepting
-                    ? null
-                    : () async {
-                        _countdownTimer?.cancel();
-                        setState(() => _isAccepting = true);
-                        final data =
-                            Map<String, dynamic>.from(widget.pingData);
-                        try {
-                          // Previously this fired widget.onAccept() without
-                          // awaiting it and popped the dialog on the very
-                          // next line — the dialog closed before the accept
-                          // write even started, so a slow/failed write left
-                          // the hero stuck on the radar with no feedback.
-                          // Awaiting here, plus a timeout, ensures we only
-                          // move on once the outcome is known.
-                          //
-                          // Note: we no longer pop the dialog here on
-                          // success. _acceptRide (via the dialogContext
-                          // passed as the 3rd arg below) now pops this
-                          // dialog's own route itself, right before it
-                          // pushes CaptainRideScreen — this avoids a race
-                          // where this dialog's own delayed pop (running
-                          // after the push already landed) ended up
-                          // popping the freshly-pushed ride screen instead
-                          // of the dialog. On failure/timeout below,
-                          // _acceptRide's success path (including its
-                          // dialog-pop) never runs, so this dialog stays
-                          // open and only resets its own accepting state.
-                          await (widget.onAccept(
-                                  widget.requestId, data, context,)
-                              as Future<void>)
-                              .timeout(const Duration(seconds: 12));
-                        } on TimeoutException {
-                          if (mounted) {
-                            setState(() => _isAccepting = false);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Taking longer than expected — check your '
-                                  'connection and try again.',
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  onPressed: _isAccepting
+                      ? null
+                      : () async {
+                          _countdownTimer?.cancel();
+                          setState(() => _isAccepting = true);
+                          final data =
+                              Map<String, dynamic>.from(widget.pingData);
+                          try {
+                            // Previously this fired widget.onAccept() without
+                            // awaiting it and popped the dialog on the very
+                            // next line — the dialog closed before the accept
+                            // write even started, so a slow/failed write left
+                            // the hero stuck on the radar with no feedback.
+                            // Awaiting here, plus a timeout, ensures we only
+                            // move on once the outcome is known.
+                            //
+                            // Note: we no longer pop the dialog here on
+                            // success. _acceptRide (via the dialogContext
+                            // passed as the 3rd arg below) now pops this
+                            // dialog's own route itself, right before it
+                            // pushes CaptainRideScreen — this avoids a race
+                            // where this dialog's own delayed pop (running
+                            // after the push already landed) ended up
+                            // popping the freshly-pushed ride screen instead
+                            // of the dialog. On failure/timeout below,
+                            // _acceptRide's success path (including its
+                            // dialog-pop) never runs, so this dialog stays
+                            // open and only resets its own accepting state.
+                            await (widget.onAccept(
+                              widget.requestId,
+                              data,
+                              context,
+                            ) as Future<void>)
+                                .timeout(const Duration(seconds: 12));
+                          } on TimeoutException {
+                            if (mounted) {
+                              setState(() => _isAccepting = false);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Taking longer than expected — check your '
+                                    'connection and try again.',
+                                  ),
+                                  backgroundColor: Color(0xFFE05555),
                                 ),
-                                backgroundColor: Color(0xFFE05555),
-                              ),
+                              );
+                            }
+                            // Do NOT navigate/pop — the RTDB transaction is
+                            // atomic, so retapping ACCEPT safely no-ops if
+                            // the write actually did succeed server-side.
+                          } catch (e) {
+                            if (mounted) {
+                              setState(() => _isAccepting = false);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Failed to accept ride — please try again.',
+                                  ),
+                                  backgroundColor: Color(0xFFE05555),
+                                ),
+                              );
+                            }
+                            debugPrint(
+                              '[_PingCountdownDialog] Accept failed: $e',
                             );
                           }
-                          // Do NOT navigate/pop — the RTDB transaction is
-                          // atomic, so retapping ACCEPT safely no-ops if
-                          // the write actually did succeed server-side.
-                        } catch (e) {
-                          if (mounted) {
-                            setState(() => _isAccepting = false);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Failed to accept ride — please try again.',
-                                ),
-                                backgroundColor: Color(0xFFE05555),
-                              ),
-                            );
-                          }
-                          debugPrint(
-                            '[_PingCountdownDialog] Accept failed: $e',
-                          );
-                        }
-                      },
-                child: _isAccepting
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Colors.white),
-                        ),
-                      )
-                    : const Text('ACCEPT',
-                        style: TextStyle(
+                        },
+                  child: _isAccepting
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        )
+                      : const Text(
+                          'ACCEPT',
+                          style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w900,
-                            fontSize: 15,),),
+                            fontSize: 15,
+                          ),
+                        ),
+                ),
               ),
             ),
-          ),
-        ],),
+          ],
+        ),
       ],
     );
   }

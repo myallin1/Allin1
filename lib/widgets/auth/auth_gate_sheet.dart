@@ -18,10 +18,9 @@
 // A sheet leaves the stack completely intact: it pops with `true` and
 // the original onPressed handler simply continues on the next line.
 //
-// The auth logic itself is NOT re-implemented here — it is
-// AuthService.upgradeGuestWithGoogle(), which reuses the exact field
-// shape customer_welcome_login_screen.dart's _signInWithGoogle()
-// writes (phoneNumber + phone + isSetupComplete + campaign source).
+// New customers use AuthService.upgradeGuestWithGoogle(); returning
+// customers use AuthService.loginWithGoogle() without being asked to
+// re-enter a phone number.
 //
 // NOTE ON "Continue with Mobile Number": the customer app has no
 // phone-OTP auth at all — there is no verifyPhoneNumber /
@@ -38,6 +37,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/auth_service.dart';
+import '../../services/session_service.dart';
 import '../../services/theme_service.dart';
 
 /// Shows the sign-in sheet.
@@ -122,6 +122,7 @@ class _AuthGateSheetState extends State<_AuthGateSheet> {
 
   final TextEditingController _mobileController = TextEditingController();
   bool _busy = false;
+  bool _existingAccountMode = false;
   String? _mobileError;
   String? _authError;
 
@@ -198,6 +199,31 @@ class _AuthGateSheetState extends State<_AuthGateSheet> {
       _authError = cancelled
           ? null
           : (result.error ?? 'Sign-in failed. Please try again.');
+    });
+  }
+
+  Future<void> _signInExistingAccount() async {
+    if (_busy) return;
+    setState(() {
+      _authError = null;
+      _busy = true;
+    });
+
+    final result = await AuthService().loginWithGoogle(
+      userType: UserType.customer,
+      rememberMe: true,
+    );
+
+    if (!mounted) return;
+    if (result.success) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+
+    final cancelled = (result.error ?? '').toLowerCase().contains('cancel');
+    setState(() {
+      _busy = false;
+      _authError = cancelled ? null : result.error;
     });
   }
 
@@ -290,13 +316,21 @@ class _AuthGateSheetState extends State<_AuthGateSheet> {
                       height: 1.4,
                     ),
                   ),
+                  if (_existingAccountMode) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Use the same Google account you registered with.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
                   const SizedBox(height: 20),
 
                   // ── Theme picker ─────────────────────────────────
                   // Hidden in phone-capture mode: the customer is mid-
                   // booking and only owes us a number — offering a theme
                   // switcher there would be noise at the worst moment.
-                  if (!widget.phoneOnly) ...[
+                  if (!widget.phoneOnly && !_existingAccountMode) ...[
                     const _ThemeSwatchRow(),
                     const SizedBox(height: 20),
                   ],
@@ -304,32 +338,35 @@ class _AuthGateSheetState extends State<_AuthGateSheet> {
                   // ── Mobile number (mandatory for NEW accounts —
                   //    discarded for returning ones, see
                   //    upgradeGuestWithGoogle) ─────────────────────
-                  TextField(
-                    controller: _mobileController,
-                    keyboardType: TextInputType.phone,
-                    enabled: !_busy,
-                    onChanged: (_) {
-                      if (_mobileError != null) {
-                        setState(() => _mobileError = null);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'Mobile Number',
-                      hintText: 'Enter your mobile number',
-                      prefixIcon: const Icon(Icons.phone_iphone_rounded),
-                      errorText: _mobileError,
-                      filled: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
+                  if (widget.phoneOnly || !_existingAccountMode) ...[
+                    TextField(
+                      controller: _mobileController,
+                      keyboardType: TextInputType.phone,
+                      enabled: !_busy,
+                      onChanged: (_) {
+                        if (_mobileError != null) {
+                          setState(() => _mobileError = null);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        labelText: 'Mobile Number',
+                        hintText: 'Enter your mobile number',
+                        prefixIcon: const Icon(Icons.phone_iphone_rounded),
+                        errorText: _mobileError,
+                        filled: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "We'll only use this to reach you about your order.",
-                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 8),
+                    Text(
+                      "We'll only use this to reach you about your order.",
+                      style:
+                          theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
 
                   // ── Inline error (sheet stays open on failure) ───
                   if (_authError != null) ...[
@@ -366,7 +403,13 @@ class _AuthGateSheetState extends State<_AuthGateSheet> {
                   SizedBox(
                     height: 52,
                     child: ElevatedButton(
-                      onPressed: _busy ? null : () => unawaited(_signIn()),
+                      onPressed: _busy
+                          ? null
+                          : () => unawaited(
+                                _existingAccountMode
+                                    ? _signInExistingAccount()
+                                    : _signIn(),
+                              ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _kPink,
                         foregroundColor: Colors.white,
@@ -387,7 +430,9 @@ class _AuthGateSheetState extends State<_AuthGateSheet> {
                           : Text(
                               widget.phoneOnly
                                   ? 'Save & Continue'
-                                  : 'Continue with Google',
+                                  : _existingAccountMode
+                                      ? 'Sign in with Google'
+                                      : 'Continue with Google',
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
@@ -395,6 +440,24 @@ class _AuthGateSheetState extends State<_AuthGateSheet> {
                             ),
                     ),
                   ),
+
+                  if (!widget.phoneOnly) ...[
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                                _existingAccountMode = !_existingAccountMode;
+                                _authError = null;
+                                _mobileError = null;
+                              }),
+                      child: Text(
+                        _existingAccountMode
+                            ? 'New to Allin1? Create an account'
+                            : 'Already registered? Sign in',
+                      ),
+                    ),
+                  ],
 
                   if (widget.showLaterButton) ...[
                     const SizedBox(height: 6),
@@ -435,8 +498,8 @@ class _ThemeSwatchRow extends StatelessWidget {
   const _ThemeSwatchRow();
 
   /// One representative colour per key in ThemeService.themeKeys.
-  /// Kept as a lookup rather than building all 5 ThemeData objects just
-  /// to read a seed colour off them — that would be 5 full
+  /// Kept as a lookup rather than building all 6 ThemeData objects just
+  /// to read a seed colour off them — that would be 6 full
   /// ColorScheme.fromSeed() builds on every rebuild of this sheet.
   static const Map<String, Color> _swatch = {
     'pink_white': Color(0xFFFF4FA3),
@@ -444,6 +507,7 @@ class _ThemeSwatchRow extends StatelessWidget {
     'system_dark': Color(0xFF2B2B2B),
     'system_light': Color(0xFFECECEC),
     'multicolor': Color(0xFF00B8A9),
+    'pink_gradient': Color(0xFFF83488),
   };
 
   @override

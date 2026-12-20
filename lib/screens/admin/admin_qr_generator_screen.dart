@@ -50,12 +50,15 @@ import 'package:share_plus/share_plus.dart';
 import '../../services/qr_image_saver_stub.dart'
     if (dart.library.html) '../../services/qr_image_saver_web.dart';
 
-const Color _bg = Color(0xFF0A0A12);
-const Color _card = Color(0xFF141420);
-const Color _border = Color(0xFF262636);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _pink = Color(0xFFFF4FA3);
+
+extension _AdminQrTheme on BuildContext {
+  Color get qrBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get qrSurface => Theme.of(this).cardColor;
+  Color get qrText => Theme.of(this).colorScheme.onSurface;
+  Color get qrMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+  Color get qrBorder => Theme.of(this).colorScheme.outlineVariant;
+}
 
 // Single source of truth for the poster/flex QR target. Change this ONE
 // line if the canonical launch URL is ever revisited later — every QR
@@ -64,6 +67,13 @@ const Color _pink = Color(0xFFFF4FA3);
 // can't retroactively update itself either way).
 const String kPosterQrTargetUrl =
     'https://my-allin1.web.app/?source=poster_campaign';
+
+const Map<String, String> kQrTargetPresets = {
+  'General Poster': 'https://my-allin1.web.app/?source=poster_campaign',
+  'Mobile Hub (New)': 'https://my-allin1.web.app/mobiles?source=shop_qr',
+  'Mobile Exchange': 'https://my-allin1.web.app/exchange?source=exchange_qr',
+  'Hardware Diagnostic': 'https://my-allin1.web.app/diagnostics?source=diag_qr',
+};
 
 // Preset foreground-color swatches. Background is deliberately NOT
 // customizable here (stays pure white) — see the header comment above
@@ -93,8 +103,12 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
   bool _roundedShape = false;
   bool _showLogoBadge = true;
 
+  String _selectedTarget = 'General Poster';
+  String get _currentTargetUrl =>
+      kQrTargetPresets[_selectedTarget] ?? kPosterQrTargetUrl;
+
   Future<void> _copyLink() async {
-    await Clipboard.setData(const ClipboardData(text: kPosterQrTargetUrl));
+    await Clipboard.setData(ClipboardData(text: _currentTargetUrl));
     if (!mounted) return;
     setState(() => _statusMessage = 'Link copied to clipboard.');
   }
@@ -159,7 +173,7 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
               name: 'allin1_poster_qr.png',
             ),
           ],
-          text: 'Scan to open the Allin1 App: $kPosterQrTargetUrl',
+          text: 'Scan to open the Allin1 App: $_currentTargetUrl',
         ),
       );
       if (!mounted) return;
@@ -189,7 +203,7 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
           color: color,
           shape: BoxShape.circle,
           border: Border.all(
-            color: selected ? Colors.white : _border,
+            color: selected ? Colors.white : context.qrBorder,
             width: selected ? 2.5 : 1,
           ),
           boxShadow: selected
@@ -209,15 +223,16 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
     const double qrSize = 240;
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.qrBackground,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.qrBackground,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'Poster / Flex QR Generator',
-          style: TextStyle(color: _text, fontWeight: FontWeight.w700),
+          style: TextStyle(
+              color: context.qrText, fontWeight: FontWeight.w700,),
         ),
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.qrText),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -228,13 +243,13 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: _card,
+                  color: context.qrSurface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _border),
+                  border: Border.all(color: context.qrBorder),
                 ),
                 child: Column(
                   children: [
-                    const Text(
+                    Text(
                       'This QR is hardcoded to our default Firebase '
                       'Hosting URL for the launch. It uses the same '
                       '?source=poster_campaign tag already tracked by '
@@ -242,7 +257,31 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
                       'scans from printed posters/flex boards show up in '
                       'existing analytics automatically.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: _muted, fontSize: 12.5, height: 1.5),
+                      style: TextStyle(
+                          color: context.qrMuted,
+                          fontSize: 12.5,
+                          height: 1.5,),
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: kQrTargetPresets.keys.map((label) {
+                        final isSelected = _selectedTarget == label;
+                        return ChoiceChip(
+                          label: Text(label),
+                          selected: isSelected,
+                          onSelected: (_) => setState(() => _selectedTarget = label),
+                          selectedColor: _pink,
+                          backgroundColor: context.qrSurface,
+                          labelStyle: TextStyle(
+                            color: isSelected ? Colors.white : context.qrMuted,
+                            fontSize: 12,
+                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        );
+                      }).toList(),
                     ),
                     const SizedBox(height: 20),
                     RepaintBoundary(
@@ -254,7 +293,7 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
                           alignment: Alignment.center,
                           children: [
                             QrImageView(
-                              data: kPosterQrTargetUrl,
+                              data: _currentTargetUrl,
                               size: qrSize,
                               backgroundColor: Colors.white,
                               // High error-correction so the center logo
@@ -302,10 +341,10 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const SelectableText(
-                      kPosterQrTargetUrl,
+                    SelectableText(
+                      _currentTargetUrl,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: _text, fontSize: 13),
+                      style: TextStyle(color: context.qrText, fontSize: 13),
                     ),
                   ],
                 ),
@@ -314,24 +353,27 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: _card,
+                  color: context.qrSurface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _border),
+                  border: Border.all(color: context.qrBorder),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'CUSTOMIZE',
                       style: TextStyle(
-                        color: _muted,
+                        color: context.qrMuted,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1,
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Text('Color', style: TextStyle(color: _text.withValues(alpha: 0.8), fontSize: 12.5)),
+                    Text('Color',
+                        style: TextStyle(
+                            color: context.qrText.withValues(alpha: 0.8),
+                            fontSize: 12.5,),),
                     const SizedBox(height: 8),
                     Row(
                       children: _kColorPresets
@@ -347,18 +389,25 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
                       value: _roundedShape,
                       onChanged: (v) => setState(() => _roundedShape = v),
                       activeThumbColor: _pink,
-                      title: const Text('Rounded dots', style: TextStyle(color: _text, fontSize: 13.5)),
-                      subtitle: const Text('Square looks crisper on small prints',
-                          style: TextStyle(color: _muted, fontSize: 11.5),),
+                      title: Text('Rounded dots',
+                          style: TextStyle(
+                              color: context.qrText, fontSize: 13.5,),),
+                      subtitle: Text('Square looks crisper on small prints',
+                          style: TextStyle(
+                              color: context.qrMuted, fontSize: 11.5,),),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       value: _showLogoBadge,
                       onChanged: (v) => setState(() => _showLogoBadge = v),
                       activeThumbColor: _pink,
-                      title: const Text('Allin1 logo badge', style: TextStyle(color: _text, fontSize: 13.5)),
-                      subtitle: const Text('Small centered badge — high error-correction keeps it scannable',
-                          style: TextStyle(color: _muted, fontSize: 11.5),),
+                      title: Text('Allin1 logo badge',
+                          style: TextStyle(
+                              color: context.qrText, fontSize: 13.5,),),
+                      subtitle: Text(
+                          'Small centered badge — high error-correction keeps it scannable',
+                          style: TextStyle(
+                              color: context.qrMuted, fontSize: 11.5,),),
                     ),
                   ],
                 ),
@@ -369,10 +418,10 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _copyLink,
-                      icon: const Icon(Icons.copy_rounded, color: _text, size: 18),
-                      label: const Text('Copy Link', style: TextStyle(color: _text)),
+                      icon: Icon(Icons.copy_rounded, color: context.qrText, size: 18),
+                      label: Text('Copy Link', style: TextStyle(color: context.qrText)),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: _border),
+                        side: BorderSide(color: context.qrBorder),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -384,10 +433,10 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _busy ? null : _shareQrImage,
-                      icon: const Icon(Icons.share_rounded, color: _text, size: 18),
-                      label: const Text('Share', style: TextStyle(color: _text)),
+                      icon: Icon(Icons.share_rounded, color: context.qrText, size: 18),
+                      label: Text('Share', style: TextStyle(color: context.qrText)),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: _border),
+                        side: BorderSide(color: context.qrBorder),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -425,7 +474,7 @@ class _AdminQrGeneratorScreenState extends State<AdminQrGeneratorScreen> {
                 Text(
                   _statusMessage!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: _muted, fontSize: 12),
+                  style: TextStyle(color: context.qrMuted, fontSize: 12),
                 ),
               ],
             ],

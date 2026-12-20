@@ -61,18 +61,9 @@ class SellerAlertNotificationService {
           AndroidFlutterLocalNotificationsPlugin>();
       await androidPlugin?.createNotificationChannel(channel);
 
-      // Kept LAST and in its own try/catch on purpose: on Android 13+
-      // this raises the POST_NOTIFICATIONS system dialog. Everything
-      // above must already be set up even if the seller denies it, and
-      // a denial/dismissal must never look like an init failure.
-      try {
-        await androidPlugin?.requestNotificationsPermission();
-      } catch (e) {
-        debugPrint(
-            '[SellerAlertNotificationService] permission request failed '
-            '(non-fatal): $e');
-      }
-
+      // Runtime notification consent belongs to PermissionConsentGate. This
+      // service only creates the channel; requesting here would bypass the
+      // app rationale and show Android's dialog too early.
       _initialized = true;
     } catch (e) {
       debugPrint(

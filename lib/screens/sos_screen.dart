@@ -23,8 +23,14 @@ class SosScreen extends StatefulWidget {
 class _SosScreenState extends State<SosScreen> {
   static const Color _red = Color(0xFFFF1744);
   static const Color _darkRed = Color(0xFFB00020);
-  static const Color _navy = Color(0xFF071A35);
-  static const Color _pink = Color(0xFFFF4FA3);
+
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _card => Theme.of(context).cardColor;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _accent => Theme.of(context).colorScheme.secondary;
+  Color get _navy => Theme.of(context).colorScheme.primary;
+  Color get _border => Theme.of(context).colorScheme.outlineVariant;
 
   final List<DateTime> _sosTapTimes = <DateTime>[];
   bool _sending = false;
@@ -232,10 +238,11 @@ class _SosScreenState extends State<SosScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFFFFFFFF), Color(0xFFFFF2F8), Color(0xFFEAF3FF)],
+          colors: [scheme.surface, scheme.surfaceContainerLowest, scheme.surfaceContainer],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -264,7 +271,7 @@ class _SosScreenState extends State<SosScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF131422),
+         color: _card,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
       ),
@@ -273,12 +280,12 @@ class _SosScreenState extends State<SosScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.offline_bolt_rounded, color: Colors.amber, size: 20),
+               const Icon(Icons.offline_bolt_rounded, color: Colors.amber, size: 20),
               const SizedBox(width: 8),
               Text(
                 'Offline Emergency Arsenal (டவர் இல்லாத இடத்திலும்)',
                 style: GoogleFonts.outfit(
-                  color: Colors.white,
+                 color: _text,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
                 ),
@@ -294,7 +301,7 @@ class _SosScreenState extends State<SosScreen> {
                   icon: const Icon(Icons.emergency_rounded, color: Colors.redAccent, size: 18),
                   label: const Text('112 Help'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                     foregroundColor: _text,
                     side: const BorderSide(color: Colors.redAccent),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -326,15 +333,15 @@ class _SosScreenState extends State<SosScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [_navy, Color(0xFF102A63), _pink],
+         gradient: LinearGradient(
+           colors: [_navy, _accent, _red],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: _pink.withValues(alpha: 0.22),
+             color: _accent.withValues(alpha: 0.22),
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),
@@ -398,14 +405,14 @@ class _SosScreenState extends State<SosScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF4F6),
+         color: Theme.of(context).colorScheme.errorContainer,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFFFB3C6), width: 1.5),
+        border: Border.all(color: Theme.of(context).colorScheme.error),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.gavel_rounded, color: Color(0xFFD11A4A), size: 26),
+          Icon(Icons.gavel_rounded, color: Theme.of(context).colorScheme.error, size: 26),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -414,7 +421,7 @@ class _SosScreenState extends State<SosScreen> {
                 Text(
                   'WARNING: SOS Misuse is a Punishable Offence',
                   style: GoogleFonts.outfit(
-                    color: const Color(0xFFD11A4A),
+                    color: Theme.of(context).colorScheme.error,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w900,
                     height: 1.25,
@@ -429,7 +436,7 @@ class _SosScreenState extends State<SosScreen> {
                   'Your identity, live location and the exact time are '
                   'recorded with every SOS you send.',
                   style: GoogleFonts.outfit(
-                    color: const Color(0xFF7A2138),
+                    color: Theme.of(context).colorScheme.onErrorContainer,
                     fontSize: 12.5,
                     height: 1.45,
                     fontWeight: FontWeight.w600,
@@ -503,7 +510,7 @@ class _SosScreenState extends State<SosScreen> {
           _buildMisuseWarning(),
           _buildKycStatusCard(
             icon: Icons.verified_user_outlined,
-            color: _pink,
+            color: _accent,
             title: 'Verify KYC to Activate SOS',
             message: 'For your safety and to prevent misuse of this emergency '
                 'network, please verify your identity once before using SOS.',
@@ -524,9 +531,9 @@ class _SosScreenState extends State<SosScreen> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _card,
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: const Color(0xFFFFD2E6)),
+        border: Border.all(color: _border),
         boxShadow: [
           BoxShadow(color: color.withValues(alpha: 0.14), blurRadius: 28, offset: const Offset(0, 14)),
         ],
@@ -537,11 +544,11 @@ class _SosScreenState extends State<SosScreen> {
           const SizedBox(height: 14),
           Text(title,
               textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(color: _navy, fontSize: 18, fontWeight: FontWeight.w900),),
+               style: GoogleFonts.outfit(color: _text, fontSize: 18, fontWeight: FontWeight.w900),),
           const SizedBox(height: 8),
           Text(message,
               textAlign: TextAlign.center,
-              style: GoogleFonts.notoSansTamil(color: const Color(0xFF7A4B63), fontSize: 13, height: 1.4),),
+               style: GoogleFonts.notoSansTamil(color: _muted, fontSize: 13, height: 1.4),),
           if (actionLabel != null) ...[
             const SizedBox(height: 18),
             SizedBox(
@@ -551,7 +558,7 @@ class _SosScreenState extends State<SosScreen> {
                 onPressed: () => Navigator.push(context,
                     MaterialPageRoute<void>(builder: (_) => const SosKycVerificationScreen()),),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _pink,
+                   backgroundColor: _accent,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 child: Text(actionLabel,
@@ -568,9 +575,9 @@ class _SosScreenState extends State<SosScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _card,
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: const Color(0xFFFFD2E6)),
+        border: Border.all(color: _border),
         boxShadow: [
           BoxShadow(
             color: _red.withValues(alpha: 0.14),
@@ -584,7 +591,7 @@ class _SosScreenState extends State<SosScreen> {
           Text(
             'Emergency SOS',
             style: GoogleFonts.outfit(
-              color: _navy,
+             color: _text,
               fontSize: 24,
               fontWeight: FontWeight.w900,
             ),
@@ -594,7 +601,7 @@ class _SosScreenState extends State<SosScreen> {
             'Tap the button 3 times within 3 seconds.',
             textAlign: TextAlign.center,
             style: GoogleFonts.notoSansTamil(
-              color: const Color(0xFF7A4B63),
+               color: _muted,
               fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
@@ -608,8 +615,8 @@ class _SosScreenState extends State<SosScreen> {
               height: 210,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [_red, _darkRed],
+                 gradient: LinearGradient(
+                   colors: [_red, _darkRed],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -673,7 +680,7 @@ class _SosScreenState extends State<SosScreen> {
         icon: const Icon(Icons.local_police_rounded),
         label: const Text('Call Police (100)'),
         style: FilledButton.styleFrom(
-          backgroundColor: _navy,
+           backgroundColor: _navy,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
@@ -691,14 +698,14 @@ class _SosScreenState extends State<SosScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF7FB),
+        color: _surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFFFD2E6)),
+        border: Border.all(color: _border),
       ),
       child: Text(
         'When SOS is triggered, nearby Heroes and NJ Tech Call Center receive the alert. Stay where you are if safe, and call Police 100 for immediate emergency help.',
         style: GoogleFonts.notoSansTamil(
-          color: const Color(0xFF5C2845),
+           color: _muted,
           fontWeight: FontWeight.w700,
           height: 1.45,
         ),

@@ -241,6 +241,7 @@ class SignatureOrder {
   final String customerId;
   final String customerName;
   final String customerPhone;
+  final String city;
   final List<SignatureOrderItem> items;
   final double subtotal;
   final double deliveryFee;
@@ -262,11 +263,23 @@ class SignatureOrder {
   final String? promoCode;
   final double discount;
 
+  /// Trade-in applied at checkout: the device the customer is handing
+  /// over, the credit actually deducted, and the top of the app's
+  /// estimate. Recorded because the credit is only an ESTIMATE — the shop
+  /// re-checks the phone on inspection, and `exchangeEstimateMax` is what
+  /// tells it how much more (if any) the customer was led to expect.
+  final String? exchangeDevice;
+  final double exchangeCredit;
+  final int? exchangeEstimateMax;
+  final String? exchangeRequestId;
+  final String? exchangeVerificationStatus;
+
   const SignatureOrder({
     required this.orderId,
     required this.customerId,
     required this.customerName,
     required this.customerPhone,
+    this.city = 'erode',
     required this.items,
     required this.subtotal,
     this.deliveryFee = 0.0,
@@ -284,6 +297,11 @@ class SignatureOrder {
     required this.updatedAt,
     this.promoCode,
     this.discount = 0.0,
+    this.exchangeDevice,
+    this.exchangeCredit = 0.0,
+    this.exchangeEstimateMax,
+    this.exchangeRequestId,
+    this.exchangeVerificationStatus,
   });
 
   factory SignatureOrder.fromFirestore(DocumentSnapshot doc) {
@@ -355,6 +373,7 @@ class SignatureOrder {
       customerId: (data['customerId'] as String?) ?? '',
       customerName: (data['customerName'] as String?) ?? 'Customer',
       customerPhone: (data['customerPhone'] as String?) ?? '',
+      city: (data['city'] as String?)?.trim().toLowerCase() ?? 'erode',
       items: itemList,
       subtotal: (data['subtotal'] as num?)?.toDouble() ?? 0.0,
       deliveryFee: (data['deliveryFee'] as num?)?.toDouble() ?? 0.0,
@@ -372,6 +391,11 @@ class SignatureOrder {
       updatedAt: updatedAt,
       promoCode: _nonEmpty(data['promoCode']),
       discount: (data['discount'] as num?)?.toDouble() ?? 0.0,
+      exchangeDevice: _nonEmpty(data['exchangeDevice']),
+      exchangeCredit: (data['exchangeCredit'] as num?)?.toDouble() ?? 0.0,
+      exchangeEstimateMax: (data['exchangeEstimateMax'] as num?)?.toInt(),
+      exchangeRequestId: _nonEmpty(data['exchangeRequestId']),
+      exchangeVerificationStatus: _nonEmpty(data['exchangeVerificationStatus']),
     );
   }
 
@@ -380,6 +404,7 @@ class SignatureOrder {
       'customerId': customerId,
       'customerName': customerName,
       'customerPhone': customerPhone,
+      'city': city,
       'items': items.map((i) => i.toMap()).toList(),
       'subtotal': subtotal,
       'deliveryFee': deliveryFee,
@@ -399,6 +424,13 @@ class SignatureOrder {
       'updatedAt': Timestamp.fromDate(updatedAt),
       if (promoCode != null) 'promoCode': promoCode,
       if (discount > 0) 'discount': discount,
+      if (exchangeDevice != null) 'exchangeDevice': exchangeDevice,
+      if (exchangeCredit > 0) 'exchangeCredit': exchangeCredit,
+      if (exchangeEstimateMax != null)
+        'exchangeEstimateMax': exchangeEstimateMax,
+      if (exchangeRequestId != null) 'exchangeRequestId': exchangeRequestId,
+      if (exchangeVerificationStatus != null)
+        'exchangeVerificationStatus': exchangeVerificationStatus,
     };
   }
 }
@@ -464,6 +496,9 @@ class SignaturePromoCode {
     this.active = true,
     this.expiresAt,
     this.description = '',
+    this.eligibleProductIds = const [],
+    this.minProductPrice,
+    this.maxProductPrice,
   });
 
   final String code;
@@ -479,6 +514,11 @@ class SignaturePromoCode {
   final DateTime? expiresAt;
   final String description;
 
+  /// Empty means all products. Price band uses the selected product's price.
+  final List<String> eligibleProductIds;
+  final double? minProductPrice;
+  final double? maxProductPrice;
+
   factory SignaturePromoCode.fromMap(String code, Map<String, dynamic> d) {
     final exp = d['expiresAt'];
     return SignaturePromoCode(
@@ -490,6 +530,11 @@ class SignaturePromoCode {
       active: (d['active'] as bool?) ?? true,
       expiresAt: exp is Timestamp ? exp.toDate() : null,
       description: (d['description'] as String?)?.trim() ?? '',
+      eligibleProductIds:
+          (d['eligibleProductIds'] as List?)?.whereType<String>().toList() ??
+              const [],
+      minProductPrice: (d['minProductPrice'] as num?)?.toDouble(),
+      maxProductPrice: (d['maxProductPrice'] as num?)?.toDouble(),
     );
   }
 
@@ -501,16 +546,36 @@ class SignaturePromoCode {
         'active': active,
         if (expiresAt != null) 'expiresAt': Timestamp.fromDate(expiresAt!),
         'description': description,
+        if (eligibleProductIds.isNotEmpty)
+          'eligibleProductIds': eligibleProductIds,
+        if (minProductPrice != null) 'minProductPrice': minProductPrice,
+        if (maxProductPrice != null) 'maxProductPrice': maxProductPrice,
       };
 
   /// Why this code cannot be used on [subtotal] right now, or null if it can.
-  String? rejectReason(double subtotal, {DateTime? now}) {
+  String? rejectReason(double subtotal,
+      {DateTime? now, SignatureProduct? product}) {
     if (!active) return 'This code is no longer active';
     if (expiresAt != null && (now ?? DateTime.now()).isAfter(expiresAt!)) {
       return 'This code has expired';
     }
     if (subtotal < minOrder) {
       return 'Add items worth ₹${minOrder.toStringAsFixed(0)} to use this code';
+    }
+    if (eligibleProductIds.isNotEmpty ||
+        minProductPrice != null ||
+        maxProductPrice != null) {
+      if (product == null) return 'Select an eligible product for this code';
+      if (eligibleProductIds.isNotEmpty &&
+          !eligibleProductIds.contains(product.id)) {
+        return 'This code is not available for this product';
+      }
+      if (minProductPrice != null && product.price < minProductPrice!) {
+        return 'This code needs a higher-priced product';
+      }
+      if (maxProductPrice != null && product.price > maxProductPrice!) {
+        return 'This code is for a different price range';
+      }
     }
     if (value <= 0) return 'This code has no discount';
     return null;

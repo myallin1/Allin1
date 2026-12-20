@@ -8,28 +8,58 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/signature_mobile_models.dart';
+import '../config/city_config.dart';
+import 'city_service.dart';
+import 'hive_cache.dart';
 import 'service_request_service.dart';
+import 'firestore_usage_tracking.dart';
+
+class SignatureOrderDispatchException implements Exception {
+  const SignatureOrderDispatchException(this.order);
+  final SignatureOrder order;
+
+  @override
+  String toString() =>
+      'Order ${order.orderId} was saved, but delivery dispatch needs attention.';
+}
 
 class SignatureMobileService {
-  SignatureMobileService._();
+  SignatureMobileService._({FirebaseFirestore? firestore})
+      : _firestore = firestore ?? FirebaseFirestore.instance,
+        _useCatalogCache = firestore == null;
+
+  @visibleForTesting
+  SignatureMobileService.forTesting(FirebaseFirestore firestore)
+      : _firestore = firestore,
+        _useCatalogCache = false;
+
   static final SignatureMobileService instance = SignatureMobileService._();
+
+  final FirebaseFirestore _firestore;
+  final bool _useCatalogCache;
 
   static const String productCollection = 'signature_mobile_products';
   static const String orderCollection = 'signature_orders';
   static const String offerCollection = 'signature_offers';
+  static const Map<SignatureCategory, List<String>> _categoryAliases = {
+    SignatureCategory.accessory: ['accessory', 'accessories'],
+    SignatureCategory.sparePart: ['spare_part', 'spare', 'sparepart'],
+  };
   static const String promoCollection = 'signature_promo_codes';
 
   CollectionReference<Map<String, dynamic>> get _productsRef =>
-      FirebaseFirestore.instance.collection(productCollection);
+      _firestore.collection(productCollection);
 
   CollectionReference<Map<String, dynamic>> get _ordersRef =>
-      FirebaseFirestore.instance.collection(orderCollection);
+      _firestore.collection(orderCollection);
 
   CollectionReference<Map<String, dynamic>> get _offersRef =>
-      FirebaseFirestore.instance.collection(offerCollection);
+      _firestore.collection(offerCollection);
 
   CollectionReference<Map<String, dynamic>> get _promosRef =>
-      FirebaseFirestore.instance.collection(promoCollection);
+      _firestore.collection(promoCollection);
+
+  String reserveOrderId() => 'SIG_${_ordersRef.doc().id}';
 
   /// Curated default catalog for instant offline/zero-wait browsing
   static final List<SignatureProduct> kCuratedSignatureCatalog = [
@@ -46,8 +76,11 @@ class SignatureMobileService {
       ram: '6GB',
       color: 'Black / Blue / Pink',
       warrantyText: '1 Year Apple Official Warranty',
-      imageUrl:
-          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/iphone_15_sealed.jpg',
+      imageUrl: 'https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-1.jpg',
+      galleryImages: [
+        'https://fdn.gsmarena.com/imgroot/news/23/09/apple-iphone-15-pro-max-review/-1200w5/gsmarena_002.jpg',
+        'https://fdn.gsmarena.com/imgroot/news/23/09/apple-iphone-15-pro-max-review/-1200w5/gsmarena_003.jpg'
+      ],
       highlights: [
         'Dynamic Island',
         '48MP Main Camera',
@@ -70,7 +103,10 @@ class SignatureMobileService {
       color: 'Onyx Black / Cobalt Violet',
       warrantyText: '1 Year Samsung India Warranty',
       imageUrl:
-          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/samsung_s24.jpg',
+          'https://fdn2.gsmarena.com/vv/pics/samsung/samsung-galaxy-s24-5g-sm-s921-1.jpg',
+      galleryImages: [
+        'https://fdn.gsmarena.com/imgroot/news/24/01/samsung-galaxy-s24-official/-476x476w5/gsmarena_002.jpg'
+      ],
       highlights: [
         'Galaxy AI Features',
         '120Hz Dynamic AMOLED',
@@ -91,8 +127,7 @@ class SignatureMobileService {
       ram: '16GB',
       color: 'Cool Blue / Iron Gray',
       warrantyText: '1 Year OnePlus Official Warranty',
-      imageUrl:
-          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/oneplus_12r.jpg',
+      imageUrl: 'https://fdn2.gsmarena.com/vv/pics/oneplus/oneplus-12r-1.jpg',
       highlights: [
         'Snapdragon 8 Gen 2',
         '100W SUPERVOOC Charge',
@@ -114,7 +149,7 @@ class SignatureMobileService {
       color: 'Fusion Purple / Fusion Black',
       warrantyText: '1 Year Xiaomi India Warranty',
       imageUrl:
-          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/redmi_note13pro.jpg',
+          'https://fdn2.gsmarena.com/vv/pics/xiaomi/xiaomi-redmi-note-13-pro-plus-1.jpg',
       highlights: [
         '200MP OIS Camera',
         '120W HyperCharge',
@@ -138,8 +173,7 @@ class SignatureMobileService {
       ram: '4GB',
       color: 'Midnight Blue / Starlight',
       warrantyText: '6 Months NJ Tech Comprehensive Warranty',
-      imageUrl:
-          'https://res.cloudinary.com/qx5zvm4w/image/upload/v1724000000/mobiles/iphone13_used.jpg',
+      imageUrl: 'https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-1.jpg',
       highlights: [
         '32-Point Quality Inspected',
         'Original Battery & Display',
@@ -298,15 +332,48 @@ class SignatureMobileService {
     SignatureCategory? category,
     String? brand,
     String? query,
+    bool forceRefresh = false,
   }) async {
+    final cacheKey = 'mobile_catalog_${category?.name ?? 'all'}';
     try {
-      final snap = await _productsRef.limit(50).get();
+      final aliases = category == null ? null : _categoryAliases[category];
+      if (_useCatalogCache && !forceRefresh && brand == null && query == null) {
+        final cached = await HiveCache.get<List<dynamic>>(cacheKey);
+        if (cached != null) {
+          return cached
+              .whereType<Map<dynamic, dynamic>>()
+              .map((raw) => SignatureProduct.fromMap(
+                    raw['id']?.toString() ?? '',
+                    Map<String, dynamic>.from(
+                        raw['data'] as Map<dynamic, dynamic>),
+                  ))
+              .toList();
+        }
+      }
+      Query<Map<String, dynamic>> productsQuery = _productsRef;
+      if (aliases != null) {
+        productsQuery = productsQuery.where('category', whereIn: aliases);
+      }
+      final snap = await productsQuery.limit(50).trackedGet(
+            screen: 'signature_catalog',
+            action: 'products',
+          );
       List<SignatureProduct> products = [];
 
       if (snap.docs.isNotEmpty) {
         products = snap.docs
             .map((doc) => SignatureProduct.fromMap(doc.id, doc.data()))
             .toList();
+      } else if (aliases != null) {
+        // Preserve the starter catalog only when the remote collection is
+        // genuinely empty; an empty category in a populated catalog stays
+        // empty instead of showing unrelated demo stock.
+        final anyProduct = await _productsRef.limit(1).trackedGet(
+              screen: 'signature_catalog',
+              action: 'catalog_exists',
+            );
+        products =
+            anyProduct.docs.isEmpty ? List.from(kCuratedSignatureCatalog) : [];
       } else {
         // Return rich initial catalog if remote collection is empty
         products = List.from(kCuratedSignatureCatalog);
@@ -330,10 +397,45 @@ class SignatureMobileService {
             .toList();
       }
 
+      // Cache only the unfiltered catalogue result. Search and brand filters
+      // stay in memory so one shared snapshot can serve all local filters.
+      if (_useCatalogCache && brand == null && query == null) {
+        await HiveCache.put(
+          cacheKey,
+          products.map((p) => {'id': p.id, 'data': p.toMap()}).toList(),
+          ttl: const Duration(minutes: 30),
+        );
+      }
+
       return products;
     } catch (e) {
       debugPrint('[SignatureMobileService] getProducts error: $e');
-      return List.from(kCuratedSignatureCatalog);
+      var products = List<SignatureProduct>.from(kCuratedSignatureCatalog);
+      if (category != null) {
+        products = products.where((p) => p.category == category).toList();
+      }
+      if (brand != null && brand.isNotEmpty && brand != 'All') {
+        products = products
+            .where((p) => p.brand.toLowerCase() == brand.toLowerCase())
+            .toList();
+      }
+      if (query != null && query.trim().isNotEmpty) {
+        final q = query.trim().toLowerCase();
+        products = products
+            .where((p) =>
+                p.name.toLowerCase().contains(q) ||
+                p.brand.toLowerCase().contains(q) ||
+                (p.storage?.toLowerCase().contains(q) ?? false))
+            .toList();
+      }
+      if (_useCatalogCache && brand == null && query == null) {
+        await HiveCache.put(
+          cacheKey,
+          products.map((p) => {'id': p.id, 'data': p.toMap()}).toList(),
+          ttl: const Duration(minutes: 30),
+        );
+      }
+      return products;
     }
   }
 
@@ -350,44 +452,99 @@ class SignatureMobileService {
     String paymentStatus = 'pending',
     String? promoCode,
     double discount = 0.0,
+    double exchangeCredit = 0.0,
+    String? exchangeDevice,
+    int? exchangeEstimateMax,
+    String? exchangeRequestId,
+    String? exchangeVerificationStatus,
+    String? clientOrderId,
+    bool checkExistingOrder = false,
+    String? city,
   }) async {
+    if (items.isEmpty || items.any((item) => item.quantity <= 0)) {
+      throw StateError('Choose at least one product with a valid quantity.');
+    }
     final now = DateTime.now();
-    final orderId = 'SIG_${now.millisecondsSinceEpoch}';
-    final subtotal = items.fold<double>(0, (sum, it) => sum + it.total);
-    final safeDiscount = discount.clamp(0.0, subtotal).toDouble();
-    final totalAmount = subtotal -
-        safeDiscount +
-        (deliveryMode == SignatureDeliveryMode.doorstep ? deliveryFee : 0.0);
-
-    // Create linked Service Request so Hero can deliver if Doorstep
-    String? serviceRequestId;
-    if (deliveryMode == SignatureDeliveryMode.doorstep) {
+    final orderCity =
+        citySlugFromName(city) ?? await CityService.getCurrentCity();
+    final orderId = clientOrderId ?? reserveOrderId();
+    final orderRef = _ordersRef.doc(orderId);
+    if (clientOrderId != null && checkExistingOrder) {
       try {
-        final itemsSummary =
-            items.map((i) => '${i.quantity}x ${i.productName}').join(', ');
-        serviceRequestId = await ServiceRequestService().createServiceRequest(
-          requestType: 'signature_mobile_delivery',
-          customerId: customerId,
-          customerName: customerName,
-          customerPhone: customerPhone,
-          details: {
-            'orderId': orderId,
-            'itemsSummary': itemsSummary,
-            'totalAmount': totalAmount,
-            'deliveryAddress': deliveryAddress ?? 'Customer Address',
-            'shopAddress': 'NJ Tech Mobile Service Center, Erode',
-            'deliveryMode': deliveryMode.name,
-            'paymentMethod': paymentMethod,
-            'paymentStatus': paymentStatus,
-            if (promoCode != null) 'promoCode': promoCode,
-            if (safeDiscount > 0) 'discount': safeDiscount,
-          },
+        final existing = await orderRef.trackedGet(
+          screen: 'signature_checkout',
+          action: 'existing_order',
         );
-      } catch (e) {
-        debugPrint('[SignatureMobileService] createServiceRequest error: $e');
+        if (existing.exists) {
+          final order = SignatureOrder.fromFirestore(existing);
+          if (order.customerId != customerId) {
+            throw StateError('This order belongs to another customer.');
+          }
+          return order;
+        }
+      } on FirebaseException catch (e) {
+        // Rules cannot authorize reading a missing owner-only order doc.
+        // The subsequent create still has to pass the normal write rules.
+        if (e.code != 'permission-denied') rethrow;
       }
     }
+    // Re-read inventory before accepting the checkout. This checks the
+    // seller's latest values but cannot reserve stock under customer rules.
+    final selectedProducts = <SignatureProduct>[];
+    for (final item in items) {
+      final snap = await _productsRef.doc(item.productId).trackedGet(
+            screen: 'signature_checkout',
+            action: 'inventory_recheck',
+          );
+      SignatureProduct? product;
+      if (snap.exists) {
+        product = SignatureProduct.fromMap(snap.id, snap.data()!);
+      } else {
+        for (final curated in kCuratedSignatureCatalog) {
+          if (curated.id == item.productId) product = curated;
+        }
+      }
+      if (product == null ||
+          !product.inStock ||
+          product.stockCount < item.quantity) {
+        throw StateError(
+            '${item.productName} is no longer available in that quantity.');
+      }
+      if (product.price != item.price) {
+        throw StateError(
+            '${item.productName} price changed. Reopen checkout to review it.');
+      }
+      selectedProducts.add(product);
+    }
+    final subtotal = items.fold<double>(0, (sum, it) => sum + it.total);
+    var safeDiscount = 0.0;
+    if (promoCode != null && promoCode.trim().isNotEmpty) {
+      final promo = await lookupPromo(promoCode);
+      if (promo == null ||
+          selectedProducts.any((product) =>
+              promo.rejectReason(subtotal, product: product) != null)) {
+        throw StateError('Promo code is no longer valid. Review your total.');
+      }
+      safeDiscount = promo.discountFor(subtotal);
+      if ((safeDiscount - discount).abs() > 0.01) {
+        throw StateError('Promo amount changed. Review your total.');
+      }
+    }
+    final effectiveDelivery =
+        deliveryMode == SignatureDeliveryMode.doorstep ? deliveryFee : 0.0;
+    // Clamped the same way as the promo: a trade-in can reduce the whole
+    // bill — delivery included — but never make it negative. The client
+    // caps it with the identical formula, so the total the customer saw is
+    // the total the shop collects.
+    final safeExchange = exchangeCredit
+        .clamp(0.0, subtotal - safeDiscount + effectiveDelivery)
+        .toDouble();
+    final totalAmount =
+        subtotal - safeDiscount - safeExchange + effectiveDelivery;
 
+    final serviceRequestId = deliveryMode == SignatureDeliveryMode.doorstep
+        ? ServiceRequestService().reserveRequestId()
+        : null;
     final order = SignatureOrder(
       orderId: orderId,
       customerId: customerId,
@@ -404,11 +561,68 @@ class SignatureMobileService {
       serviceRequestId: serviceRequestId,
       createdAt: now,
       updatedAt: now,
-      promoCode: promoCode,
+      promoCode: safeDiscount > 0 ? promoCode : null,
       discount: safeDiscount,
+      exchangeDevice: exchangeDevice,
+      exchangeCredit: safeExchange,
+      exchangeEstimateMax: exchangeEstimateMax,
+      exchangeRequestId: exchangeRequestId,
+      exchangeVerificationStatus: exchangeVerificationStatus,
+      city: orderCity,
     );
 
-    await _ordersRef.doc(orderId).set(order.toMap());
+    if (deliveryMode == SignatureDeliveryMode.doorstep) {
+      var committed = false;
+      try {
+        final itemsSummary =
+            items.map((i) => '${i.quantity}x ${i.productName}').join(', ');
+        await ServiceRequestService().createServiceRequest(
+          preGeneratedRequestId: serviceRequestId,
+          persistWithRequest: (requestRef, requestData) async {
+            final batch = _firestore.batch();
+            batch.set(orderRef, order.toMap());
+            batch.set(requestRef, requestData);
+            await batch.commit();
+            committed = true;
+          },
+          requestType: 'signature_mobile_delivery',
+          customerId: customerId,
+          customerName: customerName,
+          customerPhone: customerPhone,
+          details: {
+            'orderId': orderId,
+            'itemsSummary': itemsSummary,
+            'totalAmount': totalAmount,
+            'deliveryAddress': deliveryAddress ?? 'Customer Address',
+            'shopAddress':
+                'NJ Tech Mobile Service Center, ${cityLabelFor(orderCity)}',
+            'city': orderCity,
+            'deliveryMode': deliveryMode.name,
+            'paymentMethod': paymentMethod,
+            'paymentStatus': paymentStatus,
+            if (promoCode != null) 'promoCode': promoCode,
+            if (safeDiscount > 0) 'discount': safeDiscount,
+            // Carried onto the delivery request so the hero (and the
+            // shop) knows a trade-in is part of this order before
+            // collecting payment.
+            if (exchangeDevice != null) 'exchangeDevice': exchangeDevice,
+            if (safeExchange > 0) 'exchangeCredit': safeExchange,
+            if (exchangeEstimateMax != null)
+              'exchangeEstimateMax': exchangeEstimateMax,
+            if (exchangeRequestId != null)
+              'exchangeRequestId': exchangeRequestId,
+            if (exchangeVerificationStatus != null)
+              'exchangeVerificationStatus': exchangeVerificationStatus,
+          },
+        );
+      } catch (e) {
+        debugPrint('[SignatureMobileService] createServiceRequest error: $e');
+        if (committed) throw SignatureOrderDispatchException(order);
+        rethrow;
+      }
+    } else {
+      await orderRef.set(order.toMap());
+    }
     return order;
   }
 
@@ -432,7 +646,7 @@ class SignatureMobileService {
     return _ordersRef
         .where('customerId', isEqualTo: customerId)
         .orderBy('createdAt', descending: true)
-        .snapshots()
+        .trackedSnapshots(screen: 'signature_orders', action: 'customer_orders')
         .map(
           (snap) => snap.docs.map(SignatureOrder.fromFirestore).toList(),
         );
@@ -440,7 +654,13 @@ class SignatureMobileService {
 
   /// Stream single order for tracking
   Stream<SignatureOrder?> streamOrder(String orderId) {
-    return _ordersRef.doc(orderId).snapshots().map((doc) {
+    return _ordersRef
+        .doc(orderId)
+        .trackedSnapshots(
+          screen: 'signature_order_tracking',
+          action: 'order',
+        )
+        .map((doc) {
       if (!doc.exists) return null;
       return SignatureOrder.fromFirestore(doc);
     });
@@ -451,11 +671,35 @@ class SignatureMobileService {
   /// Active store banners. Equality-only query — no composite index.
   Future<List<SignatureOffer>> getActiveOffers() async {
     try {
-      final snap = await _offersRef.where('active', isEqualTo: true).get();
-      return snap.docs
+      if (_useCatalogCache) {
+        final cached =
+            await HiveCache.get<List<dynamic>>('mobile_active_offers');
+        if (cached != null) {
+          return cached
+              .whereType<Map<dynamic, dynamic>>()
+              .map((raw) => SignatureOffer.fromMap(
+                    raw['id']?.toString() ?? '',
+                    Map<String, dynamic>.from(
+                        raw['data'] as Map<dynamic, dynamic>),
+                  ))
+              .toList();
+        }
+      }
+      final snap = await _offersRef
+          .where('active', isEqualTo: true)
+          .trackedGet(screen: 'signature_offers', action: 'active_offers');
+      final offers = snap.docs
           .map((d) => SignatureOffer.fromMap(d.id, d.data()))
           .toList()
         ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+      if (_useCatalogCache) {
+        await HiveCache.put(
+          'mobile_active_offers',
+          offers.map((o) => {'id': o.id, 'data': o.toMap()}).toList(),
+          ttl: const Duration(minutes: 30),
+        );
+      }
+      return offers;
     } catch (e) {
       debugPrint('[SignatureMobileService] getActiveOffers error: $e');
       return const [];
@@ -466,15 +710,19 @@ class SignatureMobileService {
   Future<SignaturePromoCode?> lookupPromo(String code) async {
     final c = code.trim().toUpperCase();
     if (c.isEmpty) return null;
-    final doc = await _promosRef.doc(c).get();
+    final doc = await _promosRef.doc(c).trackedGet(
+          screen: 'signature_checkout',
+          action: 'promo_lookup',
+        );
     if (!doc.exists) return null;
     return SignaturePromoCode.fromMap(doc.id, doc.data() ?? const {});
   }
 
   // ── Admin ─────────────────────────────────────────────────────────
 
-  Stream<List<SignatureProduct>> watchAllProducts() =>
-      _productsRef.snapshots().map((s) =>
+  Stream<List<SignatureProduct>> watchAllProducts() => _productsRef
+      .trackedSnapshots(screen: 'signature_admin', action: 'products')
+      .map((s) =>
           s.docs.map((d) => SignatureProduct.fromMap(d.id, d.data())).toList()
             ..sort((a, b) => a.name.compareTo(b.name)));
 
@@ -495,7 +743,7 @@ class SignatureMobileService {
   /// while the collection is EMPTY — the first admin-added product would
   /// otherwise make every starter item vanish at once.
   Future<int> importStarterCatalog() async {
-    final batch = FirebaseFirestore.instance.batch();
+    final batch = _firestore.batch();
     for (final p in kCuratedSignatureCatalog) {
       batch.set(
           _productsRef.doc(p.id),
@@ -509,7 +757,9 @@ class SignatureMobileService {
     return kCuratedSignatureCatalog.length;
   }
 
-  Stream<List<SignatureOffer>> watchAllOffers() => _offersRef.snapshots().map(
+  Stream<List<SignatureOffer>> watchAllOffers() => _offersRef
+      .trackedSnapshots(screen: 'signature_admin', action: 'offers')
+      .map(
         (s) =>
             s.docs.map((d) => SignatureOffer.fromMap(d.id, d.data())).toList()
               ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)),
@@ -526,13 +776,14 @@ class SignatureMobileService {
 
   Future<void> deleteOffer(String id) => _offersRef.doc(id).delete();
 
-  Stream<List<SignaturePromoCode>> watchAllPromos() =>
-      _promosRef.snapshots().map(
-            (s) => s.docs
-                .map((d) => SignaturePromoCode.fromMap(d.id, d.data()))
-                .toList()
-              ..sort((a, b) => a.code.compareTo(b.code)),
-          );
+  Stream<List<SignaturePromoCode>> watchAllPromos() => _promosRef
+      .trackedSnapshots(screen: 'signature_admin', action: 'promos')
+      .map(
+        (s) => s.docs
+            .map((d) => SignaturePromoCode.fromMap(d.id, d.data()))
+            .toList()
+          ..sort((a, b) => a.code.compareTo(b.code)),
+      );
 
   Future<void> savePromo(SignaturePromoCode promo) =>
       _promosRef.doc(promo.code.toUpperCase()).set({
@@ -546,7 +797,7 @@ class SignatureMobileService {
   Stream<List<SignatureOrder>> watchRecentOrders({int limit = 50}) => _ordersRef
       .orderBy('createdAt', descending: true)
       .limit(limit)
-      .snapshots()
+      .trackedSnapshots(screen: 'signature_admin', action: 'recent_orders')
       .map((s) => s.docs.map(SignatureOrder.fromFirestore).toList());
 
   Future<void> updateOrderStatus(String orderId, SignatureOrderStatus status,
@@ -557,4 +808,6 @@ class SignatureMobileService {
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
+
+  Future<void> deleteOrder(String orderId) => _ordersRef.doc(orderId).delete();
 }

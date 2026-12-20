@@ -29,14 +29,8 @@ import '../models/food_models.dart';
 import '../services/food_seller_service.dart';
 import 'seller_meat_menu_builder_screen.dart';
 
-const Color _bg = Color(0xFFF7FAF8);
-const Color _card = Color(0xFFFFFFFF);
-const Color _card2 = Color(0xFFF1F6F3);
 const Color _teal = Color(0xFF11998E);
 const Color _tealDark = Color(0xFF0C6B63);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
 const int _kStepCount = 2;
 const List<String> _kStepLabels = ['Shop Details', 'Contact & Location'];
 
@@ -61,6 +55,13 @@ class _SellerMeatOnboardingScreenState
 
   final FoodSellerService _service = FoodSellerService();
   final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  Color get _bg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _card => Theme.of(context).cardColor;
+  Color get _card2 => Theme.of(context).colorScheme.surfaceContainerHighest;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _border => Theme.of(context).colorScheme.outlineVariant;
 
   @override
   void dispose() {
@@ -140,7 +141,7 @@ class _SellerMeatOnboardingScreenState
         backgroundColor: _card,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: _text),
+            icon: Icon(Icons.arrow_back, color: _text),
           onPressed: () =>
               _currentStep == 0 ? Navigator.pop(context) : _goToStep(_currentStep - 1),
         ),

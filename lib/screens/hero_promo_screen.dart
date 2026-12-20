@@ -1,24 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'dashboard_screen.dart' show kPink, kBg, kText, kMuted, kSurface, kPinkDark;
 
 class HeroPromoScreen extends StatelessWidget {
   const HeroPromoScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final background = theme.scaffoldBackgroundColor;
+    final surface = theme.colorScheme.surface;
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        theme.colorScheme.onSurface.withValues(alpha: 0.7);
+    final accent = theme.colorScheme.secondary;
+
     return Scaffold(
-      backgroundColor: kBg,
+      backgroundColor: background,
       appBar: AppBar(
-        backgroundColor: kBg,
+        backgroundColor: background,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: const BackButton(color: Color(0xFFFF4FA3)),
+        leading: BackButton(color: accent),
         title: Text(
           'Join as a Hero',
           style: GoogleFonts.outfit(
-            color: kText,
+            color: text,
             fontWeight: FontWeight.w800,
             fontSize: 18,
           ),
@@ -38,20 +45,20 @@ class HeroPromoScreen extends StatelessWidget {
                 errorBuilder: (context, error, stackTrace) => Container(
                   height: 200,
                   decoration: BoxDecoration(
-                    color: kSurface,
+                    color: surface,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: kMuted.withValues(alpha: 0.2)),
+                    border: Border.all(color: muted.withValues(alpha: 0.2)),
                   ),
                   alignment: Alignment.center,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.image_rounded, size: 48, color: kMuted),
+                      Icon(Icons.image_rounded, size: 48, color: muted),
                       const SizedBox(height: 8),
                       Text(
                         'Upload your poster image here\n(assets/images/hero_promo_poster.png)',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: kMuted, fontSize: 12),
+                        style: TextStyle(color: muted, fontSize: 12),
                       ),
                     ],
                   ),
@@ -64,7 +71,7 @@ class HeroPromoScreen extends StatelessWidget {
             Text(
               'Hero Benefits',
               style: GoogleFonts.outfit(
-                color: kText,
+                color: text,
                 fontWeight: FontWeight.w800,
                 fontSize: 20,
               ),
@@ -129,14 +136,14 @@ class HeroPromoScreen extends StatelessWidget {
                       'Could not open the Hero app. Please visit '
                       'hero-allin1.web.app in your browser.',
                     ),
-                    backgroundColor: kPinkDark,
+                    backgroundColor: accent,
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: kPink,
+              backgroundColor: accent,
               foregroundColor: Colors.white,
               elevation: 0,
               padding: const EdgeInsets.symmetric(vertical: 16),
@@ -171,6 +178,12 @@ class _BenefitPoint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.secondary;
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        theme.colorScheme.onSurface.withValues(alpha: 0.7);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Row(
@@ -179,10 +192,10 @@ class _BenefitPoint extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: kPink.withValues(alpha: 0.1),
+              color: accent.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: kPink, size: 24),
+            child: Icon(icon, color: accent, size: 24),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -192,7 +205,7 @@ class _BenefitPoint extends StatelessWidget {
                 Text(
                   title,
                   style: GoogleFonts.outfit(
-                    color: kText,
+                    color: text,
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
                   ),
@@ -201,7 +214,7 @@ class _BenefitPoint extends StatelessWidget {
                 Text(
                   subtitle,
                   style: GoogleFonts.outfit(
-                    color: kMuted,
+                    color: muted,
                     fontWeight: FontWeight.w500,
                     fontSize: 13,
                   ),

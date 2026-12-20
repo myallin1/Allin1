@@ -45,6 +45,8 @@ import 'screens/dashboard_screen.dart';
 import 'screens/guru_chat_screen.dart';
 import 'screens/guru_offer_screen.dart';
 import 'screens/hero_booking_screen.dart';
+import 'screens/mobiles/device_diagnostics_screen.dart';
+import 'screens/mobiles/mobile_hub_screen.dart';
 import 'screens/partner_shop_order_screen.dart';
 import 'screens/seller_detail_screen.dart';
 import 'screens/settings_screen.dart';
@@ -80,6 +82,8 @@ import 'services/soundbox_easter_egg_service.dart';
 import 'services/theme_service.dart';
 import 'services/used_phone_customer_chitti_service.dart';
 import 'widgets/chitti_first_touch_greeter.dart';
+import 'widgets/permission_consent_gate.dart';
+import 'services/app_permission_policy.dart';
 import 'widgets/migration_notice_overlay.dart';
 
 @pragma('vm:entry-point')
@@ -248,18 +252,24 @@ class _BootFailedApp extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.wifi_off_rounded, color: Color(0xFF8F5A78), size: 48),
+                const Icon(Icons.wifi_off_rounded,
+                    color: Color(0xFF8F5A78), size: 48),
                 const SizedBox(height: 16),
                 const Text(
                   "Couldn't connect. Please check your internet and try again.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFF3D1230), fontSize: 14, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                      color: Color(0xFF3D1230),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 20),
                 ElevatedButton(
                   onPressed: onRetry,
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4FA3)),
-                  child: const Text('Retry', style: TextStyle(color: Colors.white)),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFFF4FA3)),
+                  child: const Text('Retry',
+                      style: TextStyle(color: Colors.white)),
                 ),
               ],
             ),
@@ -337,7 +347,8 @@ void main() async {
       // file already relied on, just now triggered by the one and only
       // runApp(CustomerApp()) call below instead of an early throwaway
       // frame.
-      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+      FirebaseMessaging.onBackgroundMessage(
+          _firebaseMessagingBackgroundHandler);
 
       final prevCustomerFlutterOnError = FlutterError.onError;
       FlutterError.onError = (details) {
@@ -400,14 +411,16 @@ void main() async {
           firebaseReady = true;
         } catch (e) {
           lastFirebaseError = e;
-          debugPrint('[main_customer] Firebase init attempt $attempt failed: $e');
+          debugPrint(
+              '[main_customer] Firebase init attempt $attempt failed: $e');
           if (attempt < 3) {
             await Future<void>.delayed(const Duration(seconds: 2));
           }
         }
       }
       if (!firebaseReady) {
-        debugPrint('[main_customer] Fatal: Firebase init failed after retries: $lastFirebaseError');
+        debugPrint(
+            '[main_customer] Fatal: Firebase init failed after retries: $lastFirebaseError');
         runApp(const _BootFailedApp(onRetry: main));
         return;
       }
@@ -554,7 +567,7 @@ Future<void> _runBootPhase1() async {
       // _runBootPhase1() returns, the pending code (if any) is
       // guaranteed to be on disk before anything downstream can read it.
       await AffiliateService.instance.captureRefFromUrl();
-      
+
       // Aug 16 2026: Check clipboard for APK install tracking
       await AffiliateService.instance.captureRefFromClipboard();
     }
@@ -628,29 +641,38 @@ void _syncCustomerFcmToken() {
       if (token != null && token.trim().isNotEmpty) {
         // merge:true — a customer mid-signup may not have a users/{uid}
         // doc yet, and a not-found update would silently lose the token.
-        await FirebaseFirestore.instance.collection('users').doc(uid).set({
-          'fcmToken': token,
-          'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true),);
+        await FirebaseFirestore.instance.collection('users').doc(uid).set(
+          {
+            'fcmToken': token,
+            'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true),
+        );
         debugPrint('[FCM] Token synced for customer $uid');
       }
     } catch (e) {
       debugPrint('[FCM] Customer token sync failed for $uid: $e');
     }
 
-    _customerFcmRefreshSub =
-        FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
-      unawaited(
-        FirebaseFirestore.instance.collection('users').doc(uid).set({
-          'fcmToken': newToken,
-          'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true),).catchError((Object e) {
-          debugPrint('[FCM] Customer token refresh write failed for $uid: $e');
-        }),
-      );
-    }, onError: (Object e) {
-      debugPrint('[FCM] Customer onTokenRefresh listener error: $e');
-    },);
+    _customerFcmRefreshSub = FirebaseMessaging.instance.onTokenRefresh.listen(
+      (newToken) {
+        unawaited(
+          FirebaseFirestore.instance.collection('users').doc(uid).set(
+            {
+              'fcmToken': newToken,
+              'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          ).catchError((Object e) {
+            debugPrint(
+                '[FCM] Customer token refresh write failed for $uid: $e');
+          }),
+        );
+      },
+      onError: (Object e) {
+        debugPrint('[FCM] Customer onTokenRefresh listener error: $e');
+      },
+    );
   });
 }
 
@@ -692,6 +714,10 @@ Future<void> _warmDeferredCaches() async {
     // app updates and a customer changing their language.
     unawaited(DailyGreetingNotificationService.instance.scheduleNext());
 
+    // initDeferred() above intentionally opens only the deferred boxes;
+    // cacheSettings uses the critical settings box. Guard this warm-up
+    // against the startup race so it cannot touch an uninitialized Hive box.
+    await CacheService().initCritical();
     await CacheService().cacheSettings({
       'bikeTaxiBaseFare': 25.0,
       'bikeTaxiPerKm': 12.0,
@@ -735,9 +761,11 @@ Future<void> _listenForSharedLocations() async {
     if (navigator == null) {
       return;
     }
-    unawaited(navigator.push<void>(
-      MaterialPageRoute<void>(builder: (_) => const HeroBookingScreen()),
-    ),);
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute<void>(builder: (_) => const HeroBookingScreen()),
+      ),
+    );
   });
 }
 
@@ -752,7 +780,11 @@ Future<void> _warmMapStack() async {
     // back on the customer app to make the map look active, driven by the
     // Admin Drawer's 3-mode selector (Normal/Busy/Peak/Off) in Firestore.
     // They now use the same strict road-snapping logic (no more ghosts).
-    FirebaseFirestore.instance.collection('system_settings').doc('app_status').trackedSnapshots().listen((snapshot) {
+    FirebaseFirestore.instance
+        .collection('system_settings')
+        .doc('app_status')
+        .trackedSnapshots()
+        .listen((snapshot) {
       final data = snapshot.data();
       final mode = data?['simulation_mode'] as String? ?? 'off';
       if (mode == 'off') {
@@ -795,7 +827,10 @@ Future<void> _restoreActiveRideIfNeeded() async {
     final snap = await FirebaseFirestore.instance
         .collection('rides')
         .doc(rideDocId)
-        .get();
+        .trackedGet(
+          screen: 'customer_startup',
+          action: 'active_ride_restore',
+        );
     final status = snap.data()?['status'] as String? ?? '';
     final activeStatuses = ['accepted', 'arriving', 'in_progress'];
     if (!activeStatuses.contains(status)) {
@@ -803,7 +838,8 @@ Future<void> _restoreActiveRideIfNeeded() async {
       debugPrint('[main_customer] Stale active ride cleared: $status');
       return;
     }
-    debugPrint('[main_customer] Active ride restored: $rideDocId status=$status');
+    debugPrint(
+        '[main_customer] Active ride restored: $rideDocId status=$status');
   } catch (e) {
     debugPrint('[main_customer] Ride restore error: $e');
   }
@@ -873,7 +909,9 @@ class CustomerApp extends StatelessWidget {
           home: const _IntroGate(),
           routes: {
             '/login': (_) => const CustomerLoginScreen(),
-            '/dashboard': (_) => const DashboardScreen(),
+            '/dashboard': (_) => DashboardScreen(
+                  key: DashboardScreen.dashboardKey,
+                ),
             '/settings': (_) => const SettingsScreen(),
             '/ai-settings': (_) => const AiSettingsScreen(),
             '/ai-assistant': (_) => const GuruChatScreen(),
@@ -932,6 +970,28 @@ class CustomerApp extends StatelessWidget {
                 builder: (_) => PartnerShopOrderScreen(shop: shop!),
               );
             }
+            if (settings.name == '/mobiles') {
+              final args = settings.arguments;
+              final initialTab = (args is Map && args['initialTab'] is int)
+                  ? (args['initialTab'] as int)
+                  : 0;
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => MobileHubScreen(initialTab: initialTab),
+              );
+            }
+            if (settings.name == '/exchange') {
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => const MobileHubScreen(initialTab: 1),
+              );
+            }
+            if (settings.name == '/diagnostics') {
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => const DeviceDiagnosticsScreen(),
+              );
+            }
             return null;
           },
           navigatorObservers: [
@@ -959,13 +1019,16 @@ class CustomerApp extends StatelessWidget {
           // that happens before a user gesture and this build ships as
           // a PWA. It passes every pointer straight through and removes
           // itself once the greeting has run.
-          builder: (context, child) => ChittiFirstTouchGreeter(
-            child: MigrationGate(
-              child: Stack(
-                children: [
-                  if (child != null) child,
-                  const GlobalGuruFab(),
-                ],
+          builder: (context, child) => PermissionConsentGate(
+            flavor: AppFlavor.customer,
+            child: ChittiFirstTouchGreeter(
+              child: MigrationGate(
+                child: Stack(
+                  children: [
+                    if (child != null) child,
+                    const GlobalGuruFab(),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1056,7 +1119,10 @@ class _FoodShopDetailRestoreLoader extends StatelessWidget {
       future: FirebaseFirestore.instance
           .collection('sellers')
           .doc(sellerId)
-          .get(),
+          .trackedGet(
+            screen: 'food_shop_restore',
+            action: 'seller_profile',
+          ),
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Scaffold(
@@ -1143,7 +1209,8 @@ class _CustomerHomeGateState extends State<_CustomerHomeGate> {
     if (initialUser != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        unawaited(context.read<AiActivationService>().refreshForUser(initialUser));
+        unawaited(
+            context.read<AiActivationService>().refreshForUser(initialUser));
       });
     }
     _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
@@ -1211,6 +1278,6 @@ class _CustomerHomeGateState extends State<_CustomerHomeGate> {
     //
     // CustomerWelcomeLoginScreen the FILE is intentionally not
     // deleted — only unrouted. See the import block at the top.
-    return const DashboardScreen();
+    return DashboardScreen(key: DashboardScreen.dashboardKey);
   }
 }

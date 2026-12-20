@@ -32,7 +32,10 @@ class PlatformSettingsService {
     }
 
     try {
-      final doc = await _settingsRef.doc('global').get();
+      final doc = await _settingsRef.doc('global').trackedGet(
+            screen: 'platform_settings',
+            action: 'read_global',
+          );
       if (doc.exists && doc.data() != null) {
         _cachedSettings = PlatformSettings.fromMap(
           doc.data()! as Map<String, dynamic>,
@@ -87,7 +90,10 @@ class PlatformSettingsService {
   /// Get seller-specific override if exists
   Future<SellerOverride?> getSellerOverride(String storeId) async {
     try {
-      final doc = await _sellerOverridesRef.doc(storeId).get();
+      final doc = await _sellerOverridesRef.doc(storeId).trackedGet(
+            screen: 'platform_settings',
+            action: 'read_seller_override',
+          );
       if (doc.exists && doc.data() != null) {
         return SellerOverride.fromMap(
           doc.data()! as Map<String, dynamic>,

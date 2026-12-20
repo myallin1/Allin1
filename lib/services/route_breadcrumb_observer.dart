@@ -65,6 +65,9 @@ const List<String> kBreadcrumbSafeRoutes = [
   '/ai-settings',
   '/food_shop_detail',
   '/partner_shop_detail',
+  '/mobiles',
+  '/exchange',
+  '/diagnostics',
 ];
 
 bool isRouteSafeToRestore(String name) {

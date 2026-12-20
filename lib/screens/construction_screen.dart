@@ -11,12 +11,15 @@ import '../widgets/cached_cloud_image.dart';
 
 // ── Brand constants ───────────────────────────────────────────────
 const Color _kPink     = Color(0xFFFF4FA3);
-const Color _kDark     = Color(0xFF130B28);
-const Color _kDark2    = Color(0xFF1E0E3E);
-const Color _kCard     = Color(0xFF1E1040);
-const Color _kMuted    = Color(0xFF9999BB);
 const Color _kGold     = Color(0xFFFFBB00);
 const Color _kGreen    = Color(0xFF00C853);
+
+extension _ConstructionTheme on BuildContext {
+  Color get constructionBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get constructionSurface => Theme.of(this).cardColor;
+  Color get constructionText => Theme.of(this).colorScheme.onSurface;
+  Color get constructionMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+}
 
 const String _phone    = '+919003803601';
 const String _telUri   = 'tel:+919003803601';
@@ -81,7 +84,7 @@ class ConstructionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _kDark,
+      backgroundColor: context.constructionBackground,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
@@ -112,7 +115,7 @@ class ConstructionScreen extends StatelessWidget {
     return SliverAppBar(
       expandedHeight: 200,
       pinned: true,
-      backgroundColor: _kDark,
+      backgroundColor: context.constructionBackground,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back_ios_new_rounded,
             color: Colors.white, size: 20,),
@@ -128,7 +131,7 @@ class ConstructionScreen extends StatelessWidget {
                 style: GoogleFonts.outfit(
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
-                    color: Colors.white,),),
+                    color: context.constructionText,),),
             Text('Constructions 🏗️',
                 style: GoogleFonts.outfit(
                     fontSize: 14,
@@ -141,7 +144,8 @@ class ConstructionScreen extends StatelessWidget {
           children: [
             CachedCloudImage(
               'https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&q=80',
-              errorBuilder: (_, __, ___) => Container(color: _kDark2),
+              errorBuilder: (_, __, ___) =>
+                  Container(color: context.constructionSurface),
             ),
             Container(
               decoration: BoxDecoration(
@@ -150,7 +154,7 @@ class ConstructionScreen extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   colors: [
                     Colors.transparent,
-                    _kDark.withValues(alpha: 0.95),
+                    context.constructionBackground.withValues(alpha: 0.95),
                   ],
                 ),
               ),
@@ -191,7 +195,7 @@ class _ServiceCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       decoration: BoxDecoration(
-        color: _kCard,
+        color: context.constructionSurface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _kPink.withValues(alpha: 0.18)),
         boxShadow: [
@@ -217,12 +221,12 @@ class _ServiceCard extends StatelessWidget {
                       ? child
                       : Container(
                           height: 190,
-                          color: _kDark2,
+                          color: context.constructionSurface,
                           child: const Center(
                               child: CircularProgressIndicator(
                                   color: _kPink, strokeWidth: 2,),),),
                   errorBuilder: (_, __, ___) => Container(
-                    height: 190, color: _kDark2,
+                    height: 190, color: context.constructionSurface,
                     child: const Center(
                         child: Icon(Icons.construction_rounded,
                             color: _kPink, size: 48,),),),
@@ -255,7 +259,7 @@ class _ServiceCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 12, vertical: 6,),
                   decoration: BoxDecoration(
-                    color: _kDark.withValues(alpha: 0.85),
+                    color: context.constructionBackground.withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: _kPink.withValues(alpha: 0.5)),
                   ),
@@ -275,7 +279,7 @@ class _ServiceCard extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [Colors.transparent,
-                          _kCard.withValues(alpha: 0.7),],
+                          context.constructionSurface.withValues(alpha: 0.7),],
                       stops: const [0.55, 1.0],
                     ),
                   ),
@@ -291,12 +295,14 @@ class _ServiceCard extends StatelessWidget {
               children: [
                 Text(service.title,
                     style: GoogleFonts.outfit(
-                        color: Colors.white, fontSize: 18,
+                        color: context.constructionText, fontSize: 18,
                         fontWeight: FontWeight.w800,),),
                 const SizedBox(height: 4),
                 Text(service.subtitle,
-                    style: const TextStyle(
-                        color: _kMuted, fontSize: 12, height: 1.4,),),
+                    style: TextStyle(
+                        color: context.constructionMuted,
+                        fontSize: 12,
+                        height: 1.4,),),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 6, runSpacing: 6,
@@ -402,7 +408,7 @@ class _BottomContactBar extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(
           16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom,),
       decoration: BoxDecoration(
-        color: _kCard,
+        color: context.constructionSurface,
         border: Border(top: BorderSide(color: _kPink.withValues(alpha: 0.2))),
         boxShadow: [
           BoxShadow(color: Colors.black.withValues(alpha: 0.3),
@@ -415,8 +421,12 @@ class _BottomContactBar extends StatelessWidget {
         Column(crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min, children: [
           Text('Get a Quote', style: GoogleFonts.outfit(
-              color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700,),),
-          const Text(_phone, style: TextStyle(color: _kMuted, fontSize: 10)),
+              color: context.constructionText,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,),),
+          Text(_phone,
+              style: TextStyle(
+                  color: context.constructionMuted, fontSize: 10,),),
         ],),
         const Spacer(),
         GestureDetector(

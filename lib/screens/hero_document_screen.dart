@@ -10,17 +10,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../services/cloudinary_upload_service.dart';
+import '../services/theme_context_extensions.dart';
 
-const Color kSurface = Color(0xFF0D0D18);
-const Color kCard = Color(0xFF141420);
-const Color kCard2 = Color(0xFF1A1A28);
-const Color kPurple = Color(0xFF7B6FE0);
 const Color kGreen = Color(0xFF3DBA6F);
 const Color kGold = Color(0xFFF5C542);
 const Color kRed = Color(0xFFE05555);
-const Color kText = Color(0xFFEEEEF5);
-const Color kMuted = Color(0xFF7777A0);
-const Color kBorder = Color(0x267B6FE0);
 
 class CaptainDocumentScreen extends StatefulWidget {
   const CaptainDocumentScreen({super.key});
@@ -30,6 +24,14 @@ class CaptainDocumentScreen extends StatefulWidget {
 }
 
 class _CaptainDocumentScreenState extends State<CaptainDocumentScreen> {
+  Color get kSurface => context.colors.background;
+  Color get kCard => context.colors.surface;
+  Color get kCard2 => context.colors.elevatedSurface;
+  Color get kPurple => context.colors.accent;
+  Color get kText => context.colors.text;
+  Color get kMuted => context.colors.mutedText;
+  Color get kBorder => context.colors.border;
+
   // Document state
   final Map<String, DocumentUploadState> _docStates = {};
 
@@ -82,12 +84,12 @@ class _CaptainDocumentScreenState extends State<CaptainDocumentScreen> {
         backgroundColor: kSurface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: kText),
+          icon: Icon(Icons.arrow_back_ios_new, color: context.colors.appBarForeground),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Captain Documents',
-          style: GoogleFonts.outfit(color: kText, fontWeight: FontWeight.w600),
+          style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w600),
         ),
       ),
       body: SingleChildScrollView(
@@ -185,7 +187,7 @@ class _CaptainDocumentScreenState extends State<CaptainDocumentScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.image, color: kMuted, size: 20),
+                  Icon(Icons.image, color: kMuted, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -204,7 +206,7 @@ class _CaptainDocumentScreenState extends State<CaptainDocumentScreen> {
               label: Text(hint),
               style: OutlinedButton.styleFrom(
                 foregroundColor: kPurple,
-                side: const BorderSide(color: kPurple),
+                side: BorderSide(color: kPurple),
               ),
             ),
           ],
@@ -306,7 +308,7 @@ class _CaptainDocumentScreenState extends State<CaptainDocumentScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: kPurple),
+        borderSide: BorderSide(color: kPurple),
       ),
     );
   }

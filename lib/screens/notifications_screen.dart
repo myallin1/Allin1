@@ -3,6 +3,8 @@
 // Allin1 Super App - Allin1
 // ================================================================
 
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -19,6 +21,7 @@ import '../services/theme_service.dart';
 import '../services/update_service.dart';
 import 'package:erode_superapp/widgets/cached_cloud_image.dart';
 import '../services/firestore_usage_tracking.dart';
+import '../services/hive_cache.dart';
 
 // NOTE (Nizam's full Option 2 rollout): kPurple here is this screen's
 // PRIMARY brand color (not a decorative accent), so it gets its own
@@ -67,6 +70,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   final Set<String> _downloadingDocIds = <String>{};
   final Set<String> _installerOpenedDocIds = <String>{};
   final Map<String, String> _downloadErrors = <String, String>{};
+  List<Map<String, dynamic>> _cachedNotifications = <Map<String, dynamic>>[];
   late final AnimationController _glowController;
 
   @override
@@ -76,6 +80,25 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
+    unawaited(_loadCachedNotifications());
+  }
+
+  String? get _notificationCacheKey {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    return uid == null ? null : 'customer_notifications_$uid';
+  }
+
+  Future<void> _loadCachedNotifications() async {
+    final key = _notificationCacheKey;
+    if (key == null) return;
+    final cached = await HiveCache.get<List<dynamic>>(key);
+    if (!mounted || cached == null) return;
+    setState(() {
+      _cachedNotifications = cached
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList(growable: false);
+    });
   }
 
   @override
@@ -128,22 +151,54 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   .trackedSnapshots(),
               builder: (ctx, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
+                  if (_cachedNotifications.isNotEmpty) {
+                    return _buildCachedNotificationList();
+                  }
                   return const Center(
                     child: CircularProgressIndicator(color: kGold),
                   );
                 }
 
-                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                if (snapshot.hasError ||
+                    !snapshot.hasData ||
+                    snapshot.data!.docs.isEmpty) {
+                  if (_cachedNotifications.isNotEmpty) {
+                    return _buildCachedNotificationList();
+                  }
                   return _buildEmptyState();
                 }
 
+                final records = snapshot.data!.docs.map((doc) {
+                  final record = <String, dynamic>{
+                    ...Map<String, dynamic>.from(doc.data()! as Map),
+                    '_docId': doc.id,
+                  };
+                  final createdAt = record['createdAt'];
+                  if (createdAt is Timestamp) {
+                    record['createdAt'] =
+                        createdAt.millisecondsSinceEpoch;
+                  }
+                  return record;
+                }).toList(growable: false);
+                final cacheKey = _notificationCacheKey;
+                if (cacheKey != null) {
+                  unawaited(HiveCache.put(
+                    cacheKey,
+                    records,
+                    ttl: const Duration(hours: 12),
+                  ));
+                }
+                _cachedNotifications = records;
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),
-                  itemCount: snapshot.data!.docs.length,
+                  itemCount: records.length,
                   itemBuilder: (ctx, index) {
-                    final doc = snapshot.data!.docs[index];
-                    final data = doc.data()! as Map<String, dynamic>;
-                    return _buildNotificationItem(context, data, doc.id);
+                    final record = records[index];
+                    return _buildNotificationItem(
+                      context,
+                      record,
+                      record['_docId'] as String? ?? '',
+                    );
                   },
                 );
               },
@@ -172,6 +227,21 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     );
   }
 
+  Widget _buildCachedNotificationList() {
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: _cachedNotifications.length,
+      itemBuilder: (ctx, index) {
+        final record = _cachedNotifications[index];
+        return _buildNotificationItem(
+          context,
+          record,
+          record['_docId'] as String? ?? '',
+        );
+      },
+    );
+  }
+
   Widget _buildNotificationItem(
     BuildContext context,
     Map<String, dynamic> data,
@@ -181,7 +251,12 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     final title = data['title'] as String? ?? '';
     final message = data['message'] as String? ?? '';
     final isRead = data['read'] as bool? ?? false;
-    final createdAt = (data['createdAt'] as Timestamp?)?.toDate();
+    final rawCreatedAt = data['createdAt'];
+    final createdAt = rawCreatedAt is Timestamp
+        ? rawCreatedAt.toDate()
+        : rawCreatedAt is int
+            ? DateTime.fromMillisecondsSinceEpoch(rawCreatedAt)
+            : null;
     final apkUrl = (data['apk_url'] as String?)?.trim() ?? '';
     final posterUrl = (data['poster_url'] as String?)?.trim() ?? '';
     final appVariant = (data['app_variant'] as String?)?.trim() ?? '';

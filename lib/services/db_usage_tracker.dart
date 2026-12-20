@@ -17,11 +17,10 @@
 //     known hotspot call sites (heavy StreamBuilder listeners, big
 //     .get() queries) — NOT a full interception layer, since the
 //     Firestore SDK has no global read/write hook to attach to.
-//   - Counts accumulate in memory and flush every 3 minutes (and on
-//     app dispose) as a SINGLE batched FieldValue.increment() write
-//     to db_usage_stats/{app}_{yyyy-mm-dd}_{HH} — one write per flush
-//     interval per app, not one write per read, so the monitor
-//     itself adds negligible cost.
+//   - Counts accumulate in memory and flush at a throttled interval only
+//     after a minimum volume threshold (and on app dispose). This avoids
+//     turning a low-traffic customer session into a steady stream of
+//     telemetry writes as the user base grows.
 //
 // UPDATE (per Nizam's request for finer time ranges — "last 60
 // minutes", "last 24 hours", pick-a-day — instead of only 1/7/30-day
@@ -54,7 +53,9 @@ class DbUsageTracker {
   int _pendingWrites = 0;
   bool _initialized = false;
 
-  static const Duration _flushInterval = Duration(minutes: 3);
+  static const Duration _flushInterval = Duration(minutes: 15);
+  static const int _minimumReadsToFlush = 100;
+  static const int _minimumWritesToFlush = 10;
 
   /// Call once at app startup, e.g. DbUsageTracker.instance.init('hero').
   /// appName should be one of: 'customer', 'hero', 'admin', 'seller'.
@@ -100,7 +101,9 @@ class DbUsageTracker {
   // the same map and the UI (admin_db_usage_screen.dart) treats an
   // absent action as "generic"/unspecified.
   static String _key(String? screen, String? action) {
-    final s = (screen == null || screen.trim().isEmpty) ? 'unattributed' : screen.trim();
+    final s = (screen == null || screen.trim().isEmpty)
+        ? 'unattributed'
+        : screen.trim();
     final a = action?.trim();
     return (a == null || a.isEmpty) ? s : '$s::$a';
   }
@@ -145,11 +148,15 @@ class DbUsageTracker {
     return '${_dateStr}_$h';
   }
 
-  Future<void> _flush() async {
+  Future<void> _flush({bool force = false}) async {
     if (_appName == null) return;
     final reads = _pendingReads;
     final writes = _pendingWrites;
-    if (reads == 0 && writes == 0) return;
+    if (!force &&
+        reads < _minimumReadsToFlush &&
+        writes < _minimumWritesToFlush) {
+      return;
+    }
 
     // Reset immediately (optimistic) so a slow/failed write doesn't
     // double-count on the next interval — worst case a flush is lost
@@ -168,24 +175,27 @@ class DbUsageTracker {
       await FirebaseFirestore.instance
           .collection('db_usage_stats')
           .doc('${_appName}_$dateHour')
-          .set({
-        'app': _appName,
-        'date': _dateStr,
-        'hour': DateTime.now().hour,
-        'dateHour': dateHour,
-        'reads': FieldValue.increment(reads),
-        'writes': FieldValue.increment(writes),
-        // Nested per-screen maps, merged into the SAME document — still
-        // exactly one write per flush regardless of how many screens
-        // were active.
-        if (screenReads.isNotEmpty)
-          'screenReads':
-              screenReads.map((k, v) => MapEntry(k, FieldValue.increment(v))),
-        if (screenWrites.isNotEmpty)
-          'screenWrites':
-              screenWrites.map((k, v) => MapEntry(k, FieldValue.increment(v))),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true),);
+          .set(
+        {
+          'app': _appName,
+          'date': _dateStr,
+          'hour': DateTime.now().hour,
+          'dateHour': dateHour,
+          'reads': FieldValue.increment(reads),
+          'writes': FieldValue.increment(writes),
+          // Nested per-screen maps, merged into the SAME document — still
+          // exactly one write per flush regardless of how many screens
+          // were active.
+          if (screenReads.isNotEmpty)
+            'screenReads':
+                screenReads.map((k, v) => MapEntry(k, FieldValue.increment(v))),
+          if (screenWrites.isNotEmpty)
+            'screenWrites': screenWrites
+                .map((k, v) => MapEntry(k, FieldValue.increment(v))),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
     } catch (e) {
       // Swallow — this is a best-effort monitor, must never crash or
       // block the app it's instrumenting.
@@ -196,7 +206,7 @@ class DbUsageTracker {
   }
 
   /// Optional: force an immediate flush (e.g. on app dispose).
-  Future<void> flushNow() => _flush();
+  Future<void> flushNow() => _flush(force: true);
 
   void dispose() {
     _flushTimer?.cancel();

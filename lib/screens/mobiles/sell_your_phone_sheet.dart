@@ -31,15 +31,17 @@ import '../../services/phone_condition_vision_service.dart';
 import '../../services/service_request_service.dart';
 import '../../services/used_phone_valuation.dart';
 import '../../widgets/menu_photo_pick_crop.dart';
+import '../../widgets/diwali_decoration.dart';
 import '../service_request_tracking_screen.dart';
+import 'device_diagnostics_screen.dart';
 import 'mobile_hub_screen.dart';
 
 /// Same ~100 KB budget used for seller menu photos. An enquiry photo
 /// only has to show condition, not print quality.
 const int _kSellPhotoTargetBytes = 100 * 1024;
 
-const Color _kPinkDeep = Color(0xFFE92879);
-const Color _kBlush = Color(0xFFFFF4F8);
+const Color _kPinkDeep = kMobPink;
+const Color _kBlush = kMobTint;
 
 const Map<String, String> _kGradeHelp = {
   'Like New': 'No scratches at all — looks just out of the box',
@@ -70,22 +72,59 @@ const List<String> _kStepSubtitles = [
   'We checked your photos. Chitti will verify & send your confirmed range.',
 ];
 
-Future<void> showSellYourPhoneSheet(
+/// What the wizard hands back when it is feeding an ORDER rather than
+/// booking a standalone pickup — see [showSellYourPhoneSheet]'s
+/// `returnQuote`. [minValue] is the guaranteed floor and is the amount a
+/// checkout may deduct; [maxValue] is the top of the estimate and is only
+/// ever shown, never applied — the shop confirms on inspection.
+class ExchangeQuote {
+  const ExchangeQuote({
+    required this.deviceLabel,
+    required this.minValue,
+    required this.maxValue,
+    this.requestId,
+  });
+
+  final String deviceLabel;
+  final int minValue;
+  final int maxValue;
+
+  /// The `electronics_service` enquiry created alongside the quote, so
+  /// the shop still receives the customer's trade-in intent.
+  final String? requestId;
+}
+
+/// Opens the sell/exchange wizard.
+///
+/// Returns the customer's [ExchangeQuote] ONLY when `returnQuote` is
+/// true: the wizard then pops back to its caller instead of opening the
+/// tracking screen, which is what lets a checkout apply the value to the
+/// order in front of the customer. Every other caller (sell tab, promo
+/// banners) keeps the original fire-and-forget behaviour and gets null.
+Future<ExchangeQuote?> showSellYourPhoneSheet(
   BuildContext context, {
   bool initialExchange = false,
+  bool returnQuote = false,
 }) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<ExchangeQuote>(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (_) => _SellYourPhoneSheet(initialExchange: initialExchange),
+    builder: (_) => _SellYourPhoneSheet(
+      initialExchange: initialExchange,
+      returnQuote: returnQuote,
+    ),
   );
 }
 
 class _SellYourPhoneSheet extends StatefulWidget {
-  const _SellYourPhoneSheet({this.initialExchange = false});
+  const _SellYourPhoneSheet({
+    this.initialExchange = false,
+    this.returnQuote = false,
+  });
 
   final bool initialExchange;
+  final bool returnQuote;
 
   @override
   State<_SellYourPhoneSheet> createState() => _SellYourPhoneSheetState();
@@ -96,11 +135,12 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
   final _expectedPriceCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   final _contactCtrl = TextEditingController();
+  final _imeiCtrl = TextEditingController();
 
   int _step = 0;
   bool _sending = false;
 
-  late bool _exchange = widget.initialExchange;
+  late bool _exchange = widget.returnQuote || widget.initialExchange;
   String? _brand;
   UsedPhoneModel? _model;
   int? _storage;
@@ -145,6 +185,7 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
     _expectedPriceCtrl.dispose();
     _notesCtrl.dispose();
     _contactCtrl.dispose();
+    _imeiCtrl.dispose();
     super.dispose();
   }
 
@@ -181,6 +222,20 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
 
   PhoneValuation? get _valuation => _valuationFor(_effectiveGrade);
 
+  bool _validImei(String value) {
+    if (!RegExp(r'^\d{15}$').hasMatch(value)) return false;
+    var sum = 0;
+    for (var i = 0; i < 14; i++) {
+      var digit = int.parse(value[i]);
+      if (i.isOdd) {
+        digit *= 2;
+        if (digit > 9) digit -= 9;
+      }
+      sum += digit;
+    }
+    return (10 - (sum % 10)) % 10 == int.parse(value[14]);
+  }
+
   bool get _stepValid {
     switch (_step) {
       case 0:
@@ -188,7 +243,7 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
             ? _modelCtrl.text.trim().length >= 3
             : _model != null && _storage != null;
       case 2:
-        return _frontPhoto != null;
+        return widget.returnQuote || _frontPhoto != null;
       default:
         return true;
     }
@@ -223,8 +278,8 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
       return;
     }
     FocusScope.of(context).unfocus();
-    setState(() => _step++);
-    if (_step == 3 && !_assessed) _assess();
+    setState(() => _step = widget.returnQuote && _step == 1 ? 3 : _step + 1);
+    if (_step == 3 && !_assessed && !widget.returnQuote) _assess();
   }
 
   Future<void> _assess() async {
@@ -264,8 +319,73 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
 
   Future<void> _submit() async {
     if (_sending) return;
+    if (widget.returnQuote) {
+      final imei = _imeiCtrl.text.replaceAll(RegExp(r'\s+'), '');
+      if (!_validImei(imei)) {
+        _toast('Please enter a valid 15-digit IMEI for CEIR verification');
+        return;
+      }
+      if (_contactCtrl.text.trim().length < 10) {
+        _toast('Please enter a valid contact number');
+        return;
+      }
+      if (!await requireRealAuth(
+        context,
+        reason: 'Sign in to request exchange verification',
+      )) {
+        return;
+      }
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null || !mounted) return;
+      setState(() => _sending = true);
+      String? requestId;
+      try {
+        final quote = _valuation;
+        requestId = await ServiceRequestService().createServiceRequest(
+          requestType: 'electronics_service',
+          customerId: user.uid,
+          customerName: user.displayName ?? 'Customer',
+          customerPhone: _contactCtrl.text.trim(),
+          details: <String, dynamic>{
+            'category': 'mobile',
+            'categoryLabel': 'Mobile',
+            'intent': 'exchange_used_mobile',
+            'quoteOnly': true,
+            'phoneModel': _modelLabel,
+            if (_brand != null && !_manualModel) 'brand': _brand,
+            if (_storage != null && !_manualModel) 'storageGb': _storage,
+            'conditionGrade': _grade,
+            'imei': imei,
+            'imeiVerificationStatus': 'pending_ceir',
+            if (quote?.exchangeMin != null) 'estimateMin': quote!.exchangeMin,
+            if (quote?.exchangeMax != null) 'estimateMax': quote!.exchangeMax,
+          },
+        );
+      } catch (e) {
+        debugPrint('Exchange verification request failed: $e');
+        if (mounted) {
+          setState(() => _sending = false);
+          _toast('Could not send exchange verification request. Try again.');
+        }
+        return;
+      }
+      if (!mounted) return;
+      final quote = _valuation;
+      Navigator.of(context).pop(ExchangeQuote(
+        deviceLabel: _modelLabel,
+        minValue: quote?.exchangeMin ?? 0,
+        maxValue: quote?.exchangeMax ?? 0,
+        requestId: requestId,
+      ));
+      return;
+    }
     if (_contactCtrl.text.trim().length < 10) {
       _toast('Please enter a valid contact number');
+      return;
+    }
+    final imei = _imeiCtrl.text.replaceAll(RegExp(r'\s+'), '');
+    if (_exchange && !_validImei(imei)) {
+      _toast('Please enter a valid 15-digit IMEI for CEIR verification');
       return;
     }
     if (!await requireRealAuth(
@@ -315,6 +435,10 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
             'accessories': _accessories.map((a) => a.label).toList(),
           if (quoteMin != null) 'estimateMin': quoteMin,
           if (quoteMax != null) 'estimateMax': quoteMax,
+          if (_exchange) ...{
+            'imei': imei,
+            'imeiVerificationStatus': 'pending_ceir',
+          },
           if (r != null) ...{
             'aiChecked': true,
             'aiModel': r.modelLabel,
@@ -430,6 +554,8 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
   }
 
   Widget _buildHeader() {
+    final visibleStep = widget.returnQuote && _step == 3 ? 2 : _step;
+    final stepCount = widget.returnQuote ? 3 : 4;
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 10, 12, 14),
       decoration: const BoxDecoration(
@@ -474,7 +600,7 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
             ],
           ),
           Text(
-            'Step ${_step + 1} of 4 · ${_kStepTitles[_step]}',
+            'Step ${visibleStep + 1} of $stepCount · ${_kStepTitles[_step]}',
             style: GoogleFonts.outfit(
               color: kMobPink,
               fontSize: 12.5,
@@ -483,19 +609,19 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
           ),
           const SizedBox(height: 8),
           Row(
-            children: List.generate(4, (i) {
+            children: List.generate(stepCount, (i) {
               return Expanded(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 250),
                   height: 5,
-                  margin: EdgeInsets.only(right: i < 3 ? 6 : 0),
+                  margin: EdgeInsets.only(right: i < stepCount - 1 ? 6 : 0),
                   decoration: BoxDecoration(
-                    gradient: i <= _step
+                    gradient: i <= visibleStep
                         ? const LinearGradient(
                             colors: [kMobPink, _kPinkDeep],
                           )
                         : null,
-                    color: i <= _step ? null : kMobBorder,
+                    color: i <= visibleStep ? null : kMobBorder,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -535,9 +661,13 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
         children: [
           if (_step > 0) ...[
             SizedBox(
+              width: 52,
               height: 52,
               child: OutlinedButton(
-                onPressed: _sending ? null : () => setState(() => _step--),
+                onPressed: _sending
+                    ? null
+                    : () => setState(() => _step =
+                        widget.returnQuote && _step == 3 ? 1 : _step - 1),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: kMobText,
                   side: const BorderSide(color: kMobBorder),
@@ -585,9 +715,11 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
                         )
                       : Text(
                           last
-                              ? (_exchange
-                                  ? 'Book exchange & pickup'
-                                  : 'Book free pickup')
+                              ? (widget.returnQuote
+                                  ? 'Apply this exchange value'
+                                  : (_exchange
+                                      ? 'Book exchange & pickup'
+                                      : 'Book free pickup'))
                               : (_step == 2 ? 'Check my price' : 'Continue'),
                           style: GoogleFonts.outfit(
                             color:
@@ -611,6 +743,84 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
     final brands = kUsedPhoneCatalog.keys.toList();
     return [
       _buildIntentToggle(),
+      Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF2A1060), Color(0xFF6B114D)],
+          ),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: const Color(0xFFFFD700).withValues(alpha: 0.5),
+          ),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.phonelink_setup_rounded,
+              color: Color(0xFFFFD700),
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Instant Hardware Diagnostic',
+                    style: GoogleFonts.outfit(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'Test sensors, screen & mic for exact automated valuation',
+                    style: GoogleFonts.outfit(
+                      color: Colors.white.withValues(alpha: 0.82),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                backgroundColor: const Color(0xFFFFD700),
+                foregroundColor: const Color(0xFF2A1060),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => DeviceDiagnosticsScreen(
+                      initialBrand: _brand,
+                      initialModel: _model?.name,
+                      initialStorageGb: _storage,
+                    ),
+                  ),
+                );
+              },
+              child: Text(
+                'TEST',
+                style: GoogleFonts.outfit(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
       _label('Brand'),
       Wrap(
         spacing: 8,
@@ -680,10 +890,212 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
           ),
         ),
       ),
+      if ((_model != null && _storage != null) ||
+          (_manualModel && _modelCtrl.text.trim().isNotEmpty))
+        _buildPreValuationCard(),
     ];
   }
 
+  Widget _buildPreValuationCard({bool compact = false}) {
+    final v = _valuation;
+    if (v == null) {
+      if (_manualModel && _modelCtrl.text.trim().isNotEmpty) {
+        return Container(
+          margin: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: _kBlush,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: kMobPink.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.info_outline_rounded, color: kMobPink, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Custom model: Our team will inspect and provide the maximum market quote!',
+                  style: GoogleFonts.outfit(
+                    color: kMobText,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      return const SizedBox.shrink();
+    }
+
+    final minVal = _exchange ? v.exchangeMin : v.minPrice;
+    final maxVal = _exchange ? v.exchangeMax : v.maxPrice;
+    final bonusMin = v.exchangeMin - v.minPrice;
+    final bonusMax = v.exchangeMax - v.maxPrice;
+
+    return Container(
+      margin: EdgeInsets.only(top: compact ? 0 : 14, bottom: compact ? 14 : 0),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF2A1060), Color(0xFF6B114D)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFFFD700).withValues(alpha: 0.6),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF6B114D).withValues(alpha: 0.25),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: Color(0xFFFFD700),
+                  size: 16,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _exchange
+                      ? (diwaliIsActive
+                          ? 'DIWALI EXCHANGE PRE-VALUATION'
+                          : 'EXCHANGE PRE-VALUATION')
+                      : '⚡ INSTANT PRE-VALUATION QUOTE',
+                  style: GoogleFonts.outfit(
+                    color: const Color(0xFFFFD700),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  _effectiveGrade,
+                  style: GoogleFonts.outfit(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '${formatRupees(minVal)} – ${formatRupees(maxVal)}',
+                style: GoogleFonts.outfit(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                _exchange ? 'exchange value' : 'cash payout',
+                style: GoogleFonts.outfit(
+                  color: Colors.white.withValues(alpha: 0.75),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          if (_exchange) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.amber.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.amber.withValues(alpha: 0.5),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.celebration_rounded,
+                    color: Color(0xFFFFD700),
+                    size: 14,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Includes +${formatRupees(bonusMin)} to ${formatRupees(bonusMax)} exchange uplift',
+                    style: GoogleFonts.outfit(
+                      color: const Color(0xFFFFD700),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 6),
+            GestureDetector(
+              onTap: () => setState(() => _exchange = true),
+              child: Text(
+                '💡 Switch to Exchange to get up to ${formatRupees(v.exchangeMax)} (+bonus)!',
+                style: GoogleFonts.outfit(
+                  color: const Color(0xFFFFD700),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            'Live pre-valuation. Final price confirmed upon physical inspection.',
+            style: GoogleFonts.outfit(
+              color: Colors.white.withValues(alpha: 0.65),
+              fontSize: 10.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildIntentToggle() {
+    // Quote mode exists only to price a trade-in against an order the
+    // customer is standing in, so the Sell/Exchange choice is not offered
+    // — otherwise they could switch to "Sell" (no exchange bonus) and the
+    // enquiry would say "sell" while the order credited "exchange".
+    if (widget.returnQuote) return const SizedBox.shrink();
     Widget option(bool exchange, IconData icon, String title, String sub) {
       final active = _exchange == exchange;
       return Expanded(
@@ -776,6 +1188,7 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
 
   List<Widget> _conditionStep() {
     return [
+      _buildPreValuationCard(compact: true),
       _label('Overall condition'),
       for (final g in kUsedConditionGrades) _gradeCard(g),
       const SizedBox(height: 14),
@@ -917,7 +1330,7 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
           Expanded(
             child: _photoTile(
               bytes: _frontPhoto,
-              title: 'Front *',
+              title: widget.returnQuote ? 'Front (optional)' : 'Front *',
               hint: 'Screen switched on',
               onTap: () => _pickPhoto(front: true),
             ),
@@ -1074,14 +1487,26 @@ class _SellYourPhoneSheetState extends State<_SellYourPhoneSheet> {
         _gradeTable(),
       ],
       const SizedBox(height: 18),
+      if (_exchange) ...[
+        _label('IMEI number *'),
+        _input(_imeiCtrl, '15-digit IMEI', keyboard: TextInputType.number),
+        const SizedBox(height: 6),
+        Text(
+          'Required for manual CEIR/KYM theft check before exchange approval.',
+          style: GoogleFonts.outfit(color: kMobMuted, fontSize: 11),
+        ),
+        const SizedBox(height: 14),
+      ],
       _label('Contact number *'),
       _input(_contactCtrl, '9XXXXXXXXX', keyboard: TextInputType.phone),
-      const SizedBox(height: 14),
-      _label('Your expected price (optional)'),
-      _input(_expectedPriceCtrl, '₹', keyboard: TextInputType.number),
-      const SizedBox(height: 14),
-      _label('Anything else?'),
-      _input(_notesCtrl, 'Warranty left, repairs done…', maxLines: 3),
+      if (!widget.returnQuote) ...[
+        const SizedBox(height: 14),
+        _label('Your expected price (optional)'),
+        _input(_expectedPriceCtrl, '₹', keyboard: TextInputType.number),
+        const SizedBox(height: 14),
+        _label('Anything else?'),
+        _input(_notesCtrl, 'Warranty left, repairs done…', maxLines: 3),
+      ],
     ];
   }
 

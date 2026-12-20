@@ -3,15 +3,9 @@ import 'package:flutter/material.dart';
 
 import 'admin_ride_tracking_detail_screen.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _green = Color(0xFF00C853);
 const Color _amber = Color(0xFFFFBB00);
 const Color _blue = Color(0xFF4FC3F7);
-const Color _pink = Color(0xFFFF4FA3);
 
 // Statuses where a hero is assigned and the ride is still moving toward completion.
 const List<String> _activeStatuses = [
@@ -48,6 +42,12 @@ class AdminRideTrackingScreen extends StatefulWidget {
 }
 
 class _AdminRideTrackingScreenState extends State<AdminRideTrackingScreen> {
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).textTheme.bodyMedium?.color ??
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+  Color get _accent => Theme.of(context).colorScheme.secondary;
+
   static const int _maxResults = 50;
   Future<QuerySnapshot<Map<String, dynamic>>>? _future;
 
@@ -122,10 +122,10 @@ class _AdminRideTrackingScreenState extends State<AdminRideTrackingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: _surface,
-        title: const Text(
+        title: Text(
           'Active Rides',
           // FIX (UI standardization, Aug 11 2026): was missing an
           // explicit size, silently inheriting the theme's larger
@@ -135,14 +135,14 @@ class _AdminRideTrackingScreenState extends State<AdminRideTrackingScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: _text),
+            icon: Icon(Icons.refresh_rounded, color: _text),
             tooltip: 'Refresh',
             onPressed: () => setState(_load),
           ),
         ],
       ),
       body: RefreshIndicator(
-        color: _pink,
+        color: _accent,
         onRefresh: _refresh,
         child: FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
         future: _future,
@@ -153,15 +153,15 @@ class _AdminRideTrackingScreenState extends State<AdminRideTrackingScreen> {
                 padding: const EdgeInsets.all(24),
                 child: Text(
                   'Error loading active rides: ${snapshot.error}',
-                  style: const TextStyle(color: _muted),
+                  style: TextStyle(color: _muted),
                   textAlign: TextAlign.center,
                 ),
               ),
             );
           }
           if (!snapshot.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(color: _pink),
+            return Center(
+              child: CircularProgressIndicator(color: _accent),
             );
           }
           final docs = snapshot.data!.docs;
@@ -170,7 +170,7 @@ class _AdminRideTrackingScreenState extends State<AdminRideTrackingScreen> {
             // still works on an empty result.
             return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: const [
+              children: [
                 SizedBox(height: 160),
                 Center(
                   child: Text(
@@ -197,7 +197,7 @@ class _AdminRideTrackingScreenState extends State<AdminRideTrackingScreen> {
                   'Pickup location';
 
               return Card(
-                color: _card,
+                color: _surface,
                 margin: const EdgeInsets.symmetric(vertical: 4),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -219,7 +219,7 @@ class _AdminRideTrackingScreenState extends State<AdminRideTrackingScreen> {
                   ),
                   title: Text(
                     customerName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _text,
                       fontWeight: FontWeight.w600,
                     ),
@@ -230,14 +230,14 @@ class _AdminRideTrackingScreenState extends State<AdminRideTrackingScreen> {
                       const SizedBox(height: 2),
                       Text(
                         pickupAddress,
-                        style: const TextStyle(color: _muted, fontSize: 11),
+                        style: TextStyle(color: _muted, fontSize: 11),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Hero: $heroName',
-                        style: const TextStyle(color: _muted, fontSize: 11),
+                        style: TextStyle(color: _muted, fontSize: 11),
                       ),
                     ],
                   ),
@@ -267,7 +267,7 @@ class _AdminRideTrackingScreenState extends State<AdminRideTrackingScreen> {
                       const SizedBox(height: 6),
                       Text(
                         'Rs.${fare.toStringAsFixed(0)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _text,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,

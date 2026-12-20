@@ -49,8 +49,10 @@ class DeepSeekApiService {
   static final Uri _endpoint =
       Uri.parse('https://api.deepseek.com/chat/completions');
 
-  /// Default model: updated to v4-flash per user's IDE alignment.
-  static const String _model = 'deepseek-v4-flash';
+  /// Current DeepSeek API model id. The older `deepseek-v4-flash` name is
+  /// retained by the provider only as a compatibility alias; using the
+  /// current id avoids legacy routing and deprecation surprises.
+  static const String _model = 'deepseek-flash';
 
   // NEW (Aug 12 2026 — Nizam: per-key model selection): mirrors the
   // same _modelPrefsKey/_resolveModel pattern added to
@@ -124,8 +126,8 @@ class DeepSeekApiService {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       final choices = body['choices'] as List<dynamic>? ?? const <dynamic>[];
       if (choices.isEmpty) return 'DeepSeek replied with an empty response.';
-      final msg =
-          (choices.first as Map<String, dynamic>)['message'] as Map<String, dynamic>?;
+      final msg = (choices.first as Map<String, dynamic>)['message']
+          as Map<String, dynamic>?;
       final text = (msg?['content'] as String?)?.trim() ?? '';
       return text.isEmpty ? 'DeepSeek replied with an empty response.' : text;
     } catch (e) {
@@ -183,18 +185,20 @@ class DeepSeekApiService {
       final choices = body['choices'] as List<dynamic>? ?? const <dynamic>[];
       if (choices.isEmpty) return null;
 
-      final choiceMessage =
-          (choices.first as Map<String, dynamic>)['message'] as Map<String, dynamic>?;
+      final choiceMessage = (choices.first as Map<String, dynamic>)['message']
+          as Map<String, dynamic>?;
       final toolCalls = choiceMessage?['tool_calls'] as List<dynamic>?;
       if (toolCalls == null || toolCalls.isEmpty) return null;
 
-      final function =
-          (toolCalls.first as Map<String, dynamic>)['function'] as Map<String, dynamic>?;
+      final function = (toolCalls.first as Map<String, dynamic>)['function']
+          as Map<String, dynamic>?;
       final functionName = function?['name'] as String?;
-      if (function == null || !kAdminKnownActions.contains(functionName)) return null;
+      if (function == null || !kAdminKnownActions.contains(functionName))
+        return null;
 
       final argumentsRaw = function['arguments'] as String?;
-      if (functionName == 'audit_ui_sections' || functionName == 'run_ux_audit') {
+      if (functionName == 'audit_ui_sections' ||
+          functionName == 'run_ux_audit') {
         return {'action': functionName};
       }
       if (argumentsRaw == null || argumentsRaw.trim().isEmpty) return null;
@@ -236,12 +240,15 @@ class DeepSeekApiService {
 
   Future<String> resolveApiKey() async {
     final baked = _apiKey.trim();
-    if (baked.isNotEmpty && baked != 'DEEPSEEK_API_KEY_HERE' && baked != 'DEEPSEEK_API_KEY') {
+    if (baked.isNotEmpty &&
+        baked != 'DEEPSEEK_API_KEY_HERE' &&
+        baked != 'DEEPSEEK_API_KEY') {
       return baked;
     }
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getString(_savedApiKeyPrefsKey)?.trim() ?? '';
-    debugPrint('[DeepSeekApiService] resolved DeepSeek key length: ${stored.length}');
+    debugPrint(
+        '[DeepSeekApiService] resolved DeepSeek key length: ${stored.length}');
     return stored;
   }
 

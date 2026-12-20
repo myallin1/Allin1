@@ -40,6 +40,8 @@ class AdminReorderableTileList extends StatefulWidget {
     required this.tiles,
     super.key,
     this.spacing = 10,
+    this.isGrid = false,
+    this.crossAxisCount = 2,
   });
 
   /// Unique per section (e.g. 'super_admin_home.services') — each
@@ -47,6 +49,8 @@ class AdminReorderableTileList extends StatefulWidget {
   final String sectionKey;
   final List<AdminHomeTile> tiles;
   final double spacing;
+  final bool isGrid;
+  final int crossAxisCount;
 
   @override
   State<AdminReorderableTileList> createState() =>
@@ -60,7 +64,7 @@ class _AdminReorderableTileListState extends State<AdminReorderableTileList> {
   @override
   void initState() {
     super.initState();
-    _ordered = widget.tiles;
+    _ordered = List<AdminHomeTile>.from(widget.tiles);
     DynamicAppLayoutService.instance.layoutNotifier.addListener(_onExternalLayoutChanged);
     unawaited(_restoreOrder());
   }
@@ -81,7 +85,7 @@ class _AdminReorderableTileListState extends State<AdminReorderableTileList> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.sectionKey != widget.sectionKey) {
       _loaded = false;
-      _ordered = widget.tiles;
+      _ordered = List<AdminHomeTile>.from(widget.tiles);
       unawaited(_restoreOrder());
       return;
     }
@@ -136,6 +140,10 @@ class _AdminReorderableTileListState extends State<AdminReorderableTileList> {
     // empty list — avoids a one-frame flash of nothing.
     final tiles = _loaded ? _ordered : widget.tiles;
 
+    if (widget.isGrid) {
+      return _buildGrid(context, tiles);
+    }
+
     return ReorderableListView(
       buildDefaultDragHandles: false,
       shrinkWrap: true,
@@ -164,6 +172,92 @@ class _AdminReorderableTileListState extends State<AdminReorderableTileList> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildGrid(BuildContext context, List<AdminHomeTile> tiles) {
+    final rows = <Widget>[];
+    final count = widget.crossAxisCount;
+
+    for (var i = 0; i < tiles.length; i += count) {
+      final rowTiles = <Widget>[];
+      for (var col = 0; col < count; col++) {
+        final index = i + col;
+        if (index < tiles.length) {
+          final tile = tiles[index];
+          rowTiles.add(
+            Expanded(
+              child: DragTarget<int>(
+                onWillAcceptWithDetails: (details) => details.data != index,
+                onAcceptWithDetails: (details) {
+                  setState(() {
+                    final from = details.data;
+                    final to = index;
+                    final moved = _ordered.removeAt(from);
+                    _ordered.insert(to, moved);
+                  });
+                  unawaited(_persistOrder());
+                },
+                builder: (context, candidateData, rejectedData) {
+                  return LongPressDraggable<int>(
+                    data: index,
+                    feedback: Material(
+                      color: Colors.transparent,
+                      child: SizedBox(
+                        width: (MediaQuery.of(context).size.width - 44) / count,
+                        child: Opacity(
+                          opacity: 0.9,
+                          child: tile.child,
+                        ),
+                      ),
+                    ),
+                    childWhenDragging: Opacity(
+                      opacity: 0.35,
+                      child: tile.child,
+                    ),
+                    child: candidateData.isNotEmpty
+                        ? DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: const Color(0xFFFF4FA3),
+                                width: 2,
+                              ),
+                            ),
+                            child: tile.child,
+                          )
+                        : tile.child,
+                  );
+                },
+              ),
+            ),
+          );
+        } else {
+          rowTiles.add(const Expanded(child: SizedBox.shrink()));
+        }
+
+        if (col < count - 1) {
+          rowTiles.add(SizedBox(width: widget.spacing));
+        }
+      }
+
+      rows.add(
+        Padding(
+          padding: EdgeInsets.only(bottom: widget.spacing),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rowTiles,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
     );
   }
 }

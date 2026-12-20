@@ -56,7 +56,8 @@ import '../services/chitti/chitti_backup_service.dart';
 import '../services/chitti/chitti_buddy.dart';
 import '../services/chitti/chitti_chat_intents.dart';
 import '../services/chitti/chitti_conversation_controller.dart';
-import '../services/chitti/chitti_dev_task_service.dart' show ChittiDevEngineTag;
+import '../services/chitti/chitti_dev_task_service.dart'
+    show ChittiDevEngineTag;
 import '../services/chitti/chitti_local_answer_service.dart';
 import '../services/chitti/chitti_local_intent_engine.dart';
 import '../services/chitti/chitti_screen_advisor.dart';
@@ -64,6 +65,7 @@ import '../services/chitti/chitti_screen_tracker.dart';
 import '../services/chitti/chitti_tool_registry.dart';
 import '../services/chitti/chitti_video_service.dart';
 import '../services/chitti/chitti_voice_service.dart';
+import '../services/chitti/chitti_speech_text_service.dart';
 import '../services/chitti_chat_history_service.dart';
 import '../services/gemini_api_service.dart';
 import '../services/grocery_ai_notes_service.dart';
@@ -87,6 +89,7 @@ import '../widgets/chitti_model_picker_sheet.dart';
 import '../widgets/chitti_typewriter_text.dart';
 import '../widgets/server_busy_dialog.dart' show kCallCenterNumberIntl;
 import 'mobiles/listing_video_player.dart';
+import 'mobiles/mobile_theme.dart';
 
 // ---- FIX (CTO mandate — Batch 1 Theme Retrofit): this used to be a
 // fixed "Dark, glowing Super Hero palette" of top-level const Colors —
@@ -132,6 +135,9 @@ class _GuruChatScreenState extends State<GuruChatScreen>
     with WidgetsBindingObserver {
   final GuruApiService _api = GuruApiService();
   final TextEditingController _inputController = TextEditingController();
+  // Keep the actual chat field focusable so Android Gboard voice typing
+  // commits its transcript into Chitti's text box.
+  final FocusNode _inputFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
   final List<_GuruMessage> _messages = <_GuruMessage>[];
   final stt.SpeechToText _speech = stt.SpeechToText();
@@ -165,6 +171,7 @@ class _GuruChatScreenState extends State<GuruChatScreen>
   // (tapping the mic again) or dispose() can never race a restart back
   // on.
   bool _voiceSessionActive = false;
+  int _recoverableSpeechErrors = 0;
   // NEW (Aug 28 2026 — hands-free conversation). The loop's state
   // machine lives in ChittiConversationController, which has no Flutter
   // in it and is unit-tested; this widget only drives the mic and the
@@ -234,16 +241,20 @@ class _GuruChatScreenState extends State<GuruChatScreen>
 
   void _persistChatHistory() {
     if (_messages.isEmpty) return;
-    unawaited(ChittiChatHistoryService.saveChat(
-      _messages
-          .map((m) => <String, dynamic>{
+    unawaited(
+      ChittiChatHistoryService.saveChat(
+        _messages
+            .map(
+              (m) => <String, dynamic>{
                 'role': m.role,
                 'text': m.text,
                 'suggestions': m.suggestions,
                 if (m.videoId != null) 'videoId': m.videoId,
-              },)
-          .toList(),
-    ),);
+              },
+            )
+            .toList(),
+      ),
+    );
   }
 
   /// Checked once, right after this screen's first frame. Only prompts
@@ -284,20 +295,24 @@ class _GuruChatScreenState extends State<GuruChatScreen>
       final saved = await ChittiChatHistoryService.loadSavedChat();
       if (!mounted || saved.isEmpty) return;
       setState(() {
-        _messages.addAll(saved.map((m) => _GuruMessage(
+        _messages.addAll(
+          saved.map(
+            (m) => _GuruMessage(
               role: m['role'] as String? ?? 'assistant',
               text: m['text'] as String? ?? '',
               suggestions:
                   (m['suggestions'] as List?)?.cast<String>() ?? const [],
               videoId: m['videoId'] as String?,
-            ),),);
+            ),
+          ),
+        );
       });
       _scrollToBottom();
     } else {
-      // Either explicit "Start New" or the dialog was dismissed — either
-      // way, don't leave a stale conversation waiting to re-prompt next
-      // time the customer opens Chitti.
-      unawaited(ChittiChatHistoryService.clear());
+      // Keep the previous conversation available in History.  "Start New"
+      // means start a fresh live chat, not permanently delete the chat the
+      // customer may still need later.
+      unawaited(ChittiChatHistoryService.archiveCurrentAndStartNew());
     }
   }
 
@@ -307,6 +322,7 @@ class _GuruChatScreenState extends State<GuruChatScreen>
     _persistChatHistory();
     _api.dispose();
     _inputController.dispose();
+    _inputFocusNode.dispose();
     _scrollController.dispose();
     // FIX (Aug 25 2026 — segment chaining): must flip this off BEFORE
     // stopping the mic, or a segment's onResult racing the teardown
@@ -375,6 +391,7 @@ class _GuruChatScreenState extends State<GuruChatScreen>
 
   Future<void> _speak(String text) async {
     if (!_autoSpeak || text.trim().isEmpty) return;
+    final speechText = ChittiSpeechTextService.prepare(text);
     try {
       final locale = _languageInfo(context).ttsLocale;
       await _ensureTtsReady(locale);
@@ -386,14 +403,14 @@ class _GuruChatScreenState extends State<GuruChatScreen>
       // playback starts, and the mic would reopen over Chitti's own
       // voice — the exact loop the echo guard exists to prevent.
       if (_conversation.isActive) {
-        _conversation.markSpeaking(text);
+        _conversation.markSpeaking(speechText);
         // See guru_overlay_service.dart's twin for the full reasoning:
         // on web the TTS completion callback can simply never fire, and
         // an un-timed await there freezes the conversation loop with no
         // error to show for it.
         await _tts.awaitSpeakCompletion(true);
         try {
-          await _tts.speak(text).timeout(const Duration(seconds: 20));
+          await _tts.speak(speechText).timeout(const Duration(seconds: 20));
         } on TimeoutException {
           debugPrint('[GuruChatScreen] TTS completion never fired — '
               'continuing the conversation anyway.');
@@ -420,7 +437,7 @@ class _GuruChatScreenState extends State<GuruChatScreen>
         }
         return;
       }
-      await _tts.speak(text);
+      await _tts.speak(speechText);
     } catch (e) {
       debugPrint('[GuruChatScreen] TTS speak failed: $e');
     }
@@ -436,7 +453,8 @@ class _GuruChatScreenState extends State<GuruChatScreen>
 
     setState(() {
       _messages.add(
-          _GuruMessage(role: 'user', text: input, imageBytes: pendingImage),);
+        _GuruMessage(role: 'user', text: input, imageBytes: pendingImage),
+      );
       _isTyping = true;
       _inputController.clear();
       _pendingImageBytes = null;
@@ -446,6 +464,24 @@ class _GuruChatScreenState extends State<GuruChatScreen>
     AiLoadingDialog.show(context);
     try {
       await _doSendMessage(input, pendingImage);
+    } catch (error, stackTrace) {
+      // Keep a provider/network failure inside the chat surface. The
+      // composer must never remain blocked, and an AI outage must not
+      // bubble into an unhandled async exception or crash the app.
+      debugPrint('[GuruChatScreen] send failed: $error');
+      debugPrint('$stackTrace');
+      if (mounted) {
+        setState(() {
+          _messages.add(
+            const _GuruMessage(
+              role: 'assistant',
+              text:
+                  'I could not complete that right now. Please try again in a moment.',
+            ),
+          );
+        });
+        _scrollToBottom();
+      }
     } finally {
       if (mounted) {
         AiLoadingDialog.hide(context);
@@ -473,30 +509,36 @@ class _GuruChatScreenState extends State<GuruChatScreen>
         _pendingAgentAction = null;
         final pendingImage = _pendingActionImageBytes;
         _pendingActionImageBytes = null;
-        unawaited(_logGuruAnalyticsEvent(
-          eventType: 'intent_resolved',
-          action: pending['action'] as String?,
-          args: pending,
-          resolved: true,
-        ),);
+        unawaited(
+          _logGuruAnalyticsEvent(
+            eventType: 'intent_resolved',
+            action: pending['action'] as String?,
+            args: pending,
+            resolved: true,
+          ),
+        );
         await _executePendingAction(pending, imageBytes: pendingImage);
         if (mounted) setState(() => _isTyping = false);
         return;
       } else if (decision == VoiceYesNo.no) {
         _pendingAgentAction = null;
         _pendingActionImageBytes = null;
-        unawaited(_logGuruAnalyticsEvent(
-          eventType: 'intent_resolved',
-          action: pending['action'] as String?,
-          args: pending,
-          resolved: false,
-        ),);
+        unawaited(
+          _logGuruAnalyticsEvent(
+            eventType: 'intent_resolved',
+            action: pending['action'] as String?,
+            args: pending,
+            resolved: false,
+          ),
+        );
         if (!mounted) return;
         setState(() {
-          _messages.add(const _GuruMessage(
+          _messages.add(
+            const _GuruMessage(
               role: 'assistant',
-              text:
-                  'Okay, cancelled — let me know if you need anything else.',),);
+              text: 'Okay, cancelled — let me know if you need anything else.',
+            ),
+          );
           _isTyping = false;
         });
         _scrollToBottom();
@@ -858,9 +900,12 @@ class _GuruChatScreenState extends State<GuruChatScreen>
   Future<void> _actOnVisionHandoffAction(Uint8List imageBytes) async {
     if (!mounted) return;
     setState(() {
-      _messages.add(const _GuruMessage(
+      _messages.add(
+        const _GuruMessage(
           role: 'assistant',
-          text: 'Let me take a closer look at that photo...',),);
+          text: 'Let me take a closer look at that photo...',
+        ),
+      );
     });
     _scrollToBottom();
 
@@ -873,12 +918,14 @@ class _GuruChatScreenState extends State<GuruChatScreen>
     if (!mounted) return;
     if (items == null || items.isEmpty) {
       setState(() {
-        _messages.add(const _GuruMessage(
-          role: 'assistant',
-          text:
-              "I couldn't clearly identify a product in that photo — please try a "
-              'clearer photo, or just type the item into the chat.',
-        ),);
+        _messages.add(
+          const _GuruMessage(
+            role: 'assistant',
+            text:
+                "I couldn't clearly identify a product in that photo — please try a "
+                'clearer photo, or just type the item into the chat.',
+          ),
+        );
       });
       _scrollToBottom();
       return;
@@ -891,8 +938,10 @@ class _GuruChatScreenState extends State<GuruChatScreen>
       final item = entry['item'] ?? '';
       if (item.isEmpty) continue;
       final quantity = entry['quantity'];
-      GroceryAiNotesService.instance.addItem(item,
-          quantity: (quantity?.isEmpty ?? true) ? null : quantity,);
+      GroceryAiNotesService.instance.addItem(
+        item,
+        quantity: (quantity?.isEmpty ?? true) ? null : quantity,
+      );
     }
 
     final numbered = items.asMap().entries.map((e) {
@@ -905,17 +954,21 @@ class _GuruChatScreenState extends State<GuruChatScreen>
     }).join('\n');
 
     setState(() {
-      _messages.add(_GuruMessage(
-        role: 'assistant',
-        text:
-            'Found these in your photo and added them to your grocery list:\n$numbered\n\n'
-            'Open Grocery Order to review and submit.',
-      ),);
+      _messages.add(
+        _GuruMessage(
+          role: 'assistant',
+          text:
+              'Found these in your photo and added them to your grocery list:\n$numbered\n\n'
+              'Open Grocery Order to review and submit.',
+        ),
+      );
     });
     _scrollToBottom();
-    unawaited(_speak(
-        'I found ${items.length} item${items.length == 1 ? '' : 's'} in your photo and added '
-        '${items.length == 1 ? 'it' : 'them'} to your grocery list.'),);
+    unawaited(
+      _speak(
+          'I found ${items.length} item${items.length == 1 ? '' : 's'} in your photo and added '
+          '${items.length == 1 ? 'it' : 'them'} to your grocery list.'),
+    );
   }
 
   // NEW (CTO mandate — Co-work Style Confirmation): a customer tapping
@@ -956,8 +1009,8 @@ class _GuruChatScreenState extends State<GuruChatScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content:
-                  Text('Could not open the screenshot. Please try again.'),),
+            content: Text('Could not open the screenshot. Please try again.'),
+          ),
         );
       }
     } finally {
@@ -1066,13 +1119,17 @@ class _GuruChatScreenState extends State<GuruChatScreen>
     setState(() {
       _messages
         ..clear()
-        ..addAll(picked.map((m) => _GuruMessage(
+        ..addAll(
+          picked.map(
+            (m) => _GuruMessage(
               role: m['role'] as String? ?? 'assistant',
               text: m['text'] as String? ?? '',
               suggestions:
                   (m['suggestions'] as List?)?.cast<String>() ?? const [],
               videoId: m['videoId'] as String?,
-            ),),);
+            ),
+          ),
+        );
     });
     _scrollToBottom();
   }
@@ -1178,8 +1235,17 @@ class _GuruChatScreenState extends State<GuruChatScreen>
               msg.contains('error_audio') ||
               msg.contains('busy');
           if (isRecoverable && _voiceSessionActive && mounted) {
+            _recoverableSpeechErrors++;
+            if (_recoverableSpeechErrors >= 3 || !_conversation.isActive) {
+              debugPrint(
+                '[GuruChatScreen] stopping mic after repeated empty speech results',
+              );
+              _finishVoiceInput();
+              return;
+            }
             debugPrint(
-                '[GuruChatScreen] transient speech error "$msg" — auto-recovering listening session',);
+              '[GuruChatScreen] transient speech error "$msg" — auto-recovering listening session',
+            );
             Future.delayed(const Duration(milliseconds: 400), () {
               if (_voiceSessionActive && mounted) {
                 unawaited(_startVoiceSegment(_conversationLocaleId));
@@ -1264,6 +1330,7 @@ class _GuruChatScreenState extends State<GuruChatScreen>
       _voiceAlternates = const <String>[];
       _voiceSegmentCount = 0;
     });
+    _recoverableSpeechErrors = 0;
     _voiceSessionActive = true;
     unawaited(_startVoiceSegment(localeId));
   }
@@ -1697,12 +1764,14 @@ class _GuruChatScreenState extends State<GuruChatScreen>
       if (imageBytes == null) return false;
       if (!mounted) return true;
       await _actOnVisionHandoffAction(imageBytes);
-      unawaited(_logGuruAnalyticsEvent(
-        eventType: 'intent_resolved',
-        action: action,
-        args: <String, dynamic>{...resolvedArgs, 'source': source},
-        resolved: true,
-      ),);
+      unawaited(
+        _logGuruAnalyticsEvent(
+          eventType: 'intent_resolved',
+          action: action,
+          args: <String, dynamic>{...resolvedArgs, 'source': source},
+          resolved: true,
+        ),
+      );
       return true;
     }
 
@@ -1728,12 +1797,14 @@ class _GuruChatScreenState extends State<GuruChatScreen>
     // and every read, runs immediately.
     if (!ChittiToolRegistry.requiresConfirmation(action)) {
       if (!mounted) return true;
-      unawaited(_logGuruAnalyticsEvent(
-        eventType: 'intent_resolved',
-        action: action,
-        args: <String, dynamic>{...resolvedArgs, 'source': source},
-        resolved: true,
-      ),);
+      unawaited(
+        _logGuruAnalyticsEvent(
+          eventType: 'intent_resolved',
+          action: action,
+          args: <String, dynamic>{...resolvedArgs, 'source': source},
+          resolved: true,
+        ),
+      );
       await _executePendingAction(resolvedArgs, imageBytes: imageBytes);
       return true;
     }
@@ -1860,7 +1931,9 @@ class _GuruChatScreenState extends State<GuruChatScreen>
     setState(() {
       _messages.add(
         const _GuruMessage(
-            role: 'assistant', text: 'Checking for an update...',),
+          role: 'assistant',
+          text: 'Checking for an update...',
+        ),
       );
     });
     _scrollToBottom();
@@ -1939,7 +2012,10 @@ class _GuruChatScreenState extends State<GuruChatScreen>
     final bg = context.colors.background;
 
     return Scaffold(
-      backgroundColor: bg,
+      backgroundColor: Color.alphaBlend(
+        kMobPink.withValues(alpha: 0.045),
+        bg,
+      ),
       // CHANGED (Aug 28 2026 — Nizam: "offline Chitti setting la
       // kaaturan but avana use pannapona call admin nu varuthu").
       //
@@ -1982,8 +2058,24 @@ class _GuruChatScreenState extends State<GuruChatScreen>
     final ink = context.colors.text;
     final muted = context.colors.mutedText;
     final accentC = context.colors.accentTertiary;
-    return Padding(
+    return Container(
       padding: const EdgeInsets.fromLTRB(6, 4, 10, 4),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            kMobPinkDeep.withValues(alpha: 0.16),
+            kMobPink.withValues(alpha: 0.07),
+            Colors.transparent,
+          ],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        border: Border(
+          bottom: BorderSide(
+            color: kMobPink.withValues(alpha: 0.16),
+          ),
+        ),
+      ),
       child: Row(
         children: [
           IconButton(
@@ -2057,12 +2149,13 @@ class _GuruChatScreenState extends State<GuruChatScreen>
           // (chitti_communication) alongside its own logic/API errors
           // (chitti_behavior) — see AppErrorLogService.inferCategory's
           // new branch and the STT onError hook above for where these
-          // get recorded.
-          IconButton(
-            onPressed: () => _openChittiErrorLog(context),
-            tooltip: 'Chitti error log',
-            icon: Icon(Icons.bug_report_outlined, color: muted),
-          ),
+          // get recorded. Admin-only: hidden from customer/hero/seller apps.
+          if (currentAppVariant == 'admin')
+            IconButton(
+              onPressed: () => _openChittiErrorLog(context),
+              tooltip: 'Chitti error log',
+              icon: Icon(Icons.bug_report_outlined, color: muted),
+            ),
           // Sits next to New chat on purpose: New chat is what files a
           // conversation away, so this is where someone looks for it.
           IconButton(
@@ -2093,7 +2186,12 @@ class _GuruChatScreenState extends State<GuruChatScreen>
       margin: const EdgeInsets.fromLTRB(14, 4, 14, 0),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
+        gradient: LinearGradient(
+          colors: [
+            kMobPink.withValues(alpha: 0.14),
+            kMobPinkDeep.withValues(alpha: 0.08),
+          ],
+        ),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: accent.withValues(alpha: 0.22)),
       ),
@@ -2181,8 +2279,12 @@ class _GuruChatScreenState extends State<GuruChatScreen>
               runSpacing: 10,
               alignment: WrapAlignment.center,
               children: _suggestedPrompts
-                  .map((p) => _PromptChip(
-                      label: p, onTap: () => unawaited(_sendMessage(p)),),)
+                  .map(
+                    (p) => _PromptChip(
+                      label: p,
+                      onTap: () => unawaited(_sendMessage(p)),
+                    ),
+                  )
                   .toList(),
             ),
           ],
@@ -2208,10 +2310,10 @@ class _GuruChatScreenState extends State<GuruChatScreen>
   Widget _buildInputBar() {
     final ink = context.colors.text;
     final muted = context.colors.mutedText;
-    final border = context.colors.border;
-    final accentA = context.colors.accentSecondary;
-    final accentB = context.colors.accent;
-    final surfaceElevated = context.colors.elevatedSurface;
+    final surfaceElevated = Color.alphaBlend(
+      kMobPink.withValues(alpha: 0.07),
+      kMobTint,
+    );
     return SafeArea(
       top: false,
       child: Padding(
@@ -2244,7 +2346,9 @@ class _GuruChatScreenState extends State<GuruChatScreen>
                         child: Container(
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
-                              color: surfaceElevated, shape: BoxShape.circle,),
+                            color: surfaceElevated,
+                            shape: BoxShape.circle,
+                          ),
                           child:
                               Icon(Icons.close_rounded, color: muted, size: 16),
                         ),
@@ -2267,7 +2371,9 @@ class _GuruChatScreenState extends State<GuruChatScreen>
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: muted,),
+                            strokeWidth: 2,
+                            color: muted,
+                          ),
                         )
                       : Icon(Icons.attach_file_rounded, color: muted),
                 ),
@@ -2289,27 +2395,38 @@ class _GuruChatScreenState extends State<GuruChatScreen>
                     decoration: BoxDecoration(
                       color: surfaceElevated,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: border),
+                      border: Border.all(
+                        color: kMobPink.withValues(alpha: 0.28),
+                      ),
                     ),
                     child: TextField(
                       controller: _inputController,
+                      focusNode: _inputFocusNode,
+                      keyboardType: TextInputType.multiline,
+                      textCapitalization: TextCapitalization.sentences,
+                      onTap: _inputFocusNode.requestFocus,
                       minLines: 1,
                       maxLines: 5,
                       onSubmitted: (_) => unawaited(_sendMessage()),
                       textInputAction: TextInputAction.send,
                       style: GoogleFonts.notoSansTamil(
-                          color: ink,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 14.5,),
+                        color: ink,
+                        fontWeight: FontWeight.w500,
+                        fontSize: 14.5,
+                      ),
                       decoration: InputDecoration(
                         hintText: _isListening
                             ? 'Listening...'
                             : 'Message your Super Hero...',
                         hintStyle: GoogleFonts.outfit(
-                            color: muted, fontWeight: FontWeight.w500,),
+                          color: muted,
+                          fontWeight: FontWeight.w500,
+                        ),
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 18, vertical: 13,),
+                          horizontal: 18,
+                          vertical: 13,
+                        ),
                       ),
                     ),
                   ),
@@ -2320,14 +2437,19 @@ class _GuruChatScreenState extends State<GuruChatScreen>
                   height: 44,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [accentB, accentA]),
+                      gradient: const LinearGradient(
+                        colors: kMobPinkGradient,
+                      ),
                       shape: BoxShape.circle,
                     ),
                     child: IconButton(
                       onPressed:
                           _isTyping ? null : () => unawaited(_sendMessage()),
-                      icon: const Icon(Icons.arrow_upward_rounded,
-                          color: Colors.white, size: 20,),
+                      icon: const Icon(
+                        Icons.arrow_upward_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                       padding: EdgeInsets.zero,
                     ),
                   ),
@@ -2372,8 +2494,10 @@ class _SuperHeroActivationScreen extends StatelessWidget {
     if (!launched && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text(
-                'Could not open WhatsApp. Please call Admin Support directly.',),),
+          content: Text(
+            'Could not open WhatsApp. Please call Admin Support directly.',
+          ),
+        ),
       );
     }
   }
@@ -2440,7 +2564,10 @@ class _SuperHeroActivationScreen extends StatelessWidget {
                           'plus every other service in the app.',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.outfit(
-                              color: muted, fontSize: 14, height: 1.5,),
+                            color: muted,
+                            fontSize: 14,
+                            height: 1.5,
+                          ),
                         ),
                         const SizedBox(height: 26),
                         Wrap(
@@ -2469,13 +2596,15 @@ class _SuperHeroActivationScreen extends StatelessWidget {
                                     padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
                                       gradient: LinearGradient(
-                                          colors: [accentA, accentC],),
-                                      borderRadius:
-                                          const BorderRadius.all(Radius.circular(14)),
+                                        colors: [accentA, accentC],
+                                      ),
+                                      borderRadius: const BorderRadius.all(
+                                          Radius.circular(14)),
                                     ),
                                     child: const Icon(
-                                        Icons.support_agent_rounded,
-                                        color: Colors.white,),
+                                      Icons.support_agent_rounded,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -2499,14 +2628,17 @@ class _SuperHeroActivationScreen extends StatelessWidget {
                                     child: OutlinedButton.icon(
                                       onPressed: () =>
                                           unawaited(_callAdmin(context)),
-                                      icon: const Icon(Icons.call_rounded,
-                                          size: 18,),
+                                      icon: const Icon(
+                                        Icons.call_rounded,
+                                        size: 18,
+                                      ),
                                       label: const Text('Call'),
                                       style: OutlinedButton.styleFrom(
                                         foregroundColor: ink,
                                         side: BorderSide(color: border),
                                         padding: const EdgeInsets.symmetric(
-                                            vertical: 14,),
+                                          vertical: 14,
+                                        ),
                                         shape: RoundedRectangleBorder(
                                           borderRadius:
                                               BorderRadius.circular(16),
@@ -2519,15 +2651,18 @@ class _SuperHeroActivationScreen extends StatelessWidget {
                                     child: ElevatedButton.icon(
                                       onPressed: () =>
                                           unawaited(_contactAdmin(context)),
-                                      icon: const Icon(Icons.chat_rounded,
-                                          size: 18,),
+                                      icon: const Icon(
+                                        Icons.chat_rounded,
+                                        size: 18,
+                                      ),
                                       label: const Text('WhatsApp'),
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor:
                                             const Color(0xFF25D366),
                                         foregroundColor: Colors.white,
                                         padding: const EdgeInsets.symmetric(
-                                            vertical: 14,),
+                                          vertical: 14,
+                                        ),
                                         shape: RoundedRectangleBorder(
                                           borderRadius:
                                               BorderRadius.circular(16),
@@ -2619,7 +2754,10 @@ class _VoiceClaimSheetState extends State<_VoiceClaimSheet> {
               'Voice Mode',
               textAlign: TextAlign.center,
               style: GoogleFonts.outfit(
-                  color: ink, fontSize: 19, fontWeight: FontWeight.w800,),
+                color: ink,
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -2640,9 +2778,10 @@ class _VoiceClaimSheetState extends State<_VoiceClaimSheet> {
               child: Text(
                 'FREE • No card, no catch',
                 style: GoogleFonts.outfit(
-                    color: accentC,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12.5,),
+                  color: accentC,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -2655,7 +2794,9 @@ class _VoiceClaimSheetState extends State<_VoiceClaimSheet> {
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white,),
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
                     : const Icon(Icons.mic_rounded),
                 label: const Text('Claim My Free Voice Access'),
@@ -2664,16 +2805,21 @@ class _VoiceClaimSheetState extends State<_VoiceClaimSheet> {
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 15),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () => Navigator.of(context).maybePop(),
-              child: Text('Maybe later',
-                  style: GoogleFonts.outfit(
-                      color: muted, fontWeight: FontWeight.w600,),),
+              child: Text(
+                'Maybe later',
+                style: GoogleFonts.outfit(
+                  color: muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ],
         ),
@@ -2717,7 +2863,10 @@ class _CapabilityChip extends StatelessWidget {
           Text(
             capability.label,
             style: GoogleFonts.outfit(
-                color: ink, fontSize: 12.5, fontWeight: FontWeight.w700,),
+              color: ink,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -2751,9 +2900,14 @@ class _PromptChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: border),
         ),
-        child: Text(label,
-            style: GoogleFonts.outfit(
-                color: ink, fontSize: 13, fontWeight: FontWeight.w600,),),
+        child: Text(
+          label,
+          style: GoogleFonts.outfit(
+            color: ink,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }
@@ -2856,8 +3010,11 @@ class _VoiceMicButtonState extends State<_VoiceMicButton>
                 Positioned(
                   right: 2,
                   top: 2,
-                  child: Icon(Icons.workspace_premium_rounded,
-                      size: 11, color: accentB,),
+                  child: Icon(
+                    Icons.workspace_premium_rounded,
+                    size: 11,
+                    color: accentB,
+                  ),
                 ),
             ],
           ),
@@ -2872,7 +3029,8 @@ class _VoiceMicButtonState extends State<_VoiceMicButton>
 // new dark backdrop.
 class _GuruMessageBubble extends StatelessWidget {
   const _GuruMessageBubble({
-    required this.message, super.key,
+    required this.message,
+    super.key,
     this.onSuggestionTap,
     this.animateReveal = false,
   });
@@ -2895,8 +3053,6 @@ class _GuruMessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = context.colors.text;
     final border = context.colors.border;
-    final surfaceElevated = context.colors.elevatedSurface;
-    final userBubble = context.colors.subtleFill;
     final isUser = message.role == 'user';
     if (isUser) {
       return Align(
@@ -2921,7 +3077,14 @@ class _GuruMessageBubble extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 300),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
             decoration: BoxDecoration(
-              color: userBubble,
+              gradient: LinearGradient(
+                colors: [
+                  kMobPink.withValues(alpha: 0.18),
+                  kMobPinkDeep.withValues(alpha: 0.10),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
               // Claude's user bubble is a soft pill, not a card — no
               // hard outline competing with the text inside it.
               borderRadius: BorderRadius.circular(22),
@@ -3025,12 +3188,20 @@ class _GuruMessageBubble extends StatelessWidget {
                     children: message.suggestions
                         .map(
                           (s) => ActionChip(
-                            label: Text(s,
-                                style: GoogleFonts.outfit(
-                                    fontSize: 13, fontWeight: FontWeight.w600,),),
-                            backgroundColor: surfaceElevated,
+                            label: Text(
+                              s,
+                              style: GoogleFonts.outfit(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            backgroundColor: Color.alphaBlend(
+                              kMobPink.withValues(alpha: 0.08),
+                              kMobTint,
+                            ),
                             side: BorderSide(
-                                color: border.withValues(alpha: 0.6),),
+                              color: border.withValues(alpha: 0.6),
+                            ),
                             labelStyle: TextStyle(color: ink),
                             // Softer pill + a real touch target: these
                             // are tapped one-handed, often in motion.
@@ -3079,8 +3250,9 @@ class _GuruTypingIndicatorState extends State<_GuruTypingIndicator>
   void initState() {
     super.initState();
     _controller = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 900),)
-      ..repeat();
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat();
   }
 
   @override
@@ -3136,33 +3308,36 @@ class _GuruAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accentA = context.colors.accentSecondary;
-    final accentB = context.colors.accent;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
-          colors: [accentB, accentA],
+          colors: kMobPinkGradient,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         boxShadow: glow
             ? [
                 BoxShadow(
-                    color: accentA.withValues(alpha: 0.45),
-                    blurRadius: 34,
-                    spreadRadius: 4,),
+                  color: kMobPink.withValues(alpha: 0.45),
+                  blurRadius: 34,
+                  spreadRadius: 4,
+                ),
                 BoxShadow(
-                    color: accentB.withValues(alpha: 0.3),
-                    blurRadius: 18,
-                    spreadRadius: 1,),
+                  color: kMobPinkDeep.withValues(alpha: 0.3),
+                  blurRadius: 18,
+                  spreadRadius: 1,
+                ),
               ]
             : null,
       ),
-      child: Icon(Icons.auto_awesome_rounded,
-          color: Colors.white, size: size * 0.5,),
+      child: Icon(
+        Icons.auto_awesome_rounded,
+        color: Colors.white,
+        size: size * 0.5,
+      ),
     );
   }
 
@@ -3227,13 +3402,13 @@ class _GlowBackdropState extends State<_GlowBackdrop>
   @override
   Widget build(BuildContext context) {
     final orbA = _cached(
-      _GlowOrb(color: context.colors.accentSecondary, size: 260, opacity: 0.22),
+      _GlowOrb(color: kMobPinkDeep, size: 260, opacity: 0.24),
     );
     final orbB = _cached(
-      _GlowOrb(color: context.colors.accent, size: 220, opacity: 0.16),
+      _GlowOrb(color: kMobPink, size: 220, opacity: 0.18),
     );
     final orbC = _cached(
-      _GlowOrb(color: context.colors.accentTertiary, size: 240, opacity: 0.14),
+      _GlowOrb(color: kMobPinkDeep, size: 240, opacity: 0.16),
     );
 
     return IgnorePointer(
@@ -3275,8 +3450,11 @@ class _GlowBackdropState extends State<_GlowBackdrop>
 }
 
 class _GlowOrb extends StatelessWidget {
-  const _GlowOrb(
-      {required this.color, required this.size, required this.opacity,});
+  const _GlowOrb({
+    required this.color,
+    required this.size,
+    required this.opacity,
+  });
 
   final Color color;
   final double size;

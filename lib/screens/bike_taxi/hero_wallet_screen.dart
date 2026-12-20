@@ -23,9 +23,8 @@ import 'package:intl/intl.dart';
 import '../../models/hero_wallet_model.dart';
 import '../../services/cloudinary_upload_service.dart';
 import '../../services/hero_wallet_service.dart';
+import '../../services/theme_context_extensions.dart';
 
-const Color _kPink = Color(0xFFFF4FA3);
-const Color _kPurple = Color(0xFF6C63FF);
 const Color _kGreen = Color(0xFF2ECC71);
 const Color _kRed = Color(0xFFE05555);
 
@@ -43,20 +42,20 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
   Widget build(BuildContext context) {
     final heroId = _heroId;
     if (heroId == null) {
-      return const Scaffold(
+      return Scaffold(
         body: Center(child: Text('Please sign in to view your wallet')),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7FB),
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         title: Text(
           'Hero Wallet',
           style: GoogleFonts.outfit(fontWeight: FontWeight.w800),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
+        backgroundColor: context.colors.surface,
+        foregroundColor: context.colors.appBarForeground,
         elevation: 0,
       ),
       body: StreamBuilder<HeroWalletModel>(
@@ -68,19 +67,19 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildBalanceCard(wallet),
+                _buildBalanceCard(context, wallet),
                 const SizedBox(height: 12),
-                _buildValueCard(heroId, wallet),
+                _buildValueCard(context, heroId, wallet),
                 if (wallet.isLowBalance) ...[
                   const SizedBox(height: 12),
-                  _buildLowBalanceBanner(wallet),
+                  _buildLowBalanceBanner(context, wallet),
                 ],
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _kPink,
+                      backgroundColor: context.colors.accent,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
@@ -107,7 +106,7 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                _buildTransactionList(heroId),
+                _buildTransactionList(context, heroId),
               ],
             ),
           );
@@ -116,12 +115,12 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
     );
   }
 
-  Widget _buildBalanceCard(HeroWalletModel wallet) {
+  Widget _buildBalanceCard(BuildContext context, HeroWalletModel wallet) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [_kPurple, _kPink],
+        gradient: LinearGradient(
+          colors: [context.colors.accentSecondary, context.colors.accent],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -173,14 +172,14 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
           Row(
             children: [
               Expanded(
-                child: _statChip(
+                child: _statChip(context,
                   'Recharged',
                   '₹${wallet.lifetimeRecharged.toStringAsFixed(0)}',
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _statChip(
+                child: _statChip(context,
                   'App Usage Fees Paid',
                   '₹${wallet.lifetimeCommissionPaid.toStringAsFixed(0)}',
                 ),
@@ -192,7 +191,7 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
     );
   }
 
-  Widget _statChip(String label, String value) {
+  Widget _statChip(BuildContext context, String label, String value) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
       decoration: BoxDecoration(
@@ -241,7 +240,7 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
   // Read cost: ONE aggregate count-style read of this hero's own
   // earnings rows, and only while this screen is open. Deliberately not
   // a live listener — the comparison does not need to tick in realtime.
-  Widget _buildValueCard(String heroId, HeroWalletModel wallet) {
+  Widget _buildValueCard(BuildContext context, String heroId, HeroWalletModel wallet) {
     return FutureBuilder<double>(
       future: _lifetimeEarned(heroId),
       builder: (context, snap) {
@@ -254,18 +253,18 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF1B5E20).withValues(alpha: 0.10),
+            color: context.colors.accentTertiary.withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-                color: const Color(0xFF3DBA6F).withValues(alpha: 0.45),),
+                color: context.colors.accentTertiary.withValues(alpha: 0.45),),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.savings_rounded,
-                      color: Color(0xFF3DBA6F), size: 18,),
+                  Icon(Icons.savings_rounded,
+                      color: context.colors.accentTertiary, size: 18,),
                   const SizedBox(width: 8),
                   Text('What MyAllin1 has been worth to you',
                       style: GoogleFonts.outfit(
@@ -281,12 +280,12 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
                       children: [
                         Text('You earned',
                             style: GoogleFonts.outfit(
-                                fontSize: 11, color: Colors.black54,),),
+                                fontSize: 11, color: context.colors.mutedText,),),
                         Text('₹${earned.toStringAsFixed(0)}',
                             style: GoogleFonts.outfit(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w900,
-                                color: const Color(0xFF1B5E20),),),
+                                color: context.colors.accentTertiary,),),
                       ],
                     ),
                   ),
@@ -296,7 +295,7 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
                       children: [
                         Text('App usage cost',
                             style: GoogleFonts.outfit(
-                                fontSize: 11, color: Colors.black54,),),
+                                fontSize: 11, color: context.colors.mutedText,),),
                         Text('₹${spent.toStringAsFixed(2)}',
                             style: GoogleFonts.outfit(
                                 fontSize: 20, fontWeight: FontWeight.w900,),),
@@ -314,7 +313,7 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
                       fontSize: 12.5,
                       height: 1.4,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF1B5E20),),
+                      color: context.colors.accentTertiary,),
                 ),
               ],
               const SizedBox(height: 8),
@@ -322,7 +321,7 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
                 'A small usage fee (3.3% of each order, minimum ₹2) helps '
                 'keep the app running — you still keep the rest.',
                 style: GoogleFonts.outfit(
-                    fontSize: 11.5, height: 1.4, color: Colors.black54,),
+                    fontSize: 11.5, height: 1.4, color: context.colors.mutedText,),
               ),
             ],
           ),
@@ -361,7 +360,7 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
     }
   }
 
-  Widget _buildLowBalanceBanner(HeroWalletModel wallet) {
+  Widget _buildLowBalanceBanner(BuildContext context, HeroWalletModel wallet) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -389,7 +388,7 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
     );
   }
 
-  Widget _buildTransactionList(String heroId) {
+  Widget _buildTransactionList(BuildContext context, String heroId) {
     return StreamBuilder<List<HeroWalletTransactionModel>>(
       stream: HeroWalletService().watchTransactions(heroId),
       builder: (context, snap) {
@@ -412,13 +411,13 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
           );
         }
         return Column(
-          children: txns.map(_buildTxnTile).toList(),
+          children: txns.map((txn) => _buildTxnTile(context, txn)).toList(),
         );
       },
     );
   }
 
-  Widget _buildTxnTile(HeroWalletTransactionModel txn) {
+  Widget _buildTxnTile(BuildContext context, HeroWalletTransactionModel txn) {
     final isCredit = txn.amount >= 0;
     final color = isCredit ? _kGreen : _kRed;
     String title;
@@ -453,7 +452,7 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
@@ -488,7 +487,7 @@ class _HeroWalletScreenState extends State<HeroWalletScreen> {
                 ),
                 Text(
                   dateStr,
-                  style: GoogleFonts.outfit(color: Colors.black45, fontSize: 11),
+                  style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11),
                 ),
               ],
             ),
@@ -624,8 +623,8 @@ class _RechargeSheetState extends State<_RechargeSheet> {
       ),
       child: Container(
         padding: const EdgeInsets.all(20),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: context.colors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SingleChildScrollView(
@@ -638,7 +637,7 @@ class _RechargeSheetState extends State<_RechargeSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.black12,
+                    color: context.colors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -652,7 +651,7 @@ class _RechargeSheetState extends State<_RechargeSheet> {
               Text(
                 'Pay via UPI, then enter the reference number and upload a screenshot. '
                 'Your balance updates instantly — our team verifies it shortly after.',
-                style: GoogleFonts.outfit(fontSize: 12, color: Colors.black54),
+                style: GoogleFonts.outfit(fontSize: 12, color: context.colors.mutedText),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -692,7 +691,7 @@ class _RechargeSheetState extends State<_RechargeSheet> {
                 child: Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.black12),
+                    border: Border.all(color: context.colors.border),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -701,7 +700,7 @@ class _RechargeSheetState extends State<_RechargeSheet> {
                         _pickedFile != null
                             ? Icons.check_circle_rounded
                             : Icons.upload_rounded,
-                        color: _pickedFile != null ? _kGreen : Colors.black45,
+                        color: _pickedFile != null ? _kGreen : context.colors.mutedText,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -727,7 +726,7 @@ class _RechargeSheetState extends State<_RechargeSheet> {
                 width: double.infinity,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _kPink,
+                    backgroundColor: context.colors.accent,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(

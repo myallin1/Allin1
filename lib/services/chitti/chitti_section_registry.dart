@@ -34,12 +34,18 @@ import 'package:flutter/widgets.dart';
 import '../../screens/admin/admin_ai_dev_studio_screen.dart';
 import '../../screens/admin/admin_ai_settings_screen.dart';
 import '../../screens/admin/admin_antigravity_bridge_screen.dart';
+import '../../screens/admin/admin_app_error_log_screen.dart';
+import '../../screens/admin/admin_call_testing_hub_screen.dart';
+import '../../screens/admin/admin_crm_screen.dart';
 import '../../screens/admin/admin_dashboard_screen.dart';
 import '../../screens/admin/admin_db_usage_screen.dart';
+import '../../screens/admin/admin_dialer_screen.dart';
 import '../../screens/admin/admin_hero_dispatch_screen.dart';
+import '../../screens/admin/admin_laptop_control_screen.dart';
 import '../../screens/admin/admin_new_orders_screen.dart';
 import '../../screens/admin/admin_ride_tracking_screen.dart';
 import '../../screens/admin/admin_seller_approval_screen.dart';
+import '../../screens/admin/admin_signature_store_screen.dart';
 import '../../screens/admin/admin_sos_kyc_approvals_screen.dart';
 import '../../screens/admin/admin_wallet_approvals_screen.dart';
 import '../../screens/admin/approved_heroes_screen.dart';
@@ -62,6 +68,7 @@ import '../../screens/bike_taxi/hero_sos_screen.dart';
 import '../../screens/bike_taxi/hero_wallet_screen.dart';
 import '../../screens/car_wash_screen.dart';
 import '../../screens/cart_screen.dart';
+import '../../screens/chitti_work_history_screen.dart';
 import '../../screens/credentials_screen.dart';
 import '../../screens/custom_food_order_screen.dart';
 import '../../screens/custom_order_screen.dart';
@@ -209,12 +216,27 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
   ),
   ChittiSection(
     key: 'signature_mobiles',
-    label: 'Signature Mobiles & Spares',
-    description: 'NJ Tech Flagship store for new smartphones, certified pre-owned phones, and spares.',
+    label: 'Signature & My Allin1 Store',
+    description:
+        'The Signature & My Allin1 flagship store — new smartphones, certified pre-owned phones, genuine parts and accessories.',
     variants: {'customer', 'admin'},
     builder: _signatureMobiles,
     screenType: SignatureMobilesScreen,
-    aliases: ['signature mobiles', 'signature store', 'buy phone', 'iphone', 'spares', 'mobile accessories'],
+    // 'spares' is KEPT on purpose: customers still say it, and dropping a
+    // spoken alias silently breaks voice recall. The classier wordings are
+    // added alongside it rather than replacing it.
+    aliases: [
+      'signature mobiles',
+      'signature store',
+      'signature allin1',
+      'buy phone',
+      'iphone',
+      'spares',
+      'genuine parts',
+      'replacement parts',
+      'mobile parts',
+      'mobile accessories',
+    ],
   ),
   ChittiSection(
     key: 'cart',
@@ -424,6 +446,16 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
     aliases: ['profile', 'account', 'address', 'my details'],
   ),
   ChittiSection(
+    key: 'work_history',
+    label: 'Work History',
+    description:
+        'Saved work files and tasks that can be resumed after a restart.',
+    variants: {'customer', 'hero', 'seller', 'admin'},
+    builder: _workHistory,
+    screenType: ChittiWorkHistoryScreen,
+    aliases: ['work history', 'saved work', 'resume work', 'files', 'drafts'],
+  ),
+  ChittiSection(
     key: 'settings',
     label: 'Settings',
     description: 'App settings, language, and preferences.',
@@ -540,11 +572,20 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
   ChittiSection(
     key: 'admin_home',
     label: 'Allin1 HQ Main Home',
-    description: 'The main HQ overview page with all management tabs and SOS dispatch.',
+    description:
+        'The main HQ overview page with all management tabs and SOS dispatch.',
     variants: {'admin'},
     builder: _adminHome,
     screenType: SuperAdminHomeScreen,
-    aliases: ['home', 'main page', 'hq', 'admin home', 'main home', 'ஹோம்', 'மெயின்'],
+    aliases: [
+      'home',
+      'main page',
+      'hq',
+      'admin home',
+      'main home',
+      'ஹோம்',
+      'மெயின்',
+    ],
   ),
   ChittiSection(
     key: 'admin_dashboard',
@@ -553,7 +594,13 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
     variants: {'admin'},
     builder: _adminDashboard,
     screenType: AdminDashboardScreen,
-    aliases: ['dashboard', 'taxi dashboard', 'transport', 'rides overview', 'taxi manage'],
+    aliases: [
+      'dashboard',
+      'taxi dashboard',
+      'transport',
+      'rides overview',
+      'taxi manage',
+    ],
   ),
   // NEW (Aug 31 2026 — Nizam: "இதை admin app-க்குள்ளயே பாக்க ஒரு detail
   // screen ready பண்ணு"). Reachable both from a direct nav link AND by
@@ -568,8 +615,14 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
     builder: _chittiDebugLogs,
     screenType: ChittiDebugLogsScreen,
     aliases: [
-      'call logs', 'debug logs', 'chitti logs', 'call debug', 'screening logs',
-      'call history logs', 'கால் லாக்ஸ்', 'டிபக் லாக்ஸ்',
+      'call logs',
+      'debug logs',
+      'chitti logs',
+      'call debug',
+      'screening logs',
+      'call history logs',
+      'கால் லாக்ஸ்',
+      'டிபக் லாக்ஸ்',
     ],
   ),
   // NEW (Sep 1 2026 — mobile-first dev pipeline monitoring). Voice
@@ -589,9 +642,15 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
     builder: _chittiConversations,
     screenType: ChittiConversationsScreen,
     aliases: [
-      'conversations', 'call conversations', 'what did the caller say',
-      'call summary', 'call summaries', 'caller messages', 'screened calls',
-      'உரையாடல்', 'கால் சம்மரி',
+      'conversations',
+      'call conversations',
+      'what did the caller say',
+      'call summary',
+      'call summaries',
+      'caller messages',
+      'screened calls',
+      'உரையாடல்',
+      'கால் சம்மரி',
     ],
   ),
   ChittiSection(
@@ -603,22 +662,38 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
     builder: _chittiDevMonitor,
     screenType: ChittiDevMonitorScreen,
     aliases: [
-      'dev monitor', 'development monitor', 'build status', 'builds',
-      'latest build', 'test apk', 'apk', 'github status', 'ci status',
-      'பில்ட் ஸ்டேட்டஸ்', 'டெவலப்மென்ட் மானிட்டர்',
+      'dev monitor',
+      'development monitor',
+      'build status',
+      'builds',
+      'latest build',
+      'test apk',
+      'apk',
+      'github status',
+      'ci status',
+      'பில்ட் ஸ்டேட்டஸ்',
+      'டெவலப்மென்ட் மானிட்டர்',
     ],
   ),
   ChittiSection(
     key: 'admin_ai_dev_studio',
     label: 'AI Dev Studio (Claude & Gemini)',
-    description: 'The dual-engine AI workspace for Claude Code and Gemini issue reporting and dev tasks.',
+    description:
+        'The dual-engine AI workspace for Claude Code and Gemini issue reporting and dev tasks.',
     variants: {'admin'},
     builder: _adminAiDevStudio,
     screenType: AdminAiDevStudioScreen,
     aliases: [
-      'ai studio', 'dev studio', 'claude studio', 'gemini studio',
-      'claude code', 'ai workspace', 'copilot studio', 'ai dev studio',
-      'கிளாட் ஸ்டுடியோ', 'ஜெமினி ஸ்டுடியோ',
+      'ai studio',
+      'dev studio',
+      'claude studio',
+      'gemini studio',
+      'claude code',
+      'ai workspace',
+      'copilot studio',
+      'ai dev studio',
+      'கிளாட் ஸ்டுடியோ',
+      'ஜெமினி ஸ்டுடியோ',
     ],
   ),
   ChittiSection(
@@ -660,8 +735,13 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
     builder: _chittiEnquiries,
     screenType: ChittiEnquiriesScreen,
     aliases: [
-      'enquiries', 'enquiry', 'inquiries', 'leads', 'price questions',
-      'customer questions', 'என்குயரி',
+      'enquiries',
+      'enquiry',
+      'inquiries',
+      'leads',
+      'price questions',
+      'customer questions',
+      'என்குயரி',
     ],
   ),
   ChittiSection(
@@ -672,6 +752,23 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
     builder: _sellerApprovals,
     screenType: AdminSellerApprovalScreen,
     aliases: ['seller approval', 'pending sellers'],
+  ),
+  ChittiSection(
+    key: 'admin_signature_store',
+    label: 'Signature Store',
+    description: 'Manage Signature Store mobile products and mobile sellers.',
+    variants: {'admin'},
+    builder: _adminSignatureStore,
+    screenType: AdminSignatureStoreScreen,
+    aliases: [
+      'signature store',
+      'mobile store',
+      'mobiles',
+      'phone store',
+      'seller store',
+      'mobile sellers',
+      'add seller',
+    ],
   ),
   ChittiSection(
     key: 'admin_dispatch',
@@ -746,6 +843,16 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
     aliases: ['bugs', 'bug reports', 'issues', 'complaints'],
   ),
   ChittiSection(
+    key: 'admin_error_logs',
+    label: 'In-App Error Logs',
+    description:
+        'Live crash, network and Chitti error monitor across all apps.',
+    variants: {'admin'},
+    builder: _adminErrorLogs,
+    screenType: AdminAppErrorLogScreen,
+    aliases: ['errors', 'error logs', 'crash logs', 'app errors'],
+  ),
+  ChittiSection(
     key: 'admin_db_usage',
     label: 'Database Usage',
     description: 'Firestore and RTDB usage and billing risk.',
@@ -766,11 +873,86 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
   ChittiSection(
     key: 'admin_antigravity_bridge',
     label: 'Antigravity IDE Remote Bridge',
-    description: 'Dispatch coding prompts, bug reports, and screenshots directly to the IDE.',
+    description:
+        'Dispatch coding prompts, bug reports, and screenshots directly to the IDE.',
     variants: {'admin'},
     builder: _adminAntigravityBridge,
     screenType: AdminAntigravityBridgeScreen,
-    aliases: ['antigravity', 'ide', 'remote ide', 'ide bridge', 'coding bridge'],
+    aliases: [
+      'antigravity',
+      'ide',
+      'remote ide',
+      'ide bridge',
+      'coding bridge',
+    ],
+  ),
+  ChittiSection(
+    key: 'admin_laptop_control',
+    label: 'Laptop Control & Monitor',
+    description:
+        'Control laptop presence, sleep, locks, and remote screen status.',
+    variants: {'admin'},
+    builder: _adminLaptopControl,
+    screenType: AdminLaptopControlScreen,
+    aliases: [
+      'laptop',
+      'laptop control',
+      'laptop monitor',
+      'sleep laptop',
+      'pc control',
+      'computer',
+    ],
+  ),
+  ChittiSection(
+    key: 'admin_call_testing_hub',
+    label: 'Calls & Call Testing Hub',
+    description:
+        'Open the Calls tab with Dialer, Conversations, Call Services, Diagnostics & Shortcut Pin.',
+    variants: {'admin'},
+    builder: _adminCallTestingHub,
+    screenType: AdminCallTestingHubScreen,
+    aliases: [
+      'calls',
+      'calls tab',
+      'call testing',
+      'call hub',
+      'call services',
+      'கால்',
+      'கால் சர்வீஸ்',
+    ],
+  ),
+  ChittiSection(
+    key: 'admin_dialer',
+    label: 'Admin Phone Dialer',
+    description:
+        'Open the smart Phone Dialer with T9/contact search, recents, contacts and pin shortcut.',
+    variants: {'admin'},
+    builder: _adminDialer,
+    screenType: AdminDialerScreen,
+    aliases: [
+      'dialer',
+      'phone dialer',
+      'keypad',
+      'make call',
+      'டயலர்',
+      'போன் டயலர்',
+    ],
+  ),
+  ChittiSection(
+    key: 'admin_crm',
+    label: 'Customer CRM & Follow-ups',
+    description:
+        'Track mobile service, new/used phones, accessories & customer follow-up history.',
+    variants: {'admin'},
+    builder: _adminCrm,
+    screenType: AdminCrmScreen,
+    aliases: [
+      'crm',
+      'follow up',
+      'customer follow up',
+      'mobile service crm',
+      'customer history',
+    ],
   ),
 ];
 
@@ -836,40 +1018,54 @@ Widget _sosKyc(BuildContext _) => const SosKycVerificationScreen();
 Widget _economicVision(BuildContext _) => const EconomicVisionScreen();
 Widget _profile(BuildContext _) => const ProfileScreen();
 Widget _settings(BuildContext _) => const SettingsScreen();
+Widget _workHistory(BuildContext _) => const ChittiWorkHistoryScreen();
 
 Widget _heroEarnings(BuildContext _) => const HeroEarningsScreen();
 Widget _heroWallet(BuildContext _) => const HeroWalletScreen();
 Widget _heroHistory(BuildContext _) => const HeroHistoryScreen();
-Widget _heroIncompleteTasks(BuildContext _) => const HeroIncompleteTasksScreen();
+Widget _heroIncompleteTasks(BuildContext _) =>
+    const HeroIncompleteTasksScreen();
 Widget _heroPaymentQr(BuildContext _) => const HeroPaymentQrScreen();
 Widget _heroSos(BuildContext _) => const HeroSosScreen();
 Widget _heroSettings(BuildContext _) => const HeroSettingsScreen();
 
 Widget _sellerDashboard(BuildContext _) => const SellerDashboardScreen();
 Widget _earningsHub(BuildContext _) => const EarningsHubScreen();
-Widget _sellerVerticalPicker(BuildContext _) => const SellerVerticalPickerScreen();
+Widget _sellerVerticalPicker(BuildContext _) =>
+    const SellerVerticalPickerScreen();
 Widget _sellerSettings(BuildContext _) => const SellerSettingsScreen();
 
 Widget _adminHome(BuildContext _) => const SuperAdminHomeScreen();
 Widget _adminDashboard(BuildContext _) => const AdminDashboardScreen();
 Widget _chittiDebugLogs(BuildContext _) => const ChittiDebugLogsScreen();
 Widget _chittiDevMonitor(BuildContext _) => const ChittiDevMonitorScreen();
-Widget _chittiConversations(BuildContext _) => const ChittiConversationsScreen();
+Widget _chittiConversations(BuildContext _) =>
+    const ChittiConversationsScreen();
 Widget _adminNewOrders(BuildContext _) => const AdminNewOrdersScreen();
 Widget _heroApprovals(BuildContext _) => const HeroApprovalsScreen();
 Widget _approvedHeroes(BuildContext _) => const ApprovedHeroesScreen();
 Widget _chittiEnquiries(BuildContext _) => const ChittiEnquiriesScreen();
 Widget _sellerApprovals(BuildContext _) => const AdminSellerApprovalScreen();
+Widget _adminSignatureStore(BuildContext _) =>
+    const AdminSignatureStoreScreen();
 Widget _adminDispatch(BuildContext _) => const AdminHeroDispatchScreen();
 Widget _adminRideTracking(BuildContext _) => const AdminRideTrackingScreen();
 Widget _adminSosKyc(BuildContext _) => const AdminSosKycApprovalsScreen();
-Widget _adminWalletApprovals(BuildContext _) => const AdminWalletApprovalsScreen();
+Widget _adminWalletApprovals(BuildContext _) =>
+    const AdminWalletApprovalsScreen();
 Widget _adminPayments(BuildContext _) => const PaymentsReceivedScreen();
 Widget _adminFares(BuildContext _) => const FareManagementScreen();
 Widget _adminOffers(BuildContext _) => const AdminErodeOffersScreen();
 Widget _adminBugReports(BuildContext _) => const BugReportsScreen();
+Widget _adminErrorLogs(BuildContext _) => const AdminAppErrorLogScreen();
 Widget _adminDbUsage(BuildContext _) => const AdminDbUsageScreen();
 Widget _adminAiSettings(BuildContext _) => const AdminAiSettingsScreen();
 Widget _adminAiDevStudio(BuildContext _) => const AdminAiDevStudioScreen();
-Widget _adminAntigravityBridge(BuildContext _) => const AdminAntigravityBridgeScreen();
-
+Widget _adminAntigravityBridge(BuildContext _) =>
+    const AdminAntigravityBridgeScreen();
+Widget _adminLaptopControl(BuildContext _) =>
+    const AdminLaptopControlScreen();
+Widget _adminCallTestingHub(BuildContext _) =>
+    const AdminCallTestingHubScreen();
+Widget _adminDialer(BuildContext _) => const AdminDialerScreen();
+Widget _adminCrm(BuildContext _) => const AdminCrmScreen();

@@ -42,9 +42,8 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../../widgets/admin_apk_download_progress_sheet.dart';
 
 import 'admin_web_browser_screen.dart';
+import '../../services/theme_context_extensions.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _text = Color(0xFFEEEEF5);
 
 class GitHubEmbeddedScreen extends StatefulWidget {
   const GitHubEmbeddedScreen({
@@ -433,7 +432,7 @@ class _GitHubEmbeddedScreenState extends State<GitHubEmbeddedScreen> {
   Widget build(BuildContext context) {
     final view = widget.visible
         ? WebViewWidget(controller: _controller)
-        : const ColoredBox(color: _bg);
+        : ColoredBox(color: context.colors.background);
 
     if (!widget.showAppBar) {
       // Embedded: the parent owns the chrome and the back press. The
@@ -450,14 +449,14 @@ class _GitHubEmbeddedScreenState extends State<GitHubEmbeddedScreen> {
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   icon:
-                      const Icon(Icons.refresh_rounded, color: _text, size: 19),
+                      Icon(Icons.refresh_rounded, color: context.colors.text, size: 19),
                   tooltip: 'Reload',
                   onPressed: () => unawaited(_controller.reload()),
                 ),
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.open_in_browser_rounded,
-                      color: _text, size: 19,),
+                  icon: Icon(Icons.open_in_browser_rounded,
+                      color: context.colors.text, size: 19,),
                   tooltip: 'Open in Chrome',
                   onPressed: () async {
                     final current = await _controller.currentUrl();
@@ -483,23 +482,23 @@ class _GitHubEmbeddedScreenState extends State<GitHubEmbeddedScreen> {
         if (shouldPop && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.background,
         appBar: AppBar(
-          backgroundColor: _bg,
+          backgroundColor: context.colors.background,
           elevation: 0,
-          iconTheme: const IconThemeData(color: _text),
+          iconTheme: IconThemeData(color: context.colors.appBarForeground),
           title: Text(
             widget.title,
             style: GoogleFonts.outfit(
-                color: _text, fontWeight: FontWeight.w700, fontSize: 16,),
+                color: context.colors.appBarForeground, fontWeight: FontWeight.w700, fontSize: 16,),
           ),
           actions: [
             IconButton(
-              icon: const Icon(Icons.refresh_rounded, color: _text),
+              icon: Icon(Icons.refresh_rounded, color: context.colors.appBarForeground),
               onPressed: () => _controller.reload(),
             ),
             IconButton(
-              icon: const Icon(Icons.open_in_browser_rounded, color: _text),
+              icon: Icon(Icons.open_in_browser_rounded, color: context.colors.appBarForeground),
               tooltip: 'Open in browser instead',
               onPressed: () async {
                 final current = await _controller.currentUrl();
@@ -518,7 +517,7 @@ class _GitHubEmbeddedScreenState extends State<GitHubEmbeddedScreen> {
         ),
         body: widget.visible
             ? WebViewWidget(controller: _controller)
-            : const ColoredBox(color: _bg),
+            : ColoredBox(color: context.colors.background),
       ),
     );
   }

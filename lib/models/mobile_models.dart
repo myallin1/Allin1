@@ -1,4 +1,5 @@
 // ================================================================
+import '../config/city_config.dart';
 // Mobile Hub models — Allin1 (Aug 18 2026)
 // ================================================================
 // Two distinct things live here, deliberately kept separate:
@@ -35,12 +36,16 @@ class CatalogPhone {
   /// must fall back to a local icon rather than rendering a broken image.
   final String imageUrl;
 
+  /// List of images for sliding carousel (from json)
+  final List<String> images;
+
   const CatalogPhone({
     required this.modelKey,
     required this.brand,
     required this.model,
     this.variants = const [],
     this.imageUrl = '',
+    this.images = const [],
   });
 
   String get displayName => '$brand $model';
@@ -54,6 +59,9 @@ class CatalogPhone {
           .map((v) => v.toString())
           .toList(),
       imageUrl: (json['imageUrl'] as String?) ?? '',
+      images: ((json['images'] as List<dynamic>?) ?? const [])
+          .map((i) => i.toString())
+          .toList(),
     );
   }
 }
@@ -83,6 +91,10 @@ class MobileListing {
   /// browse grid — that lookup would be an N+1 read per card.
   final String sellerName;
   final String sellerPhone;
+
+  /// Operating city slug. Older listings without this field are treated as
+  /// Erode for backward compatibility with the original single-city rollout.
+  final String city;
 
   /// 'new' or 'used' — see MobileCondition.
   final String condition;
@@ -150,6 +162,7 @@ class MobileListing {
     required this.model,
     required this.price,
     this.sellerPhone = '',
+    this.city = 'erode',
     this.modelKey = '',
     this.variant = '',
     this.color = '',
@@ -232,6 +245,7 @@ class MobileListing {
       sellerId: (json['sellerId'] as String?) ?? '',
       sellerName: (json['sellerName'] as String?) ?? '',
       sellerPhone: (json['sellerPhone'] as String?) ?? '',
+      city: citySlugFromName(json['city'] as String?) ?? kDefaultCity,
       condition: (json['condition'] as String?) ?? MobileCondition.isNew,
       brand: (json['brand'] as String?) ?? '',
       model: (json['model'] as String?) ?? '',
@@ -256,6 +270,7 @@ class MobileListing {
         'sellerId': sellerId,
         'sellerName': sellerName,
         'sellerPhone': sellerPhone,
+        'city': city,
         'condition': condition,
         'brand': brand,
         'model': model,
@@ -277,6 +292,7 @@ class MobileListing {
     String? sellerId,
     String? sellerName,
     String? sellerPhone,
+    String? city,
     String? condition,
     String? brand,
     String? model,
@@ -297,6 +313,7 @@ class MobileListing {
       sellerId: sellerId ?? this.sellerId,
       sellerName: sellerName ?? this.sellerName,
       sellerPhone: sellerPhone ?? this.sellerPhone,
+      city: city ?? this.city,
       condition: condition ?? this.condition,
       brand: brand ?? this.brand,
       model: model ?? this.model,

@@ -18,17 +18,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../config/city_config.dart';
 import '../../services/chitti/chitti_voice_service.dart';
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/theme_context_extensions.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 const Color _red = Color(0xFFFF5252);
 const Color _teal = Color(0xFF11998E);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x1AFFFFFF);
 
 class AdminSellerApprovalScreen extends StatefulWidget {
   const AdminSellerApprovalScreen({super.key});
@@ -58,12 +53,12 @@ class _AdminSellerApprovalScreenState extends State<AdminSellerApprovalScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: _text, size: 18),
+          icon: Icon(Icons.arrow_back_ios_new, color: context.colors.appBarForeground, size: 18),
           onPressed: () => Navigator.pop(context),
         ),
         title: Row(
@@ -72,13 +67,13 @@ class _AdminSellerApprovalScreenState extends State<AdminSellerApprovalScreen> {
             const SizedBox(width: 8),
             Text(
               'Seller Approvals',
-              style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800, fontSize: 18), // FIX (UI standardization, Aug 11 2026): app-bar titles are 18sp app-wide
+              style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w800, fontSize: 18), // FIX (UI standardization, Aug 11 2026): app-bar titles are 18sp app-wide
             ),
           ],
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: _border),
+          child: Container(height: 1, color: context.colors.border),
         ),
       ),
       body: StreamBuilder<QuerySnapshot>(
@@ -101,7 +96,7 @@ class _AdminSellerApprovalScreenState extends State<AdminSellerApprovalScreen> {
                       style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w600, color: _red),
                     ),
                     const SizedBox(height: 8),
-                    Text('${snap.error}', style: const TextStyle(color: _muted, fontSize: 12), textAlign: TextAlign.center),
+                    Text('${snap.error}', style: TextStyle(color: context.colors.mutedText, fontSize: 12), textAlign: TextAlign.center),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () => setState(() {}),
@@ -131,10 +126,10 @@ class _AdminSellerApprovalScreenState extends State<AdminSellerApprovalScreen> {
                   const SizedBox(height: 16),
                   Text(
                     'No pending seller requests',
-                    style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w600, color: _text),
+                    style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w600, color: context.colors.text),
                   ),
                   const SizedBox(height: 6),
-                  Text('All sellers are reviewed!', style: GoogleFonts.outfit(fontSize: 12, color: _muted)),
+                  Text('All sellers are reviewed!', style: GoogleFonts.outfit(fontSize: 12, color: context.colors.mutedText)),
                 ],
               ),
             );
@@ -197,9 +192,9 @@ class _AdminSellerApprovalScreenState extends State<AdminSellerApprovalScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(name, style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700)),
+        title: Text(name, style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w700)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -245,13 +240,13 @@ class _AdminSellerApprovalScreenState extends State<AdminSellerApprovalScreen> {
                     : 'N/A',
               ),
               const SizedBox(height: 14),
-              Text('Menu Items', style: GoogleFonts.outfit(color: _muted, fontSize: 11, fontWeight: FontWeight.w700)),
+              Text('Menu Items', style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               _MenuItemsPreview(sellerId: sellerId),
               const SizedBox(height: 8),
               Text(
                 'Seller ID: $sellerId',
-                style: const TextStyle(fontSize: 9, color: _muted, fontFamily: 'monospace'),
+                style: TextStyle(fontSize: 9, color: context.colors.mutedText, fontFamily: 'monospace'),
               ),
             ],
           ),
@@ -265,7 +260,7 @@ class _AdminSellerApprovalScreenState extends State<AdminSellerApprovalScreen> {
             ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close', style: TextStyle(color: _muted)),
+            child: Text('Close', style: TextStyle(color: context.colors.mutedText)),
           ),
         ],
       ),
@@ -279,9 +274,9 @@ class _AdminSellerApprovalScreenState extends State<AdminSellerApprovalScreen> {
           children: [
             SizedBox(
               width: 100,
-              child: Text(label, style: const TextStyle(fontSize: 11, color: _muted, fontWeight: FontWeight.w600)),
+              child: Text(label, style: TextStyle(fontSize: 11, color: context.colors.mutedText, fontWeight: FontWeight.w600)),
             ),
-            Expanded(child: Text(value, style: const TextStyle(fontSize: 12, color: _text))),
+            Expanded(child: Text(value, style: TextStyle(fontSize: 12, color: context.colors.text))),
           ],
         ),
       );
@@ -293,18 +288,18 @@ class _AdminSellerApprovalScreenState extends State<AdminSellerApprovalScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Approve Seller', style: TextStyle(color: _text, fontWeight: FontWeight.w700)),
+        title: Text('Approve Seller', style: TextStyle(color: context.colors.text, fontWeight: FontWeight.w700)),
         content: Text(
           'Approve "${data['name'] ?? sellerId}"? They will immediately become visible to customers in '
           '${cityLabelFor(data['city'] as String? ?? kDefaultCity)}.',
-          style: const TextStyle(color: _muted),
+          style: TextStyle(color: context.colors.mutedText),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(color: _muted)),
+            child: Text('Cancel', style: TextStyle(color: context.colors.mutedText)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -414,25 +409,25 @@ class _AdminSellerApprovalScreenState extends State<AdminSellerApprovalScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: _surface,
+          backgroundColor: context.colors.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Reject Seller', style: TextStyle(color: _red, fontWeight: FontWeight.w700)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Reject "${data['name'] ?? sellerId}"? They will be notified.', style: const TextStyle(color: _muted)),
+              Text('Reject "${data['name'] ?? sellerId}"? They will be notified.', style: TextStyle(color: context.colors.mutedText)),
               const SizedBox(height: 12),
               TextField(
                 controller: reasonController,
                 autofocus: true,
                 maxLines: 2,
-                style: const TextStyle(color: _text),
-                decoration: const InputDecoration(
+                style: TextStyle(color: context.colors.text),
+                decoration: InputDecoration(
                   hintText: 'Reason for rejection (required)',
-                  hintStyle: TextStyle(color: _muted),
+                  hintStyle: TextStyle(color: context.colors.mutedText),
                   filled: true,
-                  fillColor: _card,
+                  fillColor: context.colors.subtleFill,
                   border: OutlineInputBorder(),
                 ),
                 onChanged: (_) => setDialogState(() {}),
@@ -442,7 +437,7 @@ class _AdminSellerApprovalScreenState extends State<AdminSellerApprovalScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel', style: TextStyle(color: _muted)),
+              child: Text('Cancel', style: TextStyle(color: context.colors.mutedText)),
             ),
             ElevatedButton(
               onPressed: reasonController.text.trim().isEmpty ? null : () => Navigator.pop(ctx, reasonController.text.trim()),
@@ -525,12 +520,12 @@ class _MenuItemsPreview extends StatelessWidget {
           .get(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: SizedBox(
               width: 16,
               height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2, color: _teal),
+              child: CircularProgressIndicator(strokeWidth: 2, color: context.colors.accent),
             ),
           );
         }
@@ -538,7 +533,7 @@ class _MenuItemsPreview extends StatelessWidget {
         if (docs.isEmpty) {
           return Text(
             'No menu items added yet',
-            style: GoogleFonts.outfit(color: _muted, fontSize: 11.5, fontStyle: FontStyle.italic),
+            style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11.5, fontStyle: FontStyle.italic),
           );
         }
         return Column(
@@ -551,10 +546,10 @@ class _MenuItemsPreview extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 children: [
-                  const Icon(Icons.circle, size: 4, color: _muted),
+                  Icon(Icons.circle, size: 4, color: context.colors.mutedText),
                   const SizedBox(width: 6),
-                  Expanded(child: Text(name, style: const TextStyle(fontSize: 12, color: _text))),
-                  Text('₹${price.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, color: _muted)),
+                  Expanded(child: Text(name, style: TextStyle(fontSize: 12, color: context.colors.text))),
+                  Text('₹${price.toStringAsFixed(0)}', style: TextStyle(fontSize: 12, color: context.colors.mutedText)),
                 ],
               ),
             );
@@ -602,7 +597,7 @@ class _SellerApprovalCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0x3311998E)),
       ),
@@ -630,9 +625,9 @@ class _SellerApprovalCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: const TextStyle(fontSize: 15, color: _text, fontWeight: FontWeight.w700)),
+                    Text(name, style: TextStyle(fontSize: 15, color: context.colors.text, fontWeight: FontWeight.w700)),
                     if (phone.isNotEmpty)
-                      Text(phone, style: const TextStyle(fontSize: 11, color: _muted)),
+                      Text(phone, style: TextStyle(fontSize: 11, color: context.colors.mutedText)),
                   ],
                 ),
               ),
@@ -645,7 +640,7 @@ class _SellerApprovalCard extends StatelessWidget {
                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 ),
               if (createdAt != null)
-                Text('${createdAt.toDate().day}/${createdAt.toDate().month}', style: const TextStyle(fontSize: 10, color: _muted)),
+                Text('${createdAt.toDate().day}/${createdAt.toDate().month}', style: TextStyle(fontSize: 10, color: context.colors.mutedText)),
             ],
           ),
           const SizedBox(height: 12),
@@ -690,8 +685,8 @@ class _SellerApprovalCard extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: onView,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _muted,
-                    side: const BorderSide(color: _border),
+                    foregroundColor: context.colors.mutedText,
+                    side: BorderSide(color: context.colors.border),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),

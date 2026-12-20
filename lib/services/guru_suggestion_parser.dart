@@ -19,8 +19,24 @@ class GuruSuggestionParser {
     caseSensitive: false,
     dotAll: true,
   );
+  static final RegExp _rawToolCall = RegExp(
+    r'<tool_call>[\s\S]*?</tool_call>',
+    caseSensitive: false,
+  );
 
   static ParsedGuruReply parse(String raw) {
+    // Some OpenAI-compatible providers occasionally emit their internal
+    // tool markup as ordinary text instead of a structured tool_calls
+    // response. Never expose that protocol syntax in the chat UI. The
+    // caller already attempted structured execution; at this point the
+    // honest result is a recoverable plain-language failure, not markup.
+    if (_rawToolCall.hasMatch(raw)) {
+      return const ParsedGuruReply(
+        text: 'I could not complete that action automatically. Please try again with a clearer command.',
+        suggestions: <String>[],
+      );
+    }
+
     final match = _tag.firstMatch(raw);
     if (match == null) {
       return ParsedGuruReply(text: raw.trim(), suggestions: const []);

@@ -30,13 +30,16 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/chitti/chitti_accessibility_bridge.dart';
 import '../../services/chitti/chitti_lens_service.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _card = Color(0xFF16162A);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _purple = Color(0xFFB21FFF);
 const Color _green = Color(0xFF4ADE80);
 const Color _amber = Color(0xFFFFB020);
+
+extension _AdminChittiLensTheme on BuildContext {
+  Color get lensBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get lensSurface => Theme.of(this).cardColor;
+  Color get lensText => Theme.of(this).colorScheme.onSurface;
+  Color get lensMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+}
 
 class AdminChittiLensScreen extends StatefulWidget {
   const AdminChittiLensScreen({super.key, this.languageCode = 'ta'});
@@ -151,18 +154,20 @@ class _AdminChittiLensScreenState extends State<AdminChittiLensScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.lensBackground,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.lensBackground,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.lensText),
         title: Text('Chitti Lens',
             style: GoogleFonts.outfit(
-                color: _text, fontWeight: FontWeight.w700, fontSize: 16,),),
+                color: context.lensText,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,),),
         actions: [
           IconButton(
             tooltip: 'Vision API key',
-            icon: const Icon(Icons.key_rounded, color: _muted, size: 20),
+            icon: Icon(Icons.key_rounded, color: context.lensMuted, size: 20),
             onPressed: _openKeySheet,
           ),
         ],
@@ -217,7 +222,8 @@ class _AdminChittiLensScreenState extends State<AdminChittiLensScreen> {
                 child: CircularProgressIndicator(strokeWidth: 2, color: _purple),),
             const SizedBox(width: 10),
             Text('Chitti is looking this up…',
-                style: GoogleFonts.outfit(color: _muted, fontSize: 12.5),),
+                style: GoogleFonts.outfit(
+                    color: context.lensMuted, fontSize: 12.5,),),
           ],
         ),
       );
@@ -227,7 +233,8 @@ class _AdminChittiLensScreenState extends State<AdminChittiLensScreen> {
         padding: const EdgeInsets.all(16),
         child: Text(
           'Point at a person or an object and tap the button.',
-          style: GoogleFonts.outfit(color: _muted, fontSize: 12.5),
+          style: GoogleFonts.outfit(
+              color: context.lensMuted, fontSize: 12.5,),
         ),
       );
     }
@@ -241,7 +248,7 @@ class _AdminChittiLensScreenState extends State<AdminChittiLensScreen> {
     }
     if (r.isEmpty) {
       return _panel(
-        color: _muted,
+        color: context.lensMuted,
         title: 'Not recognised',
         body: "Chitti couldn't match this to anything on the web.",
       );
@@ -254,7 +261,7 @@ class _AdminChittiLensScreenState extends State<AdminChittiLensScreen> {
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.lensSurface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _green.withValues(alpha: 0.35)),
       ),
@@ -263,17 +270,21 @@ class _AdminChittiLensScreenState extends State<AdminChittiLensScreen> {
         children: [
           // "Looks like", never "This is" — see the header.
           Text('Looks like  ·  $pct% match',
-              style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),),
+              style: GoogleFonts.outfit(
+                  color: context.lensMuted, fontSize: 11.5,),),
           const SizedBox(height: 3),
           Text(label,
               style: GoogleFonts.outfit(
-                  color: _text, fontSize: 19, fontWeight: FontWeight.w700,),),
+                  color: context.lensText,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,),),
           if (r.pageTitles.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(r.pageTitles.take(2).join('  ·  '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.outfit(color: _muted, fontSize: 11),),
+                style: GoogleFonts.outfit(
+                    color: context.lensMuted, fontSize: 11,),),
           ],
           const SizedBox(height: 12),
           Row(
@@ -325,7 +336,7 @@ class _AdminChittiLensScreenState extends State<AdminChittiLensScreen> {
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.lensSurface,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -336,7 +347,8 @@ class _AdminChittiLensScreenState extends State<AdminChittiLensScreen> {
                   color: color, fontSize: 14, fontWeight: FontWeight.w700,),),
           const SizedBox(height: 4),
           Text(body,
-              style: GoogleFonts.outfit(color: _muted, fontSize: 12),),
+              style: GoogleFonts.outfit(
+                  color: context.lensMuted, fontSize: 12,),),
         ],
       ),
     );
@@ -357,7 +369,8 @@ class _AdminChittiLensScreenState extends State<AdminChittiLensScreen> {
               Expanded(
                 child: Text(
                   'Speak automatically (off = you check the name first)',
-                  style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),
+                  style: GoogleFonts.outfit(
+                      color: context.lensMuted, fontSize: 11.5,),
                 ),
               ),
             ],
@@ -390,7 +403,7 @@ class _AdminChittiLensScreenState extends State<AdminChittiLensScreen> {
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _card,
+      backgroundColor: context.lensSurface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -408,24 +421,29 @@ class _AdminChittiLensScreenState extends State<AdminChittiLensScreen> {
           children: [
             Text('Google Cloud Vision API key',
                 style: GoogleFonts.outfit(
-                    color: _text, fontSize: 16, fontWeight: FontWeight.w700,),),
+                    color: context.lensText,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,),),
             const SizedBox(height: 6),
             Text(
               'Enable "Cloud Vision API" in Google Cloud Console, create an '
               'API key under Credentials, and paste it here. Stored on this '
               'phone only.',
-              style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),
+              style: GoogleFonts.outfit(
+                  color: context.lensMuted, fontSize: 11.5,),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: controller,
               obscureText: true,
-              style: GoogleFonts.outfit(color: _text, fontSize: 13),
+              style: GoogleFonts.outfit(
+                  color: context.lensText, fontSize: 13,),
               decoration: InputDecoration(
                 hintText: 'AIza…',
-                hintStyle: GoogleFonts.outfit(color: _muted, fontSize: 13),
+                hintStyle: GoogleFonts.outfit(
+                    color: context.lensMuted, fontSize: 13,),
                 filled: true,
-                fillColor: _bg,
+                fillColor: context.lensBackground,
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide.none,),

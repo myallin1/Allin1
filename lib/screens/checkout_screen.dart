@@ -25,13 +25,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // hot pink. This screen is currently dead code (route registered,
   // never pushed — see the audit note in the file header) but stays
   // brand-consistent if ever re-wired.
-  static const Color _bgColor = Color(0xFFFFFFFF);
-  static const Color _cardColor = Color(0xFFF8F8FF);
+  Color get _bgColor => Theme.of(context).scaffoldBackgroundColor;
+  Color get _cardColor => Theme.of(context).colorScheme.surface;
   static const Color _accentOrange = Color(0xFFFF6B35);
   static const Color _accentGold = Color(0xFFFFBB00);
-  static const Color _textPrimary = Color(0xFF1A1A2E);
-  static const Color _textSecondary = Color(0xFF9999BB);
-  static const Color _dividerColor = Color(0xFFEEEEF5);
+  Color get _textPrimary => Theme.of(context).colorScheme.onSurface;
+  Color get _textSecondary =>
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
+  Color get _dividerColor => Theme.of(context).dividerColor;
   static const Color _successGreen = Color(0xFF4CAF50);
 
   // ── Dummy Order Data ─────────────────────────────────────
@@ -133,7 +134,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     // 4. Dismiss processing dialog
     if (mounted) {
-      Navigator.of(context).pop();
+      Navigator.of(context, rootNavigator: true).pop();
     }
 
     // 5. Update daily coin usage counter
@@ -184,7 +185,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                const Text(
+                 Text(
                   'Processing Payment...',
                   style: TextStyle(
                     color: _textPrimary,
@@ -196,7 +197,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'via $method',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _textSecondary,
                     fontSize: 13,
                   ),
@@ -272,7 +273,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               // FIX (UI standardization, Aug 11 2026): matches the
               // 18sp title convention used app-wide instead of standing
               // out at 22.
-              const Text(
+               Text(
                 'Payment Successful!',
                 style: TextStyle(
                   color: _textPrimary,
@@ -284,7 +285,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const SizedBox(height: 8),
               Text(
                 '₹${_total.toStringAsFixed(2)} paid via $method',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textSecondary,
                   fontSize: 14,
                 ),
@@ -304,6 +305,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () {
+                    // Pop the dialog route first so its Scrim and RenderBoxes tear down cleanly
+                    Navigator.of(context, rootNavigator: true).pop();
                     // Clean navigation stack → Dashboard
                     Navigator.of(context).pushNamedAndRemoveUntil(
                       '/dashboard',
@@ -344,7 +347,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         backgroundColor: _bgColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+           icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             color: _textPrimary,
             size: 20,
@@ -353,7 +356,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
         // FIX (UI standardization, Aug 11 2026): app-bar titles are
         // 18sp app-wide; this was 20.
-        title: const Text(
+         title: Text(
           'Checkout',
           style: TextStyle(
             color: _textPrimary,
@@ -431,7 +434,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _buildSectionHeader(String title) {
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         color: _textPrimary,
         fontSize: 16,
         fontWeight: FontWeight.w700,
@@ -459,7 +462,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -480,7 +483,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ],
             ),
           ),
-          const Icon(
+          Icon(
             Icons.chevron_right_rounded,
             color: _textSecondary,
             size: 20,
@@ -536,7 +539,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           const SizedBox(height: 2),
                           Text(
                             item['name'] as String,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: _textPrimary,
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -546,7 +549,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           const SizedBox(height: 4),
                           Text(
                             'Qty: ${item['qty'] as num}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: _textSecondary,
                               fontSize: 12,
                             ),
@@ -557,7 +560,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     // Price
                     Text(
                       '₹${((item['price'] as num) * (item['qty'] as num)).toStringAsFixed(0)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _textPrimary,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -567,7 +570,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               ),
               if (i < _orderItems.length - 1)
-                const Divider(
+                Divider(
                   color: _dividerColor,
                   height: 1,
                   indent: 16,
@@ -603,7 +606,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             '₹${_platformFee.toStringAsFixed(2)}',
             false,
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 14),
             child: Divider(color: _dividerColor),
           ),
@@ -642,7 +645,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _buildSafetyBadge() {
-    return const Center(
+     return Center(
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -664,7 +667,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _buildStickyBottomBar() {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _cardColor,
         border: Border(
           top: BorderSide(color: _dividerColor),
@@ -676,7 +679,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'To Pay',
                 style: TextStyle(
                   color: _textSecondary,
@@ -685,7 +688,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
               Text(
                 '₹${_total.toStringAsFixed(2)}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -759,13 +762,14 @@ class _PaymentSheet extends StatefulWidget {
 
 class _PaymentSheetState extends State<_PaymentSheet> {
   // Recolored to the brand white + pink palette (Aug 20 2026).
-  static const Color _bgColor = Color(0xFFFFFFFF);
-  static const Color _cardColor = Color(0xFFF8F8FF);
+  Color get _bgColor => Theme.of(context).scaffoldBackgroundColor;
+  Color get _cardColor => Theme.of(context).colorScheme.surface;
   static const Color _accentOrange = Color(0xFFFF6B35);
   static const Color _accentGold = Color(0xFFFFBB00);
-  static const Color _textPrimary = Color(0xFF1A1A2E);
-  static const Color _textSecondary = Color(0xFF9999BB);
-  static const Color _dividerColor = Color(0xFFEEEEF5);
+  Color get _textPrimary => Theme.of(context).colorScheme.onSurface;
+  Color get _textSecondary =>
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
+  Color get _dividerColor => Theme.of(context).dividerColor;
 
   String? _selectedMethod;
   bool _cardExpanded = false;
@@ -785,7 +789,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _bgColor,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -815,7 +819,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Column(
+                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
@@ -987,7 +991,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
 
   Widget _buildSectionLabel(String text) => Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           color: _textSecondary,
           fontSize: 12,
           fontWeight: FontWeight.w600,
@@ -1067,7 +1071,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                     size: 24,
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1159,13 +1163,13 @@ class _PaymentSheetState extends State<_PaymentSheet> {
       keyboardType: keyboard,
       obscureText: obscure,
       maxLength: maxLength,
-      style: const TextStyle(
+      style: TextStyle(
         color: _textPrimary,
         fontSize: 14,
       ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: _textSecondary, fontSize: 13),
+        hintStyle: TextStyle(color: _textSecondary, fontSize: 13),
         prefixIcon: Icon(icon, color: _textSecondary, size: 18),
         filled: true,
         fillColor: _cardColor,
@@ -1176,11 +1180,11 @@ class _PaymentSheetState extends State<_PaymentSheet> {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: _dividerColor),
+          borderSide: BorderSide(color: _dividerColor),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: _dividerColor),
+          borderSide: BorderSide(color: _dividerColor),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
@@ -1236,7 +1240,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _textPrimary,
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
@@ -1244,7 +1248,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                   ),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _textSecondary,
                       fontSize: 12,
                     ),

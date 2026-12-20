@@ -7,8 +7,6 @@ import '../widgets/dmart_embedded_view_web.dart'
 import 'custom_food_order_screen.dart';
 import 'partner_shop_order_screen.dart'; // To get the PartnerShop model
 
-const Color _kBg = Color(0xFFFFFFFF);
-
 class EmbeddedShopScreen extends StatefulWidget {
   final PartnerShop shop;
   const EmbeddedShopScreen({required this.shop, super.key});
@@ -39,8 +37,9 @@ class _EmbeddedShopScreenState extends State<EmbeddedShopScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: widget.shop.gradient.first,
         elevation: 0,

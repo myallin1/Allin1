@@ -19,15 +19,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF0D0D18);
-const Color _card = Color(0xFF141420);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _pinkLight = Color(0xFFFF92C8);
 const Color _gold = Color(0xFFF5C542);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x267B6FE0);
 
 class AdminLocationDemandScreen extends StatefulWidget {
   const AdminLocationDemandScreen({super.key});
@@ -39,6 +31,15 @@ class AdminLocationDemandScreen extends StatefulWidget {
 
 class _AdminLocationDemandScreenState
     extends State<AdminLocationDemandScreen> {
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _accent => Theme.of(context).colorScheme.secondary;
+  Color get _accentContainer =>
+      Theme.of(context).colorScheme.secondaryContainer;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).textTheme.bodyMedium?.color ??
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+  Color get _border => Theme.of(context).dividerColor;
+
   static const List<int> _rangeOptions = [7, 30, 90];
   int _selectedRangeDays = 30;
   bool _isLoading = false;
@@ -106,7 +107,7 @@ class _AdminLocationDemandScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: _surface,
         elevation: 0,
@@ -134,10 +135,10 @@ class _AdminLocationDemandScreenState
                 Expanded(
                   child: DropdownButtonFormField<int>(
                     initialValue: _selectedRangeDays,
-                    dropdownColor: _card,
+                    dropdownColor: _surface,
                     decoration: InputDecoration(
                       filled: true,
-                      fillColor: _card,
+                      fillColor: _surface,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -164,19 +165,22 @@ class _AdminLocationDemandScreenState
                 ElevatedButton(
                   onPressed: _isLoading ? null : _generate,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _pink,
+                    backgroundColor: _accent,
                     padding:
                         const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                   ),
                   child: _isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white,),
+                              strokeWidth: 2,
+                              color: Theme.of(context).colorScheme.onSecondary,
+                          ),
                         )
-                      : const Text('Generate',
-                          style: TextStyle(color: Colors.white),),
+                      : Text('Generate',
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSecondary),),
                 ),
               ],
             ),
@@ -224,7 +228,7 @@ class _AdminLocationDemandScreenState
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: _card,
+        color: _surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _border),
       ),
@@ -251,7 +255,7 @@ class _AdminLocationDemandScreenState
           Text(
             '${row.count}',
             style: GoogleFonts.outfit(
-              color: _pinkLight,
+              color: _accentContainer,
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),

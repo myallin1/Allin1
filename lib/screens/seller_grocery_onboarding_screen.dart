@@ -19,13 +19,7 @@ import '../models/food_models.dart';
 import '../services/food_seller_service.dart';
 import 'seller_grocery_dashboard_screen.dart';
 
-const Color _bg = Color(0xFFF7FAF8);
-const Color _card = Color(0xFFFFFFFF);
-const Color _card2 = Color(0xFFF1F6F3);
 const Color _teal = Color(0xFF11998E);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
 
 class SellerGroceryOnboardingScreen extends StatefulWidget {
   const SellerGroceryOnboardingScreen({super.key});
@@ -101,18 +95,23 @@ class _SellerGroceryOnboardingScreenState
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
+    final card = theme.colorScheme.surface;
+    final card2 = theme.colorScheme.surfaceContainerHighest;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _card,
+        backgroundColor: card,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: _text),
+          icon: Icon(Icons.arrow_back, color: text),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Grocery Store Registration',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600),
+           style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w600),
         ),
       ),
       body: SingleChildScrollView(
@@ -125,20 +124,21 @@ class _SellerGroceryOnboardingScreenState
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: _card2,
+                   color: card2,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _border),
+                   border: Border.all(color: theme.dividerColor),
                 ),
                 child: Text(
                   'Full grocery seller tools (inventory, stock, pricing) '
                   'are coming soon. For now this saves your basic store '
                   'profile so you can be reached — Nizam will finalize '
                   'what grocery sellers need next.',
-                  style: GoogleFonts.outfit(color: _muted, fontSize: 12.5),
+                   style: GoogleFonts.outfit(color: muted, fontSize: 12.5),
                 ),
               ),
               const SizedBox(height: 20),
-              _field(
+               _field(
+                 context: context,
                 controller: _nameController,
                 label: 'Store Name',
                 hint: 'e.g. Allin1 Fresh Mart',
@@ -146,7 +146,8 @@ class _SellerGroceryOnboardingScreenState
                 validatorMsg: 'Store name is required',
               ),
               const SizedBox(height: 14),
-              _field(
+               _field(
+                 context: context,
                 controller: _phoneController,
                 label: 'Phone Number',
                 hint: 'Phone Number',
@@ -155,7 +156,8 @@ class _SellerGroceryOnboardingScreenState
                 validatorMsg: 'Phone is required',
               ),
               const SizedBox(height: 14),
-              _field(
+               _field(
+                 context: context,
                 controller: _addressController,
                 label: 'Store Address',
                 hint: 'Store Address',
@@ -201,6 +203,7 @@ class _SellerGroceryOnboardingScreenState
   }
 
   Widget _field({
+    required BuildContext context,
     required TextEditingController controller,
     required String label,
     required String hint,
@@ -209,37 +212,42 @@ class _SellerGroceryOnboardingScreenState
     TextInputType? keyboardType,
     int maxLines = 1,
   }) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
+    final card = theme.colorScheme.surface;
+    final card2 = theme.colorScheme.surfaceContainerHighest;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _card,
+        color: card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _border),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
               style: GoogleFonts.outfit(
-                  color: _text, fontSize: 14, fontWeight: FontWeight.w600,),),
+                  color: text, fontSize: 14, fontWeight: FontWeight.w600,),),
           const SizedBox(height: 10),
           TextFormField(
             controller: controller,
             keyboardType: keyboardType,
             maxLines: maxLines,
-            style: GoogleFonts.outfit(color: _text, fontSize: 16),
+             style: GoogleFonts.outfit(color: text, fontSize: 16),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: GoogleFonts.outfit(color: _muted, fontSize: 14),
+               hintStyle: GoogleFonts.outfit(color: muted, fontSize: 14),
               filled: true,
-              fillColor: _card2,
+               fillColor: card2,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _teal, width: 1.5),
+                 borderSide: BorderSide(color: _teal, width: 1.5),
               ),
               prefixIcon: Icon(icon, color: _teal),
             ),

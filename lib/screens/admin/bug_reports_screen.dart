@@ -24,14 +24,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/db_usage_tracker.dart';
 import '../../widgets/admin/cached_analytics_view.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 const Color _red = Color(0xFFFF5252);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 
 class BugReportsScreen extends StatefulWidget {
   const BugReportsScreen({super.key});
@@ -47,6 +42,12 @@ class _BugReportsScreenState extends State<BugReportsScreen> {
   /// queue. Resolved ones are one tap away but shouldn't be the noise
   /// an admin wades through first.
   bool _showResolved = false;
+
+  Color get _bg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _card => Theme.of(context).cardColor;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
 
   Future<List<dynamic>> _fetchReports() async {
     // Single-field orderBy only — no composite index required.
@@ -77,7 +78,7 @@ class _BugReportsScreenState extends State<BugReportsScreen> {
     }).toList();
   }
 
-  static Color _severityColor(String s) => switch (s) {
+  Color _severityColor(String s) => switch (s) {
         'high' => _red,
         'low' => _muted,
         _ => _gold,
@@ -139,7 +140,7 @@ class _BugReportsScreenState extends State<BugReportsScreen> {
                   : 'not specified',),
               _kv('Severity', (r['severity'] ?? '').toString().toUpperCase()),
               _kv('Status', (r['status'] ?? '').toString().toUpperCase()),
-              const Divider(color: _muted, height: 28),
+              Divider(color: _muted, height: 28),
               // Diagnostic block — the context the customer could never
               // be expected to give, attached automatically at file time.
               _kv('Platform', r['platform']?.toString() ?? '—'),
@@ -396,7 +397,7 @@ class _BugReportsScreenState extends State<BugReportsScreen> {
                                 ],
                               ),
                             ),
-                            const Icon(Icons.chevron_right_rounded,
+                            Icon(Icons.chevron_right_rounded,
                                 color: _muted,),
                           ],
                         ),

@@ -22,6 +22,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/admin_deletion_service.dart';
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/admin/admin_selection_mixin.dart';
 
 // Ride statuses that mean "no hero has accepted yet" -- these are the
@@ -32,15 +33,10 @@ import '../../widgets/admin/admin_selection_mixin.dart';
 // here and manually assigns an available hero.
 const Set<String> _kNeedsHeroAssignment = {'pending', 'searching', 'timeout'};
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 const Color _red = Color(0xFFFF5252);
 const Color _purple = Color(0xFF6C63FF);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 
 // paymentStatus values that mean the ride is fully paid/settled. Kept
 // in sync with payment_screen.dart's _settledStatuses and the same
@@ -78,12 +74,12 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         title: Text(
           'Taxi',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800),
+          style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w800),
         ),
       ),
       body: _buildRidesList(context),
@@ -135,6 +131,7 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
               toolbar,
               Expanded(
                 child: _emptyCard(
+                  context,
                   allDocs.isEmpty ? 'No rides found' : 'No matches for that number',
                   '🏍️',
                 ),
@@ -175,7 +172,7 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
                     .toLowerCase();
             final categoryEmoji = _categoryEmoji(rawCategory);
             final categoryLabel = _categoryLabel(rawCategory);
-            final color = _statusColor(status);
+            final color = _statusColor(context, status);
             // Test Data Cleanup (Aug 11 2026): select-mode toggles the
             // row's checkbox on tap instead of doing nothing (this row
             // has no onTap at all outside select mode — the card itself
@@ -188,7 +185,7 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: _card,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: color.withValues(alpha: 0.3)),
               ),
@@ -221,18 +218,18 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
                           children: [
                             Text(
                               '🟢 $pickup',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: _text,
+                                color: context.colors.text,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '🔴 $drop',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: _text,
+                                color: context.colors.text,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -245,9 +242,9 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      _pill('👤 $cust', _muted),
+                      _pill(context, '👤 $cust', context.colors.mutedText),
                       const SizedBox(width: 6),
-                      _pill('🏍️ $captain', _muted),
+                      _pill(context, '🏍️ $captain', context.colors.mutedText),
                       const Spacer(),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -263,9 +260,9 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
                           if (tip > 0)
                             Text(
                               'Fare: ₹$fare + Tip: ₹$tip',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 9,
-                                color: _muted,
+                                color: context.colors.mutedText,
                               ),
                             ),
                           if (rating != null && rating > 0)
@@ -345,13 +342,13 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
                       Expanded(
                         child: Text(
                           'ID: ${doc.id.substring(0, 12)}…  •  $time',
-                          style: const TextStyle(fontSize: 9, color: _muted),
+                          style: TextStyle(fontSize: 9, color: context.colors.mutedText),
                         ),
                       ),
                       if (rating != null && rating > 0)
                         Text(
                           '⭐ $rating/5',
-                          style: const TextStyle(fontSize: 9, color: _muted),
+                          style: TextStyle(fontSize: 9, color: context.colors.mutedText),
                         ),
                     ],
                   ),
@@ -469,16 +466,16 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
             itemBuilder: (c, i) {
               final h = heroes[i];
               return ListTile(
-                title: Text(h['name']!, style: const TextStyle(color: _text)),
-                subtitle: Text('${h['vehicleType']}  •  ${h['phone']}', style: const TextStyle(color: _muted, fontSize: 11)),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _muted),
+                title: Text(h['name']!, style: TextStyle(color: context.colors.text)),
+                subtitle: Text('${h['vehicleType']}  •  ${h['phone']}', style: TextStyle(color: context.colors.mutedText, fontSize: 11)),
+                trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: context.colors.mutedText),
                 onTap: () => Navigator.pop(ctx, h),
               );
             },
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: TextStyle(color: _muted))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: TextStyle(color: context.colors.mutedText))),
         ],
       ),
     );
@@ -644,7 +641,7 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
     }
   }
 
-  Color _statusColor(String status) {
+  Color _statusColor(BuildContext context, String status) {
     switch (status) {
       case 'completed':
         return _green;
@@ -664,7 +661,7 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
       case 'admin_review':
         return const Color(0xFFFF4FA3);
       default:
-        return _muted;
+        return context.colors.mutedText;
     }
   }
 
@@ -681,12 +678,12 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
         ),
       );
 
-  Widget _pill(String label, Color color) => Container(
+  Widget _pill(BuildContext context, String label, Color color) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(
-          color: _surface,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: _border),
+          border: Border.all(color: context.colors.border),
         ),
         child: Text(
           label,
@@ -695,24 +692,23 @@ class _AdminTaxiRidesScreenState extends State<AdminTaxiRidesScreen>
         ),
       );
 
-  Widget _emptyCard(String msg, String emoji) => Container(
+  Widget _emptyCard(BuildContext context, String msg, String emoji) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: _card,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _border),
+          border: Border.all(color: context.colors.border),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(emoji, style: const TextStyle(fontSize: 36)),
             const SizedBox(height: 8),
-            Text(msg, style: const TextStyle(fontSize: 13, color: _muted)),
+            Text(msg, style: TextStyle(fontSize: 13, color: context.colors.mutedText)),
           ],
         ),
       );
 }
 
 const Color _orange = Color(0xFFFF6B35);
-const Color _border = Color(0x1AFFFFFF);

@@ -77,4 +77,8 @@ const Map<String, CategoryShortcut> kCategoryShortcuts = {
     label: 'Taxi',
     icon: FluentEmojiFlat.oncoming_taxi,
   ),
+  'route:mobile_hub': CategoryShortcut(
+    label: 'Mobile Hub & Exchange',
+    icon: FluentEmojiFlat.mobile_phone,
+  ),
 };

@@ -22,10 +22,12 @@ import '../../services/firestore_usage_tracking.dart';
 import '../../services/service_requests_listener.dart';
 import '../../services/update_service.dart';
 import '../../services/usage_tracking_service.dart';
+import '../../services/session_service.dart';
 import '../../widgets/admin/admin_reorderable_tile_list.dart';
 import '../../widgets/manual_refresh_header.dart';
 import '../../widgets/native_update_button.dart';
 import 'admin_detailed_reports_screen.dart';
+import 'admin_dialer_screen.dart';
 import 'admin_hero_dispatch_screen.dart';
 import 'admin_hero_earnings_screen.dart';
 import 'admin_new_orders_screen.dart';
@@ -128,7 +130,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // the admin_review-status subset, so the badge below filters the
   // shared stream's docs client-side instead of running a second
   // server-side query.
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _adminReviewCountStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>>
+      _adminReviewCountStream;
 
   // Same caching reasoning — feeds the Rides tab list (_buildRidesList()).
   // Previously constructed inline inside _buildRidesList(), which is
@@ -195,13 +198,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     // Firestore reads (Firestore snapshots() streams are broadcast
     // streams — StreamBuilder above and this .listen() share the same
     // underlying query/watch). See lib/services/db_usage_tracker.dart.
-    _pendingHeroApprovalsStream.listen((s) => DbUsageTracker.instance
-        .recordRead(s.docs.length, 'admin_dashboard_pending_hero_approvals'),);
-    _adminReviewCountStream.listen((s) => DbUsageTracker.instance.recordRead(
+    _pendingHeroApprovalsStream.listen(
+      (s) => DbUsageTracker.instance
+          .recordRead(s.docs.length, 'admin_dashboard_pending_hero_approvals'),
+    );
+    _adminReviewCountStream.listen(
+      (s) => DbUsageTracker.instance.recordRead(
         s.docs.where((d) => d.data()['status'] == 'admin_review').length,
-        'admin_dashboard', 'review_count_listener',),);
-    _pendingSellerApprovalsStream.listen((s) => DbUsageTracker.instance
-        .recordRead(s.docs.length, 'admin_dashboard_pending_seller_approvals'),);
+        'admin_dashboard',
+        'review_count_listener',
+      ),
+    );
+    _pendingSellerApprovalsStream.listen(
+      (s) => DbUsageTracker.instance.recordRead(
+          s.docs.length, 'admin_dashboard_pending_seller_approvals'),
+    );
 
     unawaited(_fetchStatCards());
     unawaited(_fetchOnlineHeroes());
@@ -227,7 +238,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final endOfToday = startOfToday.add(const Duration(days: 1));
     final snap = await FirebaseFirestore.instance
         .collection('rides')
-        .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfToday))
+        .where('createdAt',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(startOfToday))
         .where('createdAt', isLessThan: Timestamp.fromDate(endOfToday))
         .orderBy('createdAt', descending: true)
         .limit(300)
@@ -276,7 +288,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     });
   }
 
-  Future<void> _showUtrDialog(String rideDocId, String customerName, double amount) async {
+  Future<void> _showUtrDialog(
+      String rideDocId, String customerName, double amount) async {
     final TextEditingController utrController = TextEditingController();
     bool isLoading = false;
 
@@ -288,7 +301,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           backgroundColor: const Color(0xFF1A1A2A),
           title: const Text(
             '✅ Verify Payment',
-            style: TextStyle(color: Color(0xFFFFBB00), fontWeight: FontWeight.bold),
+            style: TextStyle(
+                color: Color(0xFFFFBB00), fontWeight: FontWeight.bold),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -308,7 +322,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   labelStyle: const TextStyle(color: Color(0xFF7777A0)),
                   filled: true,
                   fillColor: const Color(0xFF0A0A12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
             ],
@@ -316,45 +331,65 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel', style: TextStyle(color: Color(0xFF7777A0))),
+              child: const Text('Cancel',
+                  style: TextStyle(color: Color(0xFF7777A0))),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00C853)),
-              onPressed: isLoading ? null : () async {
-                final utr = utrController.text.trim();
-                if (utr.isEmpty || utr.length < 6) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('⚠️ Enter a valid UTR number (min 6 chars)'), backgroundColor: Color(0xFFFF5252)),
-                  );
-                  return;
-                }
-                setDialogState(() => isLoading = true);
-                try {
-                  await FirebaseFirestore.instance.collection('rides').doc(rideDocId).update({
-                    'paymentStatus': 'confirmed',
-                    'utrNumber': utr,
-                    'confirmedAt': FieldValue.serverTimestamp(),
-                    'confirmedBy': FirebaseAuth.instance.currentUser?.uid ?? 'admin',
-                  });
-                  if (context.mounted) {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('✅ Payment confirmed!'), backgroundColor: Color(0xFF00C853)),
-                    );
-                  }
-                } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('❌ Error: ${e.toString()}'), backgroundColor: const Color(0xFFFF5252)),
-                    );
-                  }
-                } finally {
-                  setDialogState(() => isLoading = false);
-                }
-              },
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00C853)),
+              onPressed: isLoading
+                  ? null
+                  : () async {
+                      final utr = utrController.text.trim();
+                      if (utr.isEmpty || utr.length < 6) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text(
+                                  '⚠️ Enter a valid UTR number (min 6 chars)'),
+                              backgroundColor: Color(0xFFFF5252)),
+                        );
+                        return;
+                      }
+                      setDialogState(() => isLoading = true);
+                      try {
+                        await FirebaseFirestore.instance
+                            .collection('rides')
+                            .doc(rideDocId)
+                            .update({
+                          'paymentStatus': 'confirmed',
+                          'utrNumber': utr,
+                          'confirmedAt': FieldValue.serverTimestamp(),
+                          'confirmedBy':
+                              FirebaseAuth.instance.currentUser?.uid ?? 'admin',
+                        });
+                        if (context.mounted) {
+                          Navigator.pop(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content: Text('✅ Payment confirmed!'),
+                                backgroundColor: Color(0xFF00C853)),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                                content: Text('❌ Error: ${e.toString()}'),
+                                backgroundColor: const Color(0xFFFF5252)),
+                          );
+                        }
+                      } finally {
+                        setDialogState(() => isLoading = false);
+                      }
+                    },
               child: isLoading
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                  : const Text('Confirm Payment ✅', style: TextStyle(color: Colors.white)),
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          color: Colors.white, strokeWidth: 2))
+                  : const Text('Confirm Payment ✅',
+                      style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -710,7 +745,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             onPressed: () async {
               Navigator.pop(context);
               setState(() => _isLoggingOut = true);
-              await FirebaseAuth.instance.signOut();
+              await SessionService().clearSession();
               if (!context.mounted) {
                 return;
               }
@@ -824,7 +859,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       backgroundColor: _surface,
       leading: Navigator.canPop(context)
           ? IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _text, size: 20),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                  color: _text, size: 20),
               tooltip: 'Back to HQ',
               onPressed: () {
                 if (_selectedTab != 0) {
@@ -836,15 +872,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             )
           : null,
       title: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           const Text('🚕', style: TextStyle(fontSize: 18)),
           const SizedBox(width: 8),
-          Text(
-            'Taxi & Transport',
-            style: GoogleFonts.outfit(
-              color: _text,
-              fontWeight: FontWeight.w800,
-              fontSize: 18, // FIX (UI standardization, Aug 11 2026): app-bar titles are 18sp app-wide
+          Flexible(
+            child: Text(
+              'Taxi & Transport',
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.outfit(
+                color: _text,
+                fontWeight: FontWeight.w800,
+                fontSize:
+                    18, // FIX (UI standardization, Aug 11 2026): app-bar titles are 18sp app-wide
+              ),
             ),
           ),
         ],
@@ -856,20 +897,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         // update path — on the one app used to fix everything else.
         const NativeUpdateButton(appVariant: 'admin'),
         IconButton(
-          icon: const Icon(Icons.map_rounded, color: Color(0xFFFF4FA3), size: 22),
+          icon:
+              const Icon(Icons.map_rounded, color: Color(0xFFFF4FA3), size: 22),
           onPressed: () => _navigate(const AdminHeroDispatchScreen()),
           tooltip: 'Dispatch Heroes',
         ),
         IconButton(
-          icon: const Icon(Icons.timeline_rounded, color: Color(0xFFFF4FA3), size: 22),
+          icon: const Icon(Icons.timeline_rounded,
+              color: Color(0xFFFF4FA3), size: 22),
           onPressed: () => _navigate(const AdminRideTrackingScreen()),
           tooltip: 'Track Active Rides',
+        ),
+        IconButton(
+          icon: const Icon(Icons.phone_in_talk_rounded,
+              color: Color(0xFF4ADE80), size: 22),
+          onPressed: () => _navigate(const AdminDialerScreen()),
+          tooltip: 'Phone Dialer',
         ),
         Stack(
           clipBehavior: Clip.none,
           children: [
             IconButton(
-              icon: const Icon(Icons.more_vert_rounded, color: _muted, size: 22),
+              icon:
+                  const Icon(Icons.more_vert_rounded, color: _muted, size: 22),
               tooltip: 'More',
               onPressed: () => _showMoreSheet(context),
             ),
@@ -991,7 +1041,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           // filter client-side instead of opening a second
                           // server-side listener.
                           final count = snap.data?.docs
-                                  .where((d) => d.data()['status'] == 'admin_review')
+                                  .where((d) =>
+                                      d.data()['status'] == 'admin_review')
                                   .length ??
                               0;
                           if (count == 0) return const SizedBox.shrink();
@@ -1002,13 +1053,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               shape: BoxShape.circle,
                             ),
                             constraints: const BoxConstraints(
-                                minWidth: 14, minHeight: 14,),
+                              minWidth: 14,
+                              minHeight: 14,
+                            ),
                             child: Text(
                               count > 9 ? '9+' : '$count',
                               style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.bold,),
+                                color: Colors.white,
+                                fontSize: 8,
+                                fontWeight: FontWeight.bold,
+                              ),
                               textAlign: TextAlign.center,
                             ),
                           );
@@ -1061,8 +1115,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildDbAndReportsTile(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(14),
-      onTap: () => Navigator.push(context,
-          MaterialPageRoute<void>(builder: (_) => const AdminDetailedReportsScreen()),),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+            builder: (_) => const AdminDetailedReportsScreen()),
+      ),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1071,7 +1128,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: _green.withValues(alpha: 0.3)),
           boxShadow: [
-            BoxShadow(color: _green.withValues(alpha: 0.1), blurRadius: 8, spreadRadius: 1),
+            BoxShadow(
+                color: _green.withValues(alpha: 0.1),
+                blurRadius: 8,
+                spreadRadius: 1),
           ],
         ),
         child: Row(
@@ -1083,18 +1143,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 color: _green.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.query_stats_rounded, color: _green, size: 22),
+              child: const Icon(Icons.query_stats_rounded,
+                  color: _green, size: 22),
             ),
             const SizedBox(width: 14),
             const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('DB & Detailed Report',
-                      style: TextStyle(color: _text, fontSize: 14, fontWeight: FontWeight.w700),),
+                  Text(
+                    'DB & Detailed Report',
+                    style: TextStyle(
+                        color: _text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700),
+                  ),
                   SizedBox(height: 2),
-                  Text('Usage billing, location demand, DB usage — deep-read warning before opening',
-                      style: TextStyle(color: _muted, fontSize: 11),),
+                  Text(
+                    'Usage billing, location demand, DB usage — deep-read warning before opening',
+                    style: TextStyle(color: _muted, fontSize: 11),
+                  ),
                 ],
               ),
             ),
@@ -1188,9 +1256,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _statCard(
               '💳',
               'Wallet Pool',
-              _walletLoading
-                  ? '...'
-                  : '₹${_walletTotal.toStringAsFixed(0)}',
+              _walletLoading ? '...' : '₹${_walletTotal.toStringAsFixed(0)}',
               _purple,
               _walletLoading,
             ),
@@ -1280,104 +1346,104 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _emptyCard('No heroes online right now', '🛵')
         else
           Column(
-              children: entries.map((entry) {
-                final d = Map<dynamic, dynamic>.from(entry.value as Map? ?? {});
-                final name = d['name'] as String? ?? 'Hero';
-                final isAvailable = d['isAvailable'] as bool? ?? true;
-                // "On ride" == not available for a new dispatch. RTDB's
-                // isAvailable already carries this (see _syncOnlineStatus
-                // in hero_home_screen.dart: isAvailable = activeRideId
-                // .isEmpty) — no separate 'status' field needed anymore.
-                final isOnRide = !isAvailable;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: _card,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isOnRide
-                          ? _orange.withValues(alpha: 0.4)
-                          : _green.withValues(alpha: 0.3),
-                    ),
+            children: entries.map((entry) {
+              final d = Map<dynamic, dynamic>.from(entry.value as Map? ?? {});
+              final name = d['name'] as String? ?? 'Hero';
+              final isAvailable = d['isAvailable'] as bool? ?? true;
+              // "On ride" == not available for a new dispatch. RTDB's
+              // isAvailable already carries this (see _syncOnlineStatus
+              // in hero_home_screen.dart: isAvailable = activeRideId
+              // .isEmpty) — no separate 'status' field needed anymore.
+              final isOnRide = !isAvailable;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: _card,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isOnRide
+                        ? _orange.withValues(alpha: 0.4)
+                        : _green.withValues(alpha: 0.3),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: isOnRide
-                              ? _orange.withValues(alpha: 0.12)
-                              : _green.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Center(
-                          child: Text(
-                            name.isNotEmpty ? name[0].toUpperCase() : 'H',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: isOnRide ? _orange : _green,
-                            ),
-                          ),
-                        ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: isOnRide
+                            ? _orange.withValues(alpha: 0.12)
+                            : _green.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: _text,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              // NOTE: activeRideId isn't in RTDB's
-                              // online_heroes node (only Firestore's
-                              // heroes doc has it, and that's Step 4 —
-                              // active-order-state migration — not part
-                              // of this presence-only cleanup), so this
-                              // no longer claims to show a ride ID.
-                              isOnRide ? 'On Ride' : 'Available',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: isOnRide ? _orange : _green,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isOnRide
-                              ? _orange.withValues(alpha: 0.12)
-                              : _green.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                      child: Center(
                         child: Text(
-                          isOnRide ? '🚀 ON RIDE' : '✅ ONLINE',
+                          name.isNotEmpty ? name[0].toUpperCase() : 'H',
                           style: TextStyle(
-                            fontSize: 9,
+                            fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: isOnRide ? _orange : _green,
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: _text,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            // NOTE: activeRideId isn't in RTDB's
+                            // online_heroes node (only Firestore's
+                            // heroes doc has it, and that's Step 4 —
+                            // active-order-state migration — not part
+                            // of this presence-only cleanup), so this
+                            // no longer claims to show a ride ID.
+                            isOnRide ? 'On Ride' : 'Available',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: isOnRide ? _orange : _green,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isOnRide
+                            ? _orange.withValues(alpha: 0.12)
+                            : _green.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        isOnRide ? '🚀 ON RIDE' : '✅ ONLINE',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          color: isOnRide ? _orange : _green,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
       ],
     );
   }
@@ -1406,105 +1472,104 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _emptyCard('No transactions yet', '💸')
         else
           Column(
-              children: docs.map((doc) {
-                final d = doc.data()! as Map<String, dynamic>;
-                final type = d['type'] as String? ?? 'debit';
-                final amount = (d['amount'] as num?)?.toDouble() ?? 0;
-                final uid = d['userId'] as String? ?? '';
-                final rideId = d['rideId'] as String? ?? '';
-                final ts = d['createdAt'] as Timestamp?;
-                final time = ts != null
-                    ? '${ts.toDate().day}/${ts.toDate().month} '
-                        '${ts.toDate().hour}:${ts.toDate().minute.toString().padLeft(2, '0')}'
-                    : '—';
-                final isDebit = type == 'debit';
-                final isBurn = type == 'burn';
-                final color = isBurn
-                    ? _gold
-                    : isDebit
-                        ? _red
-                        : _green;
-                final icon = isBurn
-                    ? '🪙'
-                    : isDebit
-                        ? '↓'
-                        : '↑';
-                final label = isBurn
-                    ? 'Coins Burned'
-                    : isDebit
-                        ? 'Wallet Debit'
-                        : 'Wallet Credit';
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: _card,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: color.withValues(alpha: 0.2)),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Center(
-                          child: Text(
-                            icon,
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: color,
-                              fontWeight: FontWeight.w900,
-                            ),
+            children: docs.map((doc) {
+              final d = doc.data()! as Map<String, dynamic>;
+              final type = d['type'] as String? ?? 'debit';
+              final amount = (d['amount'] as num?)?.toDouble() ?? 0;
+              final uid = d['userId'] as String? ?? '';
+              final rideId = d['rideId'] as String? ?? '';
+              final ts = d['createdAt'] as Timestamp?;
+              final time = ts != null
+                  ? '${ts.toDate().day}/${ts.toDate().month} '
+                      '${ts.toDate().hour}:${ts.toDate().minute.toString().padLeft(2, '0')}'
+                  : '—';
+              final isDebit = type == 'debit';
+              final isBurn = type == 'burn';
+              final color = isBurn
+                  ? _gold
+                  : isDebit
+                      ? _red
+                      : _green;
+              final icon = isBurn
+                  ? '🪙'
+                  : isDebit
+                      ? '↓'
+                      : '↑';
+              final label = isBurn
+                  ? 'Coins Burned'
+                  : isDebit
+                      ? 'Wallet Debit'
+                      : 'Wallet Credit';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: _card,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: color.withValues(alpha: 0.2)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Center(
+                        child: Text(
+                          icon,
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: color,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              label,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: _text,
-                                fontWeight: FontWeight.w700,
-                              ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: _text,
+                              fontWeight: FontWeight.w700,
                             ),
+                          ),
+                          Text(
+                            'UID: ${uid.substring(0, uid.length.clamp(0, 8))}… • $time',
+                            style: const TextStyle(fontSize: 9, color: _muted),
+                          ),
+                          if (rideId.isNotEmpty)
                             Text(
-                              'UID: ${uid.substring(0, uid.length.clamp(0, 8))}… • $time',
+                              'Ride: $rideId',
                               style:
                                   const TextStyle(fontSize: 9, color: _muted),
                             ),
-                            if (rideId.isNotEmpty)
-                              Text(
-                                'Ride: $rideId',
-                                style:
-                                    const TextStyle(fontSize: 9, color: _muted),
-                              ),
-                          ],
-                        ),
+                        ],
                       ),
-                      Text(
-                        isBurn
-                            ? '${(d['coinsUsed'] as int?) ?? 0} coins'
-                            : '₹${amount.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: color,
-                          fontWeight: FontWeight.w800,
-                        ),
+                    ),
+                    Text(
+                      isBurn
+                          ? '${(d['coinsUsed'] as int?) ?? 0} coins'
+                          : '₹${amount.toStringAsFixed(2)}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: color,
+                        fontWeight: FontWeight.w800,
                       ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
       ],
     );
   }
@@ -1530,16 +1595,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             final doc = docs[i];
             final d = doc.data()! as Map<String, dynamic>;
             final status = d['status'] as String? ?? 'unknown';
-            final pickup = d['pickup'] as String? ??
-                d['pickupAddress'] as String? ?? '—';
-            final drop = d['drop'] as String? ??
-                d['dropAddress'] as String? ?? '—';
+            final pickup =
+                d['pickup'] as String? ?? d['pickupAddress'] as String? ?? '—';
+            final drop =
+                d['drop'] as String? ?? d['dropAddress'] as String? ?? '—';
             final fare = (d['fare'] as num?)?.toInt() ?? 0;
             final tip = (d['tipAmount'] as num?)?.toInt() ?? 0;
             final finalFare = (d['finalFare'] as num?)?.toInt() ?? (fare + tip);
             final rating = (d['customerRating'] as num?)?.toInt();
-            final captain = d['captainName'] as String? ??
-                d['heroName'] as String? ?? '—';
+            final captain =
+                d['captainName'] as String? ?? d['heroName'] as String? ?? '—';
             final cust = d['customerName'] as String? ?? '—';
             final ts = d['createdAt'] as Timestamp?;
             final time = ts != null
@@ -1657,14 +1722,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       const SizedBox(width: 8),
                       // ── Payment status badge ─────────────────────────
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: _settledPaymentStatuses.contains(d['paymentStatus'] as String? ?? 'pending')
+                          color: _settledPaymentStatuses.contains(
+                                  d['paymentStatus'] as String? ?? 'pending')
                               ? _green.withValues(alpha: 0.12)
                               : _red.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(7),
                           border: Border.all(
-                            color: _settledPaymentStatuses.contains(d['paymentStatus'] as String? ?? 'pending')
+                            color: _settledPaymentStatuses.contains(
+                                    d['paymentStatus'] as String? ?? 'pending')
                                 ? _green.withValues(alpha: 0.3)
                                 : _red.withValues(alpha: 0.3),
                           ),
@@ -1673,25 +1741,34 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           '💳 ${(d['paymentStatus'] as String? ?? 'pending').toUpperCase()}',
                           style: TextStyle(
                             fontSize: 9,
-                            color: _settledPaymentStatuses.contains(d['paymentStatus'] as String? ?? 'pending') ? _green : _red,
+                            color: _settledPaymentStatuses.contains(
+                                    d['paymentStatus'] as String? ?? 'pending')
+                                ? _green
+                                : _red,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                      if (!_settledPaymentStatuses.contains(d['paymentStatus'] as String? ?? 'pending'))
+                      if (!_settledPaymentStatuses
+                          .contains(d['paymentStatus'] as String? ?? 'pending'))
                         Padding(
                           padding: const EdgeInsets.only(left: 4),
                           child: TextButton(
-                            onPressed: () => _showUtrDialog(doc.id, cust, (d['finalFare'] as num?)?.toDouble() ?? 0),
+                            onPressed: () => _showUtrDialog(doc.id, cust,
+                                (d['finalFare'] as num?)?.toDouble() ?? 0),
                             style: TextButton.styleFrom(
                               backgroundColor: _purple.withValues(alpha: 0.12),
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                             child: const Text(
                               'Verify UTR',
-                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: _purple),
+                              style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  color: _purple),
                             ),
                           ),
                         ),
@@ -1723,27 +1800,37 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // T4: Category helpers for admin fleet monitoring
   String _categoryEmoji(String category) {
     switch (category) {
-      case 'auto':       return '🛺';
+      case 'auto':
+        return '🛺';
       case 'car':
-      case 'cab':        return '🚘';
-      case 'parcel':     return '📦';
+      case 'cab':
+        return '🚘';
+      case 'parcel':
+        return '📦';
       case 'emergency_manpower':
-      case 'manpower':   return '🚨';
+      case 'manpower':
+        return '🚨';
       case 'bike':
-      default:           return '🏍️';
+      default:
+        return '🏍️';
     }
   }
 
   String _categoryLabel(String category) {
     switch (category) {
-      case 'auto':             return 'Auto';
+      case 'auto':
+        return 'Auto';
       case 'car':
-      case 'cab':              return 'Cab/Mini';
-      case 'parcel':           return 'Parcel';
+      case 'cab':
+        return 'Cab/Mini';
+      case 'parcel':
+        return 'Parcel';
       case 'emergency_manpower':
-      case 'manpower':         return 'Emergency';
+      case 'manpower':
+        return 'Emergency';
       case 'bike':
-      default:                 return 'Bike';
+      default:
+        return 'Bike';
     }
   }
 
@@ -1853,6 +1940,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 class _MoreSheet extends StatelessWidget {
   final Stream<QuerySnapshot> pendingHeroApprovalsStream;
   final Stream<QuerySnapshot> pendingSellerApprovalsStream;
+
   /// Built once by the parent, not per rebuild: re-attaching a
   /// Firestore listener re-bills its whole result set.
   final Stream<List<ChittiEnquiry>> openEnquiriesStream;
@@ -1870,299 +1958,350 @@ class _MoreSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: _muted.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: _muted.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            _sheetSectionLabel('HEROES'),
-            // NEW (Sep 16 2026 — Nizam: "AdminDashboardScreen-லயும் இதே
-            // setup பண்ணு", mirroring SuperAdminHomeScreen's
-            // AdminReorderableTileList). Long-press any tile below to
-            // drag it within its own section, same as a phone
-            // homescreen. Every tile's onTap/trailing badge stream is
-            // exactly what it was — only its position is now
-            // data-driven. Reordering is scoped PER SECTION (Heroes,
-            // Sellers, Money, Settings stay separate groups) since the
-            // section headers carry real meaning.
-            AdminReorderableTileList(
-              sectionKey: 'admin_dashboard.more_sheet.heroes',
-              tiles: [
-                AdminHomeTile(
-                  id: 'hero_approvals',
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.person_add_alt_1,
-                    iconColor: _green,
-                    label: 'Hero Approvals',
-                    trailing: StreamBuilder<QuerySnapshot>(
-                      stream: pendingHeroApprovalsStream,
-                      builder: (context, snap) {
-                        final count = snap.data?.docs.length ?? 0;
-                        if (count == 0) return const SizedBox.shrink();
-                        return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: _red,
-                            borderRadius: BorderRadius.circular(999),
+              _sheetSectionLabel('HEROES'),
+              // NEW (Sep 16 2026 — Nizam: "AdminDashboardScreen-லயும் இதே
+              // setup பண்ணு", mirroring SuperAdminHomeScreen's
+              // AdminReorderableTileList). Long-press any tile below to
+              // drag it within its own section, same as a phone
+              // homescreen. Every tile's onTap/trailing badge stream is
+              // exactly what it was — only its position is now
+              // data-driven. Reordering is scoped PER SECTION (Heroes,
+              // Sellers, Money, Settings stay separate groups) since the
+              // section headers carry real meaning.
+              AdminReorderableTileList(
+                sectionKey: 'admin_dashboard.more_sheet.heroes',
+                tiles: [
+                  AdminHomeTile(
+                    id: 'hero_approvals',
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.person_add_alt_1,
+                      iconColor: _green,
+                      label: 'Hero Approvals',
+                      trailing: StreamBuilder<QuerySnapshot>(
+                        stream: pendingHeroApprovalsStream,
+                        builder: (context, snap) {
+                          final count = snap.data?.docs.length ?? 0;
+                          if (count == 0) return const SizedBox.shrink();
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: _red,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              count > 9 ? '9+' : '$count',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold),
+                            ),
+                          );
+                        },
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) => const HeroApprovalsScreen()));
+                      },
+                    ),
+                  ),
+                  AdminHomeTile(
+                    id: 'approved_heroes',
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.how_to_reg_outlined,
+                      iconColor: _gold,
+                      label: 'Approved Heroes',
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) => const ApprovedHeroesScreen()));
+                      },
+                    ),
+                  ),
+                  AdminHomeTile(
+                    id: 'hero_earnings',
+                    // NEW (Aug 17 2026 — Nizam: "adminala exact hero
+                    // earning pakkamudila... hero voda uid vachu than
+                    // kaatuthu hero name kaatala"). Resolves uid ->
+                    // name/phone and gives Today/7-day/Month/All plus
+                    // per-hero drill-down. One Fetch powers every filter
+                    // — see the screen's own header for the read-cost
+                    // reasoning.
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.payments_outlined,
+                      iconColor: _green,
+                      label: 'Hero Earnings',
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AdminHeroEarningsScreen(),
                           ),
-                          child: Text(count > 9 ? '9+' : '$count',
-                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),),
                         );
                       },
                     ),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const HeroApprovalsScreen()));
-                    },
                   ),
-                ),
-                AdminHomeTile(
-                  id: 'approved_heroes',
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.how_to_reg_outlined,
-                    iconColor: _gold,
-                    label: 'Approved Heroes',
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ApprovedHeroesScreen()));
-                    },
-                  ),
-                ),
-                AdminHomeTile(
-                  id: 'hero_earnings',
-                  // NEW (Aug 17 2026 — Nizam: "adminala exact hero
-                  // earning pakkamudila... hero voda uid vachu than
-                  // kaatuthu hero name kaatala"). Resolves uid ->
-                  // name/phone and gives Today/7-day/Month/All plus
-                  // per-hero drill-down. One Fetch powers every filter
-                  // — see the screen's own header for the read-cost
-                  // reasoning.
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.payments_outlined,
-                    iconColor: _green,
-                    label: 'Hero Earnings',
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AdminHeroEarningsScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _sheetSectionLabel('SELLERS'),
-            AdminReorderableTileList(
-              sectionKey: 'admin_dashboard.more_sheet.sellers',
-              tiles: [
-                AdminHomeTile(
-                  id: 'seller_approvals',
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.storefront_outlined,
-                    iconColor: _teal,
-                    label: 'Seller Approvals',
-                    trailing: StreamBuilder<QuerySnapshot>(
-                      stream: pendingSellerApprovalsStream,
-                      builder: (context, snap) {
-                        final count = snap.data?.docs.length ?? 0;
-                        if (count == 0) return const SizedBox.shrink();
-                        return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: _red,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(count > 9 ? '9+' : '$count',
-                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),),
-                        );
+                ],
+              ),
+              const SizedBox(height: 16),
+              _sheetSectionLabel('SELLERS'),
+              AdminReorderableTileList(
+                sectionKey: 'admin_dashboard.more_sheet.sellers',
+                tiles: [
+                  AdminHomeTile(
+                    id: 'seller_approvals',
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.storefront_outlined,
+                      iconColor: _teal,
+                      label: 'Seller Approvals',
+                      trailing: StreamBuilder<QuerySnapshot>(
+                        stream: pendingSellerApprovalsStream,
+                        builder: (context, snap) {
+                          final count = snap.data?.docs.length ?? 0;
+                          if (count == 0) return const SizedBox.shrink();
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: _red,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              count > 9 ? '9+' : '$count',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold),
+                            ),
+                          );
+                        },
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    const AdminSellerApprovalScreen()));
                       },
                     ),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AdminSellerApprovalScreen()));
-                    },
                   ),
-                ),
-                AdminHomeTile(
-                  id: 'customer_enquiries',
-                  // Reachable without Chitti on purpose. These are
-                  // leads with a phone number and a shelf life — a rate
-                  // question answered tomorrow has already been
-                  // answered by somebody else's shop — so they must not
-                  // depend on anyone thinking to ask the assistant.
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.forum_outlined,
-                    iconColor: _teal,
-                    label: 'Customer Enquiries',
-                    trailing: StreamBuilder<List<ChittiEnquiry>>(
-                      stream: openEnquiriesStream,
-                      builder: (context, snap) {
-                        final count = snap.data?.length ?? 0;
-                        if (count == 0) return const SizedBox.shrink();
-                        return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: _red,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(count > 9 ? '9+' : '$count',
-                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),),
-                        );
+                  AdminHomeTile(
+                    id: 'customer_enquiries',
+                    // Reachable without Chitti on purpose. These are
+                    // leads with a phone number and a shelf life — a rate
+                    // question answered tomorrow has already been
+                    // answered by somebody else's shop — so they must not
+                    // depend on anyone thinking to ask the assistant.
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.forum_outlined,
+                      iconColor: _teal,
+                      label: 'Customer Enquiries',
+                      trailing: StreamBuilder<List<ChittiEnquiry>>(
+                        stream: openEnquiriesStream,
+                        builder: (context, snap) {
+                          final count = snap.data?.length ?? 0;
+                          if (count == 0) return const SizedBox.shrink();
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: _red,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              count > 9 ? '9+' : '$count',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold),
+                            ),
+                          );
+                        },
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) => const ChittiEnquiriesScreen()));
                       },
                     ),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChittiEnquiriesScreen()));
-                    },
                   ),
-                ),
-                AdminHomeTile(
-                  id: 'partner_onboarding',
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.handshake_outlined,
-                    iconColor: _green,
-                    label: 'Partner Shop Onboarding',
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AdminPartnerAgreementScreen()));
-                    },
+                  AdminHomeTile(
+                    id: 'partner_onboarding',
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.handshake_outlined,
+                      iconColor: _green,
+                      label: 'Partner Shop Onboarding',
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    const AdminPartnerAgreementScreen()));
+                      },
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _sheetSectionLabel('MONEY'),
-            AdminReorderableTileList(
-              sectionKey: 'admin_dashboard.more_sheet.money',
-              tiles: [
-                AdminHomeTile(
-                  id: 'commission_settings',
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.settings_outlined,
-                    iconColor: _muted,
-                    label: 'Commission Settings',
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const CommissionSettingsScreen()));
-                    },
+                ],
+              ),
+              const SizedBox(height: 16),
+              _sheetSectionLabel('MONEY'),
+              AdminReorderableTileList(
+                sectionKey: 'admin_dashboard.more_sheet.money',
+                tiles: [
+                  AdminHomeTile(
+                    id: 'commission_settings',
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.settings_outlined,
+                      iconColor: _muted,
+                      label: 'Commission Settings',
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    const CommissionSettingsScreen()));
+                      },
+                    ),
                   ),
-                ),
-                AdminHomeTile(
-                  id: 'fare_management',
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.price_check_outlined,
-                    iconColor: _gold,
-                    label: 'Fare Management',
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const FareManagementScreen()));
-                    },
+                  AdminHomeTile(
+                    id: 'fare_management',
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.price_check_outlined,
+                      iconColor: _gold,
+                      label: 'Fare Management',
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) => const FareManagementScreen()));
+                      },
+                    ),
                   ),
-                ),
-                AdminHomeTile(
-                  id: 'topup_customer',
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.account_balance_wallet,
-                    iconColor: _gold,
-                    label: 'Top-Up Customer',
-                    onTap: () {
-                      Navigator.pop(context);
-                      onTopUp();
-                    },
+                  AdminHomeTile(
+                    id: 'topup_customer',
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.account_balance_wallet,
+                      iconColor: _gold,
+                      label: 'Top-Up Customer',
+                      onTap: () {
+                        Navigator.pop(context);
+                        onTopUp();
+                      },
+                    ),
                   ),
-                ),
-              ],
-            ),
-            // FIX: this used to be a separate "Detailed Reports" tile
-            // here too — now a single entry point, moved to a visible
-            // "DB & Detailed Report" card right on the Taxi Overview
-            // page (see _buildDbAndReportsTile), per Nizam's explicit
-            // request. Not duplicated here anymore.
-            const SizedBox(height: 16),
-            _sheetSectionLabel('SETTINGS'),
-            AdminReorderableTileList(
-              sectionKey: 'admin_dashboard.more_sheet.settings',
-              tiles: [
-                AdminHomeTile(
-                  id: 'manage_ads',
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.campaign_outlined,
-                    iconColor: _muted,
-                    label: 'Manage Ads',
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AdsManagementScreen()));
-                    },
+                ],
+              ),
+              // FIX: this used to be a separate "Detailed Reports" tile
+              // here too — now a single entry point, moved to a visible
+              // "DB & Detailed Report" card right on the Taxi Overview
+              // page (see _buildDbAndReportsTile), per Nizam's explicit
+              // request. Not duplicated here anymore.
+              const SizedBox(height: 16),
+              _sheetSectionLabel('SETTINGS'),
+              AdminReorderableTileList(
+                sectionKey: 'admin_dashboard.more_sheet.settings',
+                tiles: [
+                  AdminHomeTile(
+                    id: 'manage_ads',
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.campaign_outlined,
+                      iconColor: _muted,
+                      label: 'Manage Ads',
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) => const AdsManagementScreen()));
+                      },
+                    ),
                   ),
-                ),
-                AdminHomeTile(
-                  id: 'credentials',
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.badge_outlined,
-                    iconColor: _muted,
-                    label: 'Credentials',
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const CredentialsAdminScreen()));
-                    },
+                  AdminHomeTile(
+                    id: 'credentials',
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.badge_outlined,
+                      iconColor: _muted,
+                      label: 'Credentials',
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    const CredentialsAdminScreen()));
+                      },
+                    ),
                   ),
-                ),
-                AdminHomeTile(
-                  id: 'task_approvals',
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.task_alt,
-                    iconColor: _green,
-                    label: 'Task Approvals',
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.pushNamed(context, '/admin/tasks');
-                    },
+                  AdminHomeTile(
+                    id: 'task_approvals',
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.task_alt,
+                      iconColor: _green,
+                      label: 'Task Approvals',
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.pushNamed(context, '/admin/tasks');
+                      },
+                    ),
                   ),
-                ),
-                AdminHomeTile(
-                  id: 'download_latest_app',
-                  child: _sheetTile(
-                    context,
-                    icon: Icons.download_rounded,
-                    iconColor: const Color(0xFFFF4FA3),
-                    label: 'Download Latest App',
-                    onTap: () {
-                      Navigator.pop(context);
-                      onDownloadApp();
-                    },
+                  AdminHomeTile(
+                    id: 'download_latest_app',
+                    child: _sheetTile(
+                      context,
+                      icon: Icons.download_rounded,
+                      iconColor: const Color(0xFFFF4FA3),
+                      label: 'Download Latest App',
+                      onTap: () {
+                        Navigator.pop(context);
+                        onDownloadApp();
+                      },
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2199,7 +2338,9 @@ class _MoreSheet extends StatelessWidget {
             Icon(icon, color: iconColor, size: 20),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(label, style: const TextStyle(color: _text, fontSize: 14, fontWeight: FontWeight.w600)),
+              child: Text(label,
+                  style: const TextStyle(
+                      color: _text, fontSize: 14, fontWeight: FontWeight.w600)),
             ),
             if (trailing != null) ...[trailing, const SizedBox(width: 8)],
             const Icon(Icons.chevron_right_rounded, color: _muted, size: 18),
@@ -2212,9 +2353,12 @@ class _MoreSheet extends StatelessWidget {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<Stream<QuerySnapshot<Object?>>>('pendingHeroApprovalsStream', pendingHeroApprovalsStream));
-    properties.add(DiagnosticsProperty<Stream<QuerySnapshot<Object?>>>('pendingSellerApprovalsStream', pendingSellerApprovalsStream));
+    properties.add(DiagnosticsProperty<Stream<QuerySnapshot<Object?>>>(
+        'pendingHeroApprovalsStream', pendingHeroApprovalsStream));
+    properties.add(DiagnosticsProperty<Stream<QuerySnapshot<Object?>>>(
+        'pendingSellerApprovalsStream', pendingSellerApprovalsStream));
     properties.add(ObjectFlagProperty<VoidCallback>.has('onTopUp', onTopUp));
-    properties.add(ObjectFlagProperty<VoidCallback>.has('onDownloadApp', onDownloadApp));
+    properties.add(
+        ObjectFlagProperty<VoidCallback>.has('onDownloadApp', onDownloadApp));
   }
 }

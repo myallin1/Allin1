@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/cloudinary_admin_service.dart';
 import '../../services/cloudinary_orphan_scanner.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/cached_cloud_image.dart';
 
 class AdminCloudinaryDashboardScreen extends StatefulWidget {
@@ -13,11 +14,11 @@ class AdminCloudinaryDashboardScreen extends StatefulWidget {
 }
 
 class _AdminCloudinaryDashboardScreenState extends State<AdminCloudinaryDashboardScreen> {
-  static const Color _bg = Color(0xFFFFFBFE);
-  static const Color _surface = Colors.white;
-  static const Color _pink = Color(0xFFFF4FA3);
-  static const Color _text = Color(0xFF3D1230);
-  static const Color _muted = Color(0xFF8F5A78);
+  Color get _bg => context.colors.background;
+  Color get _surface => context.colors.surface;
+  Color get _pink => context.colors.accent;
+  Color get _text => context.colors.text;
+  Color get _muted => context.colors.mutedText;
 
   bool _isLoading = true;
   CloudinaryUsageInfo? _usage;
@@ -208,10 +209,10 @@ class _AdminCloudinaryDashboardScreenState extends State<AdminCloudinaryDashboar
       appBar: AppBar(
         backgroundColor: _surface,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text(
           'Cloudinary Dashboard',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600),
+          style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w600),
         ),
         actions: [
           if (_selectedIds.isNotEmpty)
@@ -221,7 +222,7 @@ class _AdminCloudinaryDashboardScreenState extends State<AdminCloudinaryDashboar
             ),
           IconButton(
             icon: _isScanning
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2, color: _pink),
@@ -239,7 +240,7 @@ class _AdminCloudinaryDashboardScreenState extends State<AdminCloudinaryDashboar
       body: !isConfigured
           ? _buildNotConfiguredState()
           : _isLoading
-              ? const Center(child: CircularProgressIndicator(color: _pink))
+              ? Center(child: CircularProgressIndicator(color: _pink))
               : CustomScrollView(
                   slivers: [
                     SliverToBoxAdapter(child: _buildUsageSection()),
@@ -264,7 +265,7 @@ class _AdminCloudinaryDashboardScreenState extends State<AdminCloudinaryDashboar
                         child: TextField(
                           decoration: InputDecoration(
                             hintText: 'Search by file name...',
-                            prefixIcon: const Icon(Icons.search, color: _muted),
+                            prefixIcon: Icon(Icons.search, color: _muted),
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _muted.withValues(alpha: 0.3))),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           ),
@@ -354,7 +355,7 @@ class _AdminCloudinaryDashboardScreenState extends State<AdminCloudinaryDashboar
         children: [
           Row(
             children: [
-              const Icon(Icons.storage, color: _pink),
+              Icon(Icons.storage, color: _pink),
               const SizedBox(width: 8),
               Text('Storage Usage', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 16, color: _text)),
             ],
@@ -378,7 +379,7 @@ class _AdminCloudinaryDashboardScreenState extends State<AdminCloudinaryDashboar
           const Divider(height: 32),
           Row(
             children: [
-              const Icon(Icons.sync_alt, color: _pink),
+              Icon(Icons.sync_alt, color: _pink),
               const SizedBox(width: 8),
               Text('Bandwidth Usage', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 16, color: _text)),
             ],
@@ -535,7 +536,7 @@ class _AdminCloudinaryDashboardScreenState extends State<AdminCloudinaryDashboar
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.lock_outline, size: 64, color: _muted),
+            Icon(Icons.lock_outline, size: 64, color: _muted),
             const SizedBox(height: 24),
             Text(
               'API Credentials Required',

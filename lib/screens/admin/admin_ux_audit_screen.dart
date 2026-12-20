@@ -18,14 +18,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../widgets/cached_cloud_image.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2A);
 const Color _purple = Color(0xFF6C63FF);
 const Color _green = Color(0xFF00C853);
 const Color _red = Color(0xFFFF5252);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF9999BB);
 
 class AdminUxAuditScreen extends StatefulWidget {
   const AdminUxAuditScreen({super.key});
@@ -74,33 +69,36 @@ class _AdminUxAuditScreenState extends State<AdminUxAuditScreen> {
   Widget build(BuildContext context) {
     final findings = _reports.where((d) => (d.data()['status'] as String?) == 'finding').toList();
     final okCount = _reports.length - findings.length;
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: theme.colorScheme.surface,
         elevation: 0,
         title: Text(
           'UX Audit Reports',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800, fontSize: 17),
+          style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w800, fontSize: 17),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: _muted),
+            icon: Icon(Icons.refresh_rounded, color: muted),
             tooltip: 'Reload',
             onPressed: _loading ? null : _load,
           ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: _purple))
+              ? const Center(child: CircularProgressIndicator(color: _purple))
           : _error != null
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       'Could not load reports:\n$_error',
-                      style: const TextStyle(color: _red, fontSize: 13),
+                       style: TextStyle(color: _red, fontSize: 13),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -110,7 +108,7 @@ class _AdminUxAuditScreenState extends State<AdminUxAuditScreen> {
                       child: Text(
                         'No QA runs yet.\nRun the Synthetic QA Test-Bot to populate this screen.',
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.outfit(color: _muted, fontSize: 13),
+                         style: GoogleFonts.outfit(color: muted, fontSize: 13),
                       ),
                     )
                   : ListView(
@@ -166,12 +164,15 @@ class _ReportRow extends StatelessWidget {
     final findingText = data['findingText'] as String?;
     final screenshotUrl = data['screenshotUrl'] as String?;
     final ts = data['timestamp'] as Timestamp?;
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: (isFinding ? _red : _green).withValues(alpha: 0.3)),
       ),
@@ -186,19 +187,19 @@ class _ReportRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   '$screen — $step',
-                  style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 13),
+                   style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w700, fontSize: 13),
                 ),
               ),
               if (ts != null)
                 Text(
                   '${ts.toDate().day}/${ts.toDate().month} ${ts.toDate().hour}:${ts.toDate().minute.toString().padLeft(2, '0')}',
-                  style: const TextStyle(color: _muted, fontSize: 10.5),
+                   style: TextStyle(color: muted, fontSize: 10.5),
                 ),
             ],
           ),
           if (isFinding && findingText != null && findingText.trim().isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(findingText, style: const TextStyle(color: _muted, fontSize: 12.5)),
+             Text(findingText, style: TextStyle(color: muted, fontSize: 12.5)),
           ],
           if (screenshotUrl != null && screenshotUrl.trim().isNotEmpty) ...[
             const SizedBox(height: 10),

@@ -1,5 +1,5 @@
 // ================================================================
-// clay_gallery_screen.dart — see the clay in all five themes
+// clay_gallery_screen.dart — see the clay in all six themes
 // ================================================================
 // NEW (Sep 5 2026 — the 3D Claymorphism pass).
 //
@@ -30,7 +30,7 @@ class ClayGalleryScreen extends StatelessWidget {
   const ClayGalleryScreen({super.key});
 
   /// One representative colour per theme key, matching the swatch row in
-  /// auth_gate_sheet. Kept as a lookup rather than building five
+  /// auth_gate_sheet. Kept as a lookup rather than building six
   /// ThemeData objects just to read a seed colour back off them.
   static const Map<String, ({Color color, String label})> _themes = {
     'pink_white': (color: Color(0xFFFF4FA3), label: 'Pink'),
@@ -38,6 +38,7 @@ class ClayGalleryScreen extends StatelessWidget {
     'system_dark': (color: Color(0xFF2B2B2B), label: 'Dark'),
     'system_light': (color: Color(0xFFECECEC), label: 'Light'),
     'multicolor': (color: Color(0xFF00B8A9), label: 'Multi'),
+    'pink_gradient': (color: Color(0xFFF83488), label: 'Pink Dual'),
   };
 
   static const List<({IconData icon, String label})> _sample = [
@@ -203,7 +204,7 @@ class ClayGalleryScreen extends StatelessWidget {
       );
 }
 
-/// Live theme switcher. Deliberately the same five keys and colours the
+/// Live theme switcher. Deliberately the same six keys and colours the
 /// customer's own picker uses, so what he sees here is what they get.
 class _ThemeSwitcher extends StatelessWidget {
   const _ThemeSwitcher();

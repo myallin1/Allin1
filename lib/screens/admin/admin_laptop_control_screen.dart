@@ -13,14 +13,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'admin_laptop_screen_view_screen.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _card = Color(0xFF141420);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x267B6FE0);
 const Color _green = Color(0xFF4ADE80);
 const Color _amber = Color(0xFFFFB020);
-const Color _purple = Color(0xFFB21FFF);
 
 const String _deviceId = 'nizam_laptop';
 const Duration _staleAfter = Duration(seconds: 90);
@@ -28,17 +22,29 @@ const Duration _staleAfter = Duration(seconds: 90);
 class AdminLaptopControlScreen extends StatelessWidget {
   const AdminLaptopControlScreen({super.key});
 
+  static Color _surface(BuildContext context) =>
+      Theme.of(context).colorScheme.surface;
+  static Color _text(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface;
+  static Color _muted(BuildContext context) =>
+      Theme.of(context).textTheme.bodyMedium?.color ??
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+  static Color _border(BuildContext context) => Theme.of(context).dividerColor;
+  static Color _accent(BuildContext context) =>
+      Theme.of(context).colorScheme.secondary;
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: _text(context)),
         title: Text(
           'Laptop Control',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700),
+          style: GoogleFonts.outfit(color: _text(context), fontWeight: FontWeight.w700),
         ),
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -55,17 +61,17 @@ class AdminLaptopControlScreen extends StatelessWidget {
           final hostname = data?['hostname'] as String? ?? '—';
           final sleepRequestedBy = data?['sleepRequestedBy'] as String?;
 
-          return Padding(
+          return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: _card,
+                    color: _surface(context),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: _border),
+                    border: Border.all(color: _border(context)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,7 +82,7 @@ class AdminLaptopControlScreen extends StatelessWidget {
                             width: 10,
                             height: 10,
                             decoration: BoxDecoration(
-                              color: isOnline ? _green : _muted,
+                              color: isOnline ? _green : _muted(context),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -84,7 +90,7 @@ class AdminLaptopControlScreen extends StatelessWidget {
                           Text(
                             isOnline ? 'Online' : 'Asleep / Offline',
                             style: GoogleFonts.outfit(
-                              color: isOnline ? _green : _muted,
+                              color: isOnline ? _green : _muted(context),
                               fontWeight: FontWeight.w700,
                               fontSize: 15,
                             ),
@@ -94,14 +100,14 @@ class AdminLaptopControlScreen extends StatelessWidget {
                       const SizedBox(height: 10),
                       Text(
                         'Host: $hostname',
-                        style: GoogleFonts.outfit(color: _text, fontSize: 13),
+                        style: GoogleFonts.outfit(color: _text(context), fontSize: 13),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         lastSeen == null
                             ? 'No heartbeat received yet'
                             : 'Last seen: ${_relativeTime(lastSeen)}',
-                        style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                        style: GoogleFonts.outfit(color: _muted(context), fontSize: 12),
                       ),
                       if (sleepRequested) ...[
                         const SizedBox(height: 8),
@@ -125,7 +131,7 @@ class AdminLaptopControlScreen extends StatelessWidget {
                       ? null
                       : () => _confirmSleep(context),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _purple,
+                    backgroundColor: _accent(context),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 12,),
@@ -144,8 +150,8 @@ class AdminLaptopControlScreen extends StatelessWidget {
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _text,
-                    side: const BorderSide(color: _border),
+                    foregroundColor: _text(context),
+                    side: BorderSide(color: _border(context)),
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 12,),
                     shape: RoundedRectangleBorder(
@@ -160,7 +166,7 @@ class AdminLaptopControlScreen extends StatelessWidget {
                   'Remote WAKE is not available on this laptop - its WiFi '
                   "adapter doesn't reliably support Wake-on-LAN. Waking it "
                   'back up needs a physical touch (power button/keyboard).',
-                  style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),
+                  style: GoogleFonts.outfit(color: _muted(context), fontSize: 11.5),
                 ),
               ],
             ),
@@ -174,21 +180,22 @@ class AdminLaptopControlScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _card,
+        backgroundColor: _surface(ctx),
         title: Text(
           'Put laptop to sleep?',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700),
+          style: GoogleFonts.outfit(
+              color: _text(ctx), fontWeight: FontWeight.w700),
         ),
         content: Text(
           'It will sleep within a few seconds. You cannot wake it '
           'remotely - only a physical touch (power button/keyboard) wakes '
           'it back up.',
-          style: GoogleFonts.outfit(color: _muted, fontSize: 13),
+          style: GoogleFonts.outfit(color: _muted(ctx), fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel', style: GoogleFonts.outfit(color: _muted)),
+            child: Text('Cancel', style: GoogleFonts.outfit(color: _muted(ctx))),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -219,7 +226,7 @@ class AdminLaptopControlScreen extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: _card,
+          backgroundColor: _surface(context),
           content: Text(
             'Could not send the sleep request: $e',
             style: GoogleFonts.outfit(color: _amber),

@@ -9,20 +9,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/theme_context_extensions.dart';
 import '../widgets/cached_cloud_image.dart';
 
 // ── Theme tokens (Aug 20 2026 — Global Food Theme Overhaul) ─────
 // Recolored from the old dark navy palette to the brand's pure
 // white + hot pink. This screen is currently UNREACHABLE dead code
 // (never navigated to) but stays brand-consistent if ever re-wired.
-const Color _bBg = Color(0xFFFFFFFF);
-const Color _bSurface = Color(0xFFF8F8FF);
-const Color _bPink = Color(0xFFFF4FA3);
 const Color _bGold = Color(0xFFFFBB33);
-const Color _bOrange = Color(0xFFFF8A00);
-const Color _bGreen = Color(0xFF00E5A0);
-const Color _bText = Color(0xFF1A1A2E);
-const Color _bMuted = Color(0xFF9999BB);
 
 // ── Contact ──────────────────────────────────────────────────────
 const String _bPhone = '+918681869091';
@@ -160,14 +154,14 @@ class _BiriyaniMenuScreenState extends State<BiriyaniMenuScreen>
     final item = _biriyanis[_current];
 
     return Scaffold(
-      backgroundColor: _bBg,
+      backgroundColor: context.colors.background,
       body: CustomScrollView(
         slivers: [
           // ── SliverAppBar with parallax hero ──────────────────
           SliverAppBar(
             expandedHeight: 130,
             pinned: true,
-            backgroundColor: _bBg,
+            backgroundColor: context.colors.background,
             leading: IconButton(
               icon: const Icon(Icons.arrow_back_ios_new_rounded,
                   color: Colors.white, size: 20,),
@@ -175,9 +169,9 @@ class _BiriyaniMenuScreenState extends State<BiriyaniMenuScreen>
             ),
             flexibleSpace: FlexibleSpaceBar(
               background: DecoratedBox(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xFFFF4FA3), Color(0xFFBE2A7A)],
+                    colors: [context.colors.accent, context.colors.accentSecondary],
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                   ),
@@ -261,7 +255,7 @@ class _BiriyaniMenuScreenState extends State<BiriyaniMenuScreen>
                         decoration: BoxDecoration(
                           color: active
                               ? item.accent
-                              : _bPink.withValues(alpha: 0.25),
+                              : context.colors.accent.withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
@@ -306,10 +300,10 @@ class _BiriyaniMenuScreenState extends State<BiriyaniMenuScreen>
                       _BiriyaniCTAButton(
                         label: '📞  Call Now',
                         sublabel: _bPhone,
-                        gradient: const LinearGradient(
+                        gradient: LinearGradient(
                           colors: [
-                            _bPink,
-                            Color(0xFFFF8AC4),
+                            context.colors.accent,
+                            context.colors.accentSecondary,
                           ],
                         ),
                         onTap: _call,
@@ -372,7 +366,7 @@ class _BiriyaniCarouselCard extends StatelessWidget {
                   loadingBuilder: (_, child, progress) => progress == null
                       ? child
                       : ColoredBox(
-                          color: _bSurface,
+                          color: context.colors.surface,
                           child: Center(
                             child: CircularProgressIndicator(
                               color: item.accent,
@@ -381,7 +375,7 @@ class _BiriyaniCarouselCard extends StatelessWidget {
                           ),
                         ),
                   errorBuilder: (_, __, ___) => ColoredBox(
-                    color: _bSurface,
+                    color: context.colors.surface,
                     child: Center(
                       child: Text(
                         item.emoji,
@@ -496,7 +490,7 @@ class _BiriyaniInfoPanel extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: _bSurface,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(22),
           border: Border.all(color: item.accent.withValues(alpha: 0.28)),
           boxShadow: [
@@ -528,7 +522,7 @@ class _BiriyaniInfoPanel extends StatelessWidget {
                   Text(
                     item.name,
                     style: GoogleFonts.outfit(
-                      color: _bText,
+                      color: context.colors.text,
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                     ),
@@ -537,7 +531,7 @@ class _BiriyaniInfoPanel extends StatelessWidget {
                   Text(
                     item.tagline,
                     style: GoogleFonts.outfit(
-                      color: _bMuted,
+                      color: context.colors.mutedText,
                       fontSize: 12,
                     ),
                   ),
@@ -654,7 +648,7 @@ class _WhyChooseStrip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
       decoration: BoxDecoration(
-        color: _bSurface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _bGold.withValues(alpha: 0.2)),
       ),
@@ -670,7 +664,7 @@ class _WhyChooseStrip extends StatelessWidget {
                     e.$2,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.outfit(
-                      color: _bMuted,
+                      color: context.colors.mutedText,
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                     ),

@@ -17,11 +17,7 @@ import '../services/meat_shop_service.dart';
 import '../widgets/meat_image.dart';
 import 'meat_shop_view_screen.dart';
 
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
 const Color _kPink = Color(0xFFFF4FA3);
-const Color _kCard = Color(0xFFF7F7FC);
 
 class MeatShopListScreen extends StatefulWidget {
   const MeatShopListScreen({super.key});
@@ -35,13 +31,18 @@ class _MeatShopListScreenState extends State<MeatShopListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bg = theme.scaffoldBackgroundColor;
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
+    final card = theme.colorScheme.surface;
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: bg,
       appBar: AppBar(
-        backgroundColor: _kBg,
+        backgroundColor: bg,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _kText),
-        title: Text('Meat Shops', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800)),
+        iconTheme: IconThemeData(color: text),
+        title: Text('Meat Shops', style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w800)),
       ),
       body: Column(
         children: [
@@ -109,12 +110,12 @@ class _MeatShopListScreenState extends State<MeatShopListScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.set_meal_outlined, color: _kMuted, size: 40),
+                          Icon(Icons.set_meal_outlined, color: muted, size: 40),
                           const SizedBox(height: 12),
                           Text('No meat shops open right now.',
-                              style: GoogleFonts.outfit(color: _kText, fontSize: 14, fontWeight: FontWeight.w700),),
+                              style: GoogleFonts.outfit(color: text, fontSize: 14, fontWeight: FontWeight.w700),),
                           const SizedBox(height: 4),
-                          Text('Please check back later.', style: GoogleFonts.outfit(color: _kMuted, fontSize: 12)),
+                          Text('Please check back later.', style: GoogleFonts.outfit(color: muted, fontSize: 12)),
                         ],
                       ),
                     ),
@@ -143,7 +144,7 @@ class _MeatShopListScreenState extends State<MeatShopListScreen> {
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: _kCard,
+                            color: card,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: const Color(0xFFCB2D3E).withValues(alpha: 0.1)),
                           ),
@@ -158,10 +159,10 @@ class _MeatShopListScreenState extends State<MeatShopListScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(shopName, style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 14)),
+                                    Text(shopName, style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w800, fontSize: 14)),
                                     const SizedBox(height: 4),
                                     if (meatTypes.isEmpty)
-                                      Text('Tap to view live menu', style: GoogleFonts.outfit(color: _kMuted, fontSize: 12))
+                                      Text('Tap to view live menu', style: GoogleFonts.outfit(color: muted, fontSize: 12))
                                     else
                                       Wrap(
                                         spacing: 4,
@@ -182,7 +183,7 @@ class _MeatShopListScreenState extends State<MeatShopListScreen> {
                                   ],
                                 ),
                               ),
-                              const Icon(Icons.chevron_right_rounded, color: _kMuted),
+                              Icon(Icons.chevron_right_rounded, color: muted),
                             ],
                           ),
                         ),

@@ -16,13 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _card = Color(0xFF141420);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x267B6FE0);
 const Color _amber = Color(0xFFFFB020);
-const Color _purple = Color(0xFFB21FFF);
 
 const String _sessionId = 'nizam_laptop';
 
@@ -36,6 +30,13 @@ class AdminLaptopScreenViewScreen extends StatefulWidget {
 
 class _AdminLaptopScreenViewScreenState
     extends State<AdminLaptopScreenViewScreen> {
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).textTheme.bodyMedium?.color ??
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+  Color get _border => Theme.of(context).dividerColor;
+  Color get _accent => Theme.of(context).colorScheme.secondary;
+
   final RTCVideoRenderer _remoteRenderer = RTCVideoRenderer();
   RTCPeerConnection? _pc;
   String _status = 'Not connected.';
@@ -158,12 +159,13 @@ class _AdminLaptopScreenViewScreenState
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: _text),
         title: Text(
           'Laptop Screen View',
           style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700),
@@ -198,7 +200,7 @@ class _AdminLaptopScreenViewScreenState
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: _card,
+                color: _surface,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: _border),
               ),
@@ -212,8 +214,8 @@ class _AdminLaptopScreenViewScreenState
               ElevatedButton.icon(
                 onPressed: _connecting ? null : _connect,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _purple,
-                  foregroundColor: Colors.white,
+                  backgroundColor: _accent,
+                  foregroundColor: theme.colorScheme.onSecondary,
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16, vertical: 12,),
                   shape: RoundedRectangleBorder(

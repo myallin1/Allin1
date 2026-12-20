@@ -11,13 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/signature_mobile_service.dart';
 
-const Color _bg = Color(0xFFFFF4F8);
-const Color _card = Color(0xFFFFFFFF);
-const Color _gold = Color(0xFFF59E0B);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _green = Color(0xFF10B981);
-const Color _text = Color(0xFF35101F);
-const Color _muted = Color(0xFF765060);
+const Color _gold = Color(0xFFFFB300);
+const Color _green = Color(0xFF2E9E63);
 
 class SignatureFeedbackDialog extends StatefulWidget {
   final String orderId;
@@ -98,6 +93,13 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final text = colors.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
+    final accent = colors.secondary;
+
     return Container(
       padding: EdgeInsets.only(
         left: 20,
@@ -105,8 +107,8 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
         top: 20,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
-      decoration: const BoxDecoration(
-        color: _bg,
+      decoration: BoxDecoration(
+        color: colors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
@@ -117,7 +119,7 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: _muted.withValues(alpha: 0.3),
+              color: muted.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -125,7 +127,7 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
           Text(
             'Rate Your Experience',
             style: GoogleFonts.outfit(
-              color: _text,
+              color: text,
               fontSize: 18,
               fontWeight: FontWeight.w700,
             ),
@@ -134,7 +136,7 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
           Text(
             widget.productName,
             style: GoogleFonts.inter(
-              color: _pink,
+              color: accent,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -170,15 +172,15 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
             children: _availableTags.map((tag) {
               final isSelected = _selectedTags.contains(tag);
               return FilterChip(
-                backgroundColor: _card,
-                selectedColor: _pink.withValues(alpha: 0.2),
+                backgroundColor: colors.surfaceContainerHighest,
+                selectedColor: accent.withValues(alpha: 0.2),
                 side: BorderSide(
-                  color: isSelected ? _pink : _muted.withValues(alpha: 0.2),
+                  color: isSelected ? accent : muted.withValues(alpha: 0.2),
                 ),
                 label: Text(
                   tag,
                   style: GoogleFonts.inter(
-                    color: isSelected ? _pink : _text,
+                    color: isSelected ? accent : text,
                     fontSize: 11,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   ),
@@ -203,13 +205,13 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
           TextField(
             controller: _commentController,
             maxLines: 2,
-            style: GoogleFonts.inter(color: _text, fontSize: 13),
+            style: GoogleFonts.inter(color: text, fontSize: 13),
             decoration: InputDecoration(
               hintText:
                   'Add a comment (e.g. "Amazing display and condition!")...',
-              hintStyle: GoogleFonts.inter(color: _muted, fontSize: 12),
+              hintStyle: GoogleFonts.inter(color: muted, fontSize: 12),
               filled: true,
-              fillColor: _card,
+              fillColor: colors.surfaceContainerHighest,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
@@ -227,17 +229,17 @@ class _SignatureFeedbackDialogState extends State<SignatureFeedbackDialog> {
             child: ElevatedButton(
               onPressed: _isSubmitting ? null : _submitFeedback,
               style: ElevatedButton.styleFrom(
-                backgroundColor: _pink,
-                foregroundColor: Colors.white,
+                backgroundColor: accent,
+                foregroundColor: colors.onSecondary,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14)),
               ),
               child: _isSubmitting
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
+                          strokeWidth: 2, color: colors.onSecondary),
                     )
                   : Text(
                       'Submit Feedback',

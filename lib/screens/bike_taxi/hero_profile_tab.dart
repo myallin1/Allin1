@@ -13,6 +13,8 @@ import '../../services/pwa_cache_platform_stub.dart'
 import '../../services/update_service.dart';
 import '../../services/usage_tracking_service.dart';
 import '../../services/web_version_checker.dart';
+import '../../services/hive_cache.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/hero_premium_loader.dart';
 import 'hero_settings_screen.dart';
 import 'hero_wallet_screen.dart';
@@ -26,14 +28,7 @@ class HeroProfileTab extends StatefulWidget {
 
 class _HeroProfileTabState extends State<HeroProfileTab>
     with AutomaticKeepAliveClientMixin {
-  static const Color _bg = Color(0xFFFFFBFE);
-  static const Color _surface = Colors.white;
-  static const Color _pink = Color(0xFFFF4FA3);
-  static const Color _pinkSoft = Color(0xFFFF9CCC);
   static const Color _red = Color(0xFFFF5252);
-  static const Color _text = Color(0xFF3D1230);
-  static const Color _muted = Color(0xFF8F5A78);
-  static const Color _border = Color(0x33FF4FA3);
 
   bool _loading = true;
   bool _loggingOut = false;
@@ -126,11 +121,15 @@ class _HeroProfileTabState extends State<HeroProfileTab>
       // 'isOnline'/'status' from this Firestore write — presence lives
       // only in RTDB's online_heroes node now (removed below). Kept
       // activeRideId/lastUpdated since those aren't presence fields.
-      await FirebaseFirestore.instance.collection('heroes').doc(user.uid).set({
-        'activeRideId': null,
-        'lastUpdated': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true),);
+      await FirebaseFirestore.instance.collection('heroes').doc(user.uid).set(
+        {
+          'activeRideId': null,
+          'lastUpdated': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
       await FirebaseDatabase.instance.ref('online_heroes/${user.uid}').remove();
+      await HiveCache.clearAll();
       await FirebaseAuth.instance.signOut();
     } catch (e) {
       if (!mounted) {
@@ -274,7 +273,7 @@ class _HeroProfileTabState extends State<HeroProfileTab>
   Widget build(BuildContext context) {
     super.build(context);
     return ColoredBox(
-      color: _bg,
+      color: context.colors.background,
       child: SafeArea(
         child: _loading
             ? const HeroPremiumLoader(
@@ -286,18 +285,18 @@ class _HeroProfileTabState extends State<HeroProfileTab>
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 children: [
-                  _buildHeroCard(),
+                  _buildHeroCard(context),
                   const SizedBox(height: 16),
-                  _buildHeroCoinsTile(),
+                  _buildHeroCoinsTile(context),
                   const SizedBox(height: 12),
-                  _buildSoundboxBanner(),
+                  _buildSoundboxBanner(context),
                   const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: _surface,
+                      color: context.colors.surface,
                       borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: _border),
+                      border: Border.all(color: context.colors.border),
                       boxShadow: const [
                         BoxShadow(
                           color: Color(0x12FF4FA3),
@@ -313,7 +312,7 @@ class _HeroProfileTabState extends State<HeroProfileTab>
                           'Hero Actions',
                           style: GoogleFonts.outfit(
                             fontSize: 14,
-                            color: _text,
+                            color: context.colors.text,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -322,90 +321,91 @@ class _HeroProfileTabState extends State<HeroProfileTab>
                           'Use this to safely go offline and sign out from the Hero app.',
                           style: GoogleFonts.outfit(
                             fontSize: 10,
-                            color: _muted,
+                            color: context.colors.mutedText,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                         const SizedBox(height: 12),
-                         // Revenue Master Plan: prepaid commission wallet
-                         // entry point -- recharge here, or check balance
-                         // before it stops incoming trip requests.
-                         SizedBox(
-                           width: double.infinity,
-                           child: ElevatedButton.icon(
-                             style: ElevatedButton.styleFrom(
-                               backgroundColor: const Color(0xFFFF4FA3),
-                               foregroundColor: Colors.white,
-                               padding: const EdgeInsets.symmetric(vertical: 12),
-                               shape: RoundedRectangleBorder(
-                                 borderRadius: BorderRadius.circular(16),
-                               ),
-                             ),
-                             onPressed: _openWallet,
-                             icon: const Icon(Icons.account_balance_wallet_rounded),
-                             label: Text(
-                               'Hero Wallet',
-                               style: GoogleFonts.outfit(
-                                 fontSize: 12,
-                                 fontWeight: FontWeight.w800,
-                               ),
-                             ),
-                           ),
-                         ),
-                         const SizedBox(height: 8),
-                         SizedBox(
-                           width: double.infinity,
-                           child: ElevatedButton.icon(
-                             style: ElevatedButton.styleFrom(
-                               backgroundColor: const Color(0xFF6C63FF),
-                               foregroundColor: Colors.white,
-                               padding: const EdgeInsets.symmetric(vertical: 12),
-                               shape: RoundedRectangleBorder(
-                                 borderRadius: BorderRadius.circular(16),
-                               ),
-                             ),
-                             onPressed: _openSettings,
-                             icon: const Icon(Icons.settings_rounded),
-                             label: Text(
-                               'Hero Settings',
-                               style: GoogleFonts.outfit(
-                                 fontSize: 12,
-                                 fontWeight: FontWeight.w800,
-                               ),
-                             ),
-                           ),
-                         ),
-                         const SizedBox(height: 8),
-                         SizedBox(
-                           width: double.infinity,
-                           child: ElevatedButton.icon(
-                             style: ElevatedButton.styleFrom(
-                               backgroundColor: _pink,
-                               foregroundColor: Colors.white,
-                               padding: const EdgeInsets.symmetric(vertical: 12),
-                               shape: RoundedRectangleBorder(
-                                 borderRadius: BorderRadius.circular(16),
-                               ),
-                             ),
-                             onPressed: _openHelpSupport,
-                             icon: const Icon(Icons.support_agent_rounded),
-                             label: Text(
-                               'Help & Support',
-                               style: GoogleFonts.outfit(
-                                 fontSize: 12,
-                                 fontWeight: FontWeight.w800,
-                               ),
-                             ),
-                           ),
-                         ),
+                        const SizedBox(height: 12),
+                        // Revenue Master Plan: prepaid commission wallet
+                        // entry point -- recharge here, or check balance
+                        // before it stops incoming trip requests.
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: context.colors.accent,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            onPressed: _openWallet,
+                            icon: const Icon(
+                                Icons.account_balance_wallet_rounded),
+                            label: Text(
+                              'Hero Wallet',
+                              style: GoogleFonts.outfit(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF6C63FF),
+                              backgroundColor: context.colors.accentSecondary,
                               foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            onPressed: _openSettings,
+                            icon: const Icon(Icons.settings_rounded),
+                            label: Text(
+                              'Hero Settings',
+                              style: GoogleFonts.outfit(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: context.colors.accent,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            onPressed: _openHelpSupport,
+                            icon: const Icon(Icons.support_agent_rounded),
+                            label: Text(
+                              'Help & Support',
+                              style: GoogleFonts.outfit(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: context.colors.accentSecondary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
@@ -427,20 +427,17 @@ class _HeroProfileTabState extends State<HeroProfileTab>
                           width: double.infinity,
                           child: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFF4FA3),
+                              backgroundColor: context.colors.accent,
                               foregroundColor: Colors.white,
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 12),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               elevation: 4,
-                              shadowColor:
-                                  const Color(0xFFFF4FA3).withValues(alpha: 0.4),
+                              shadowColor: context.colors.accent.withValues(alpha: 0.4),
                             ),
                             onPressed: _downloadHeroApp,
-                            icon:
-                                const Icon(Icons.download_rounded, size: 18),
+                            icon: const Icon(Icons.download_rounded, size: 18),
                             label: Text(
                               'Download Latest App',
                               style: GoogleFonts.outfit(
@@ -495,15 +492,15 @@ class _HeroProfileTabState extends State<HeroProfileTab>
 
   // T2: REMOVED — _buildEarningsDashboard and _statPill moved to HeroHistoryScreen
 
-  Widget _buildHeroCoinsTile() {
+  Widget _buildHeroCoinsTile(BuildContext context) {
     final double rupeesValue = _heroCoins / 100.0;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF10102A),
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(14),
         border:
-            Border.all(color: const Color(0xFF6C63FF).withValues(alpha: 0.3)),
+            Border.all(color: context.colors.border),
       ),
       child: Row(
         children: [
@@ -515,33 +512,33 @@ class _HeroProfileTabState extends State<HeroProfileTab>
               children: [
                 Text(
                   'Hero Coins: $_heroCoins',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFFEEEEF5),
+                    color: context.colors.text,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
                   '= Rs.${rupeesValue.toStringAsFixed(2)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
-                    color: Color(0xFF6C63FF),
+                    color: context.colors.accent,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
           ),
-          const Text(
+          Text(
             'Earn more →',
-            style: TextStyle(fontSize: 9, color: Color(0xFF7777A0)),
+            style: TextStyle(fontSize: 9, color: context.colors.mutedText),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSoundboxBanner() {
+  Widget _buildSoundboxBanner(BuildContext context) {
     return GestureDetector(
       onTap: () async {
         final launched = await launchUrl(Uri.parse('tel:+919597879191'));
@@ -553,7 +550,7 @@ class _HeroProfileTabState extends State<HeroProfileTab>
                   ? 'Calling NJ Tech... Claim your FREE Paytm Soundbox offer.'
                   : 'Unable to open dialer right now.',
             ),
-            backgroundColor: launched ? _pink : _red,
+            backgroundColor: launched ? context.colors.accent : _red,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -561,8 +558,8 @@ class _HeroProfileTabState extends State<HeroProfileTab>
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [_pink, _pinkSoft],
+          gradient: LinearGradient(
+            colors: [context.colors.accent, context.colors.accentSecondary],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -589,19 +586,22 @@ class _HeroProfileTabState extends State<HeroProfileTab>
                 ),
               ),
             ),
-            const Icon(Icons.phone_in_talk_rounded,
-                color: Colors.white, size: 18,),
+            const Icon(
+              Icons.phone_in_talk_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeroCard() => Container(
+  Widget _buildHeroCard(BuildContext context) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [_pink, _pinkSoft],
+        gradient: LinearGradient(
+          colors: [context.colors.accent, context.colors.accentSecondary],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -623,7 +623,7 @@ class _HeroProfileTabState extends State<HeroProfileTab>
                 _displayName.isNotEmpty ? _displayName[0].toUpperCase() : 'H',
                 style: GoogleFonts.outfit(
                   fontSize: 20,
-                  color: _pink,
+                  color: context.colors.accent,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -650,7 +650,6 @@ class _HeroProfileTabState extends State<HeroProfileTab>
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-
                 ],
               ),
             ),
@@ -680,10 +679,7 @@ class _HeroProfileTabState extends State<HeroProfileTab>
 class _HeroHelpSupportScreen extends StatelessWidget {
   const _HeroHelpSupportScreen();
 
-  static const Color _pink = Color(0xFFFF4FA3);
   static const Color _green = Color(0xFF10B759);
-  static const Color _text = Color(0xFF3D1230);
-  static const Color _muted = Color(0xFF8F5A78);
 
   Future<void> _launchSupport(BuildContext context, Uri uri) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -702,10 +698,10 @@ class _HeroHelpSupportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFBFE),
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: _text,
+        backgroundColor: context.colors.surface,
+        foregroundColor: context.colors.appBarForeground,
         title: Text(
           'Hero Help & Support',
           style: GoogleFonts.outfit(fontWeight: FontWeight.w900),
@@ -718,15 +714,15 @@ class _HeroHelpSupportScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_pink, Color(0xFFFF9CCC)],
+                gradient: LinearGradient(
+                  colors: [context.colors.accent, context.colors.accentSecondary],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: const [
+                boxShadow: [
                   BoxShadow(
-                    color: Color(0x24FF4FA3),
+                    color: context.colors.accent.withValues(alpha: 0.18),
                     blurRadius: 22,
                     offset: Offset(0, 10),
                   ),
@@ -776,7 +772,7 @@ class _HeroHelpSupportScreen extends StatelessWidget {
               icon: Icons.phone_in_talk_rounded,
               title: 'Call for Help',
               subtitle: 'Dial 8681869091',
-              color: _pink,
+              color: context.colors.accent,
               onTap: () => _launchSupport(
                 context,
                 Uri.parse('tel:8681869091'),
@@ -787,7 +783,7 @@ class _HeroHelpSupportScreen extends StatelessWidget {
               'We are monitoring the Erode live test. Stay online only when ready to accept rides.',
               textAlign: TextAlign.center,
               style: GoogleFonts.outfit(
-                color: _muted,
+                color: context.colors.mutedText,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -817,7 +813,7 @@ class _SupportButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: context.colors.surface,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
@@ -827,9 +823,9 @@ class _SupportButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: color.withValues(alpha: 0.22)),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                color: Color(0x12FF4FA3),
+                color: context.colors.accent.withValues(alpha: 0.07),
                 blurRadius: 18,
                 offset: Offset(0, 8),
               ),
@@ -854,7 +850,7 @@ class _SupportButton extends StatelessWidget {
                     Text(
                       title,
                       style: GoogleFonts.outfit(
-                        color: _HeroHelpSupportScreen._text,
+                        color: context.colors.text,
                         fontSize: 16,
                         fontWeight: FontWeight.w900,
                       ),
@@ -862,7 +858,7 @@ class _SupportButton extends StatelessWidget {
                     Text(
                       subtitle,
                       style: GoogleFonts.outfit(
-                        color: _HeroHelpSupportScreen._muted,
+                        color: context.colors.mutedText,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),

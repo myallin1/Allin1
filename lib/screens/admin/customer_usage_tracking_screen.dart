@@ -18,14 +18,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/db_usage_tracker.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/admin/cached_analytics_view.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _card = Color(0xFF15152A);
-const Color _purple = Color(0xFF6C63FF);
-const Color _pink = Color(0xFFFF4FA3);
 const Color _gold = Color(0xFFFFC94A);
-const Color _text = Colors.white;
 
 class CustomerUsageTrackingScreen extends StatefulWidget {
   const CustomerUsageTrackingScreen({super.key});
@@ -120,19 +116,19 @@ class _CustomerUsageTrackingScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.background,
         elevation: 0,
         title: Text(
           'Customer Usage Tracking',
           style: GoogleFonts.outfit(
-            color: _text,
+            color: context.colors.appBarForeground,
             fontWeight: FontWeight.w800,
             fontSize: 18, // FIX (UI standardization, Aug 11 2026): app-bar titles are 18sp app-wide
           ),
         ),
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
       ),
       body: CachedAnalyticsView<Map<String, dynamic>>(
         cacheKey: 'admin_customer_usage',
@@ -181,7 +177,7 @@ class _CustomerUsageTrackingScreenState
                 'Organic funnel — people who visited the PWA link on '
                 'their own, outside the Play Store.',
                 style: GoogleFonts.outfit(
-                  color: _text.withValues(alpha: 0.55),
+                  color: context.colors.mutedText,
                   fontSize: 12,
                 ),
               ),
@@ -189,7 +185,7 @@ class _CustomerUsageTrackingScreenState
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.04),
+                  color: context.colors.subtleFill,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
@@ -198,7 +194,7 @@ class _CustomerUsageTrackingScreenState
                     Text(
                       'In "${_range.label}"',
                       style: GoogleFonts.outfit(
-                        color: _text,
+                        color: context.colors.text,
                         fontWeight: FontWeight.w800,
                         fontSize: 13,
                       ),
@@ -212,7 +208,7 @@ class _CustomerUsageTrackingScreenState
                         'day-level history exists for this range yet. '
                         'Lifetime totals below are complete.',
                         style: GoogleFonts.outfit(
-                          color: _text.withValues(alpha: 0.5),
+                          color: context.colors.mutedText,
                           fontSize: 11.5,
                         ),
                       )
@@ -233,33 +229,36 @@ class _CustomerUsageTrackingScreenState
               Text(
                 'Lifetime totals',
                 style: GoogleFonts.outfit(
-                  color: _text.withValues(alpha: 0.55),
+                color: context.colors.mutedText,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 10),
               _funnelRow(
+                context: context,
                 icon: Icons.qr_code_2_rounded,
-                iconColor: Colors.blueAccent,
+                iconColor: context.colors.accent,
                 label: 'Total QR Poster Scans',
                 value: posterScans,
                 subtitle: 'From ?source=poster_campaign links',
               ),
-              _funnelArrow(),
+              _funnelArrow(context),
               _funnelRow(
+                context: context,
                 icon: Icons.install_mobile_rounded,
-                iconColor: Colors.tealAccent,
+                iconColor: context.colors.accentSecondary,
                 label: 'Poster PWA Installs',
                 value: (data['poster_qr_pwa_installs'] as num?)?.toInt() ?? 0,
                 subtitle: posterScans == 0
                     ? null
                     : '${((((data['poster_qr_pwa_installs'] as num?)?.toInt() ?? 0) / posterScans) * 100).clamp(0, 999).toStringAsFixed(1)}% of scans installed',
               ),
-              _funnelArrow(),
+              _funnelArrow(context),
               _funnelRow(
+                context: context,
                 icon: Icons.how_to_reg_rounded,
-                iconColor: Colors.amberAccent,
+                iconColor: _gold,
                 label: 'Poster Registrations',
                 value: _posterSignups ?? 0,
                 loading: _loadingSignups,
@@ -268,9 +267,9 @@ class _CustomerUsageTrackingScreenState
                     ? null
                     : '${((_posterSignups! / posterScans) * 100).clamp(0, 999).toStringAsFixed(1)}% of scans registered\n(Tap to view users)',
                 onTap: () {
-                  showModalBottomSheet(
+                  showModalBottomSheet<void>(
                     context: context,
-                    backgroundColor: _card,
+                    backgroundColor: context.colors.surface,
                     isScrollControlled: true,
                     shape: const RoundedRectangleBorder(
                       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -279,25 +278,28 @@ class _CustomerUsageTrackingScreenState
                   );
                 },
               ),
-              _funnelArrow(),
+              _funnelArrow(context),
               _funnelRow(
+                context: context,
                 icon: Icons.link_rounded,
-                iconColor: _purple,
+                iconColor: context.colors.accent,
                 label: 'Landing Page Visits',
                 value: visits,
               ),
-              _funnelArrow(),
+              _funnelArrow(context),
               _funnelRow(
+                context: context,
                 icon: Icons.download_rounded,
-                iconColor: _pink,
+                iconColor: context.colors.accentSecondary,
                 label: 'APK Downloads (all apps)',
                 value: totalDownloads,
                 subtitle: visits == 0
                     ? null
                     : '${((totalDownloads / visits) * 100).clamp(0, 999).toStringAsFixed(1)}% of visitors downloaded',
               ),
-              _funnelArrow(),
+              _funnelArrow(context),
               _funnelRow(
+                context: context,
                 icon: Icons.how_to_reg_rounded,
                 iconColor: _gold,
                 label: 'Signed Up (email login)',
@@ -312,16 +314,16 @@ class _CustomerUsageTrackingScreenState
               Text(
                 'Downloads by app',
                 style: GoogleFonts.outfit(
-                  color: _text,
+                  color: context.colors.text,
                   fontWeight: FontWeight.w800,
                   fontSize: 14,
                 ),
               ),
               const SizedBox(height: 10),
-              _appDownloadTile('Customer', Icons.shopping_bag_rounded, dlCustomer, _pink),
-              _appDownloadTile('Hero', Icons.delivery_dining_rounded, dlHero, _purple),
-              _appDownloadTile('Admin', Icons.admin_panel_settings_rounded, dlAdmin, _gold),
-              _appDownloadTile('Seller', Icons.storefront_rounded, dlSeller, const Color(0xFF00C853)),
+              _appDownloadTile(context, 'Customer', Icons.shopping_bag_rounded, dlCustomer, context.colors.accentSecondary),
+              _appDownloadTile(context, 'Hero', Icons.delivery_dining_rounded, dlHero, context.colors.accent),
+              _appDownloadTile(context, 'Admin', Icons.admin_panel_settings_rounded, dlAdmin, _gold),
+              _appDownloadTile(context, 'Seller', Icons.storefront_rounded, dlSeller, context.colors.accentTertiary),
             ],
           );
         },
@@ -330,6 +332,7 @@ class _CustomerUsageTrackingScreenState
   }
 
   Widget _funnelRow({
+    required BuildContext context,
     required IconData icon,
     required Color iconColor,
     required String label,
@@ -345,7 +348,7 @@ class _CustomerUsageTrackingScreenState
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: _card,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: iconColor.withValues(alpha: 0.25)),
         ),
@@ -367,7 +370,7 @@ class _CustomerUsageTrackingScreenState
                 Text(
                   label,
                   style: GoogleFonts.outfit(
-                    color: _text.withValues(alpha: 0.7),
+                    color: context.colors.text,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -378,7 +381,7 @@ class _CustomerUsageTrackingScreenState
                     child: Text(
                       subtitle,
                       style: TextStyle(
-                        color: _text.withValues(alpha: 0.4),
+                        color: context.colors.mutedText,
                         fontSize: 10.5,
                       ),
                     ),
@@ -401,7 +404,7 @@ class _CustomerUsageTrackingScreenState
                 ) else Text(
                   '$value',
                   style: GoogleFonts.outfit(
-                    color: _text,
+                    color: context.colors.text,
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
                   ),
@@ -412,21 +415,21 @@ class _CustomerUsageTrackingScreenState
     );
   }
 
-  Widget _funnelArrow() {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 6),
+  Widget _funnelArrow(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Center(
-        child: Icon(Icons.arrow_downward_rounded, color: Colors.white24, size: 18),
+        child: Icon(Icons.arrow_downward_rounded, color: context.colors.mutedText, size: 18),
       ),
     );
   }
 
-  Widget _appDownloadTile(String name, IconData icon, int count, Color color) {
+  Widget _appDownloadTile(BuildContext context, String name, IconData icon, int count, Color color) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -436,12 +439,12 @@ class _CustomerUsageTrackingScreenState
           Expanded(
             child: Text(
               name,
-              style: GoogleFonts.outfit(color: _text, fontSize: 13, fontWeight: FontWeight.w600),
+              style: GoogleFonts.outfit(color: context.colors.text, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
           Text(
             '$count',
-            style: GoogleFonts.outfit(color: _text, fontSize: 15, fontWeight: FontWeight.w800),
+            style: GoogleFonts.outfit(color: context.colors.text, fontSize: 15, fontWeight: FontWeight.w800),
           ),
         ],
       ),
@@ -528,7 +531,7 @@ class _PosterSignupsSheetState extends State<_PosterSignupsSheet> {
             Text(
               'Poster Campaign Signups',
               style: GoogleFonts.outfit(
-                color: _text,
+                color: context.colors.text,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -543,7 +546,7 @@ class _PosterSignupsSheetState extends State<_PosterSignupsSheet> {
                       ? Center(
                           child: Text(
                             'No signups found.',
-                            style: TextStyle(color: _text.withValues(alpha: 0.5)),
+                            style: TextStyle(color: context.colors.mutedText),
                           ),
                         )
                       : ListView.builder(
@@ -551,11 +554,11 @@ class _PosterSignupsSheetState extends State<_PosterSignupsSheet> {
                           itemCount: _users.length + (_hasMore ? 1 : 0),
                           itemBuilder: (context, index) {
                             if (index == _users.length) {
-                              return const Padding(
-                                padding: EdgeInsets.all(16),
+                              return Padding(
+                                padding: const EdgeInsets.all(16),
                                 child: Center(
                                   child: CircularProgressIndicator(
-                                    color: _gold,
+                                    color: context.colors.accentSecondary,
                                     strokeWidth: 2,
                                   ),
                                 ),
@@ -568,15 +571,15 @@ class _PosterSignupsSheetState extends State<_PosterSignupsSheet> {
                             final name = data?['name'] as String? ?? 'Unknown';
 
                             return ListTile(
-                              leading: const CircleAvatar(
-                                backgroundColor: Colors.white10,
-                                child: Icon(Icons.person, color: _gold),
+                              leading: CircleAvatar(
+                                backgroundColor: context.colors.subtleFill,
+                                child: Icon(Icons.person, color: context.colors.accentSecondary),
                               ),
                               title: Text(name,
-                                  style: const TextStyle(color: _text),),
+                                  style: TextStyle(color: context.colors.text),),
                               subtitle: Text('$email\n$phone',
                                   style: TextStyle(
-                                      color: _text.withValues(alpha: 0.6),
+                                      color: context.colors.mutedText,
                                       fontSize: 12,),),
                             );
                           },

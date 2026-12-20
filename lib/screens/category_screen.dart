@@ -12,11 +12,6 @@ import '../widgets/empty_state.dart';
 import '../widgets/seller_card.dart';
 import 'seller_detail_screen.dart';
 
-// ── Brand palette (Aug 20 2026 — Global Food Theme Overhaul) ───────
-// This category-list screen was still dark (0xFF0A0A12 scaffold) —
-// recolored to the premium 'Pure White + Vibrant Hot Pink' brand.
-const Color _kBg = Color(0xFFFFFFFF);
-
 class CategoryScreen extends StatefulWidget {
   final Category category;
   final List<Map<String, dynamic>> sellers;
@@ -155,13 +150,14 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: _buildAppBar(),
       body: RefreshIndicator(
         onRefresh: _handleRefresh,
         color: _config.primaryColor,
-        backgroundColor: _kBg,
+        backgroundColor: theme.scaffoldBackgroundColor,
         child: _sellers.isEmpty
             ? EmptyState(category: widget.category)
             : ListView.builder(

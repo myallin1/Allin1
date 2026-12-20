@@ -21,15 +21,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_service.dart';
 import '../services/cloudinary_upload_service.dart';
 
-const Color _bg = Color(0xFFFFFFFF);
-const Color _card = Color(0xFFFFF3F9);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _navy = Color(0xFF071A35);
-const Color _text = Color(0xFF201A22);
-const Color _muted = Color(0xFF8C7A88);
 const Color _red = Color(0xFFE0245E);
 const Color _green = Color(0xFF00A84A);
-const Color _border = Color(0x33FF4FA3);
 
 class SosKycVerificationScreen extends StatefulWidget {
   const SosKycVerificationScreen({super.key});
@@ -57,6 +50,14 @@ class _SosKycVerificationScreenState extends State<SosKycVerificationScreen> {
   PlatformFile? _licensePhoto;
 
   bool _isSubmitting = false;
+
+  Color get _bg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _card => Theme.of(context).cardColor;
+  Color get _pink => Theme.of(context).colorScheme.secondary;
+  Color get _navy => Theme.of(context).colorScheme.primary;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _border => Theme.of(context).colorScheme.outlineVariant;
 
   @override
   void dispose() {
@@ -197,7 +198,7 @@ class _SosKycVerificationScreenState extends State<SosKycVerificationScreen> {
       appBar: AppBar(
         backgroundColor: _bg,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: _text),
         title: Text('Verify KYC to Activate SOS',
             style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: _text),),
       ),
@@ -217,7 +218,7 @@ class _SosKycVerificationScreenState extends State<SosKycVerificationScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.shield_outlined, color: _pink, size: 22),
+                      Icon(Icons.shield_outlined, color: _pink, size: 22),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -285,7 +286,7 @@ class _SosKycVerificationScreenState extends State<SosKycVerificationScreen> {
               child: AbsorbPointer(
                 child: ColoredBox(
                   color: Colors.black.withValues(alpha: 0.4),
-                  child: const Center(child: CircularProgressIndicator(color: _pink)),
+                  child: Center(child: CircularProgressIndicator(color: _pink)),
                 ),
               ),
             ),
@@ -351,9 +352,9 @@ class _SosKycVerificationScreenState extends State<SosKycVerificationScreen> {
             ),
           ),
           if (file != null)
-            IconButton(icon: const Icon(Icons.close, size: 18, color: _muted), onPressed: onClear)
+            IconButton(icon: Icon(Icons.close, size: 18, color: _muted), onPressed: onClear)
           else
-            TextButton(onPressed: onPick, child: const Text('Choose', style: TextStyle(color: _pink))),
+            TextButton(onPressed: onPick, child: Text('Choose', style: TextStyle(color: _pink))),
         ],
       ),
     );

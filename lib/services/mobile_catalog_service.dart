@@ -135,4 +135,9 @@ class MobileCatalogService {
     if (url == null || url.isEmpty) return null;
     return url;
   }
+
+  /// Returns the array of images for the sliding carousel.
+  List<String> sharedImagesFor(String? modelKey) {
+    return byKey(modelKey)?.images ?? const [];
+  }
 }

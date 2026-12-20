@@ -32,6 +32,8 @@
 // tab becoming visible or hidden, or by the app being backgrounded. A
 // power-saving feature that costs a periodic wakeup would be self-
 // defeating.
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -39,15 +41,69 @@ class AdminWebViewPower {
   AdminWebViewPower._();
 
   static const MethodChannel _channel =
-      MethodChannel('com.njtech.allin1/webview_power');
+      MethodChannel('com.allin1/webview_power');
 
   /// Tracks what the native side already believes, so repeated calls
   /// with the same value (a rebuild, a tab switch that lands back where
   /// it started) cost nothing.
   static bool? _active;
+  static bool _foreground = true;
+  static final Set<String> _activeSources = <String>{};
+  static bool _applyScheduled = false;
+
+  @visibleForTesting
+  static bool? get debugActive => _active;
+
+  @visibleForTesting
+  static Set<String> get debugActiveSources =>
+      Set<String>.unmodifiable(_activeSources);
+
+  @visibleForTesting
+  static void debugReset() {
+    _active = null;
+    _foreground = true;
+    _activeSources.clear();
+    _applyScheduled = false;
+  }
 
   static bool get _supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// Records whether the app window is currently in the foreground
+  /// (visible / interacting) across all mounted WebView hosts.
+  static Future<void> setForeground({required bool foreground}) async {
+    if (_foreground == foreground) return;
+    _foreground = foreground;
+    await _scheduleApply();
+  }
+
+  /// Registers or releases a named WebView surface (for example
+  /// `'web_tabs'`, `'claude_dev_tabs'`, or `'tabbed_browser'`) so hiding
+  /// one tab never freezes a different tab that is visibly on screen.
+  static Future<void> setSourceActive(
+    String source, {
+    required bool active,
+  }) async {
+    final changed =
+        active ? _activeSources.add(source) : _activeSources.remove(source);
+    if (!changed) return;
+    await _scheduleApply();
+  }
+
+  static Future<void> _scheduleApply() {
+    if (_applyScheduled) return Future<void>.value();
+    _applyScheduled = true;
+    final completer = Completer<void>();
+    Future<void>.microtask(() async {
+      _applyScheduled = false;
+      try {
+        await setActive(active: _foreground && _activeSources.isNotEmpty);
+      } finally {
+        if (!completer.isCompleted) completer.complete();
+      }
+    });
+    return completer.future;
+  }
 
   /// `true` when a WebView is on screen and should keep running;
   /// `false` when every WebView is hidden or the app is backgrounded.

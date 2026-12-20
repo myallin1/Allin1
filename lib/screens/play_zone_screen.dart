@@ -17,17 +17,16 @@ import 'games/game_2048_screen.dart';
 import 'games/memory_match_screen.dart';
 import 'games/whack_a_mole_screen.dart';
 
-const Color _bg = Color(0xFFFFF6FA);
 const Color _pink = Color(0xFFFF4FA3);
 const Color _purple = Color(0xFFB21FFF);
-const Color _navy = Color(0xFF201A22);
-const Color _muted = Color(0xFF8A4E72);
 
 class PlayZoneScreen extends StatelessWidget {
   const PlayZoneScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bg = theme.scaffoldBackgroundColor;
     final games = <_GameInfo>[
       _GameInfo(
         title: '2048',
@@ -60,7 +59,7 @@ class PlayZoneScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: bg,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -161,11 +160,11 @@ class _GameTile extends StatelessWidget {
               child: Icon(game.icon, color: Colors.white, size: 28),
             ),
             const Spacer(),
-            Text(game.title, style: GoogleFonts.outfit(color: _navy, fontWeight: FontWeight.w800, fontSize: 16)),
+            Text(game.title, style: GoogleFonts.outfit(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800, fontSize: 16)),
             const SizedBox(height: 4),
             Text(
               game.subtitle,
-              style: GoogleFonts.outfit(color: _muted, fontSize: 11.5, fontWeight: FontWeight.w600),
+              style: GoogleFonts.outfit(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62), fontSize: 11.5, fontWeight: FontWeight.w600),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),

@@ -26,12 +26,15 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../config/chitti_cm_pitch.dart';
 import '../../services/chitti/chitti_accessibility_bridge.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _card = Color(0xFF16162A);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _purple = Color(0xFFB21FFF);
 const Color _green = Color(0xFF4ADE80);
+
+extension _AdminCmTheme on BuildContext {
+  Color get cmBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get cmSurface => Theme.of(this).cardColor;
+  Color get cmText => Theme.of(this).colorScheme.onSurface;
+  Color get cmMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+}
 
 class AdminCmPresentationScreen extends StatefulWidget {
   const AdminCmPresentationScreen({super.key, this.languageCode = 'ta'});
@@ -125,7 +128,7 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
     final controller = TextEditingController();
     final text = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: _card,
+      backgroundColor: context.cmSurface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -139,21 +142,25 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
           children: [
             Text('What did he ask?',
                 style: GoogleFonts.outfit(
-                    color: _text, fontSize: 16, fontWeight: FontWeight.w700,),),
+                    color: context.cmText,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,),),
             const SizedBox(height: 4),
             Text('A few words is enough — Chitti will bring it back up.',
-                style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),),
+                style: GoogleFonts.outfit(
+                    color: context.cmMuted, fontSize: 11.5,),),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
               autofocus: true,
               textCapitalization: TextCapitalization.sentences,
-              style: GoogleFonts.outfit(color: _text, fontSize: 14),
+              style: GoogleFonts.outfit(color: context.cmText, fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'e.g. how is data kept safe',
-                hintStyle: GoogleFonts.outfit(color: _muted, fontSize: 13),
+                hintStyle: GoogleFonts.outfit(
+                    color: context.cmMuted, fontSize: 13),
                 filled: true,
-                fillColor: _bg,
+                fillColor: context.cmBackground,
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide.none,),
@@ -202,19 +209,21 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
   Widget build(BuildContext context) {
     final done = _stage >= ChittiCmPitch.brief.length;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.cmBackground,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.cmBackground,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.cmText),
         title: Text('CM Presentation',
             style: GoogleFonts.outfit(
-                color: _text, fontWeight: FontWeight.w700, fontSize: 16,),),
+                color: context.cmText,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,),),
         actions: [
           if (_stage >= 0)
             IconButton(
               tooltip: 'Start over',
-              icon: const Icon(Icons.restart_alt_rounded, color: _muted),
+              icon: Icon(Icons.restart_alt_rounded, color: context.cmMuted),
               onPressed: _speaking ? null : _reset,
             ),
         ],
@@ -259,7 +268,7 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: _card,
+          color: context.cmSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: _purple.withValues(alpha: 0.5)),
         ),
@@ -271,14 +280,15 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
                     color: _purple, fontSize: 13, fontWeight: FontWeight.w700,),),
             const SizedBox(height: 3),
             Text('Finish the section you are on, then tap Ask.',
-                style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),),
+                style: GoogleFonts.outfit(
+                    color: context.cmMuted, fontSize: 11.5,),),
             const SizedBox(height: 10),
             for (final q in _pending) ...[
               Container(
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
-                  color: _bg,
+                  color: context.cmBackground,
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: Column(
@@ -286,7 +296,7 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
                   children: [
                     Text(q.text,
                         style: GoogleFonts.outfit(
-                            color: _text,
+                            color: context.cmText,
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,),),
                     const SizedBox(height: 9),
@@ -310,7 +320,7 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
                         const SizedBox(width: 7),
                         TextButton(
                           onPressed: () => _markAnswered(q),
-                          style: TextButton.styleFrom(foregroundColor: _muted),
+                          style: TextButton.styleFrom(foregroundColor: context.cmMuted),
                           child: Text('Done',
                               style: GoogleFonts.outfit(fontSize: 12),),
                         ),
@@ -327,13 +337,13 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
   Widget _hint() => Container(
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: _card,
+          color: context.cmSurface,
           borderRadius: BorderRadius.circular(13),
         ),
         child: Text(
           'Chitti speaks only when you tap. Nothing here needs internet or '
           'the AI — every line is fixed, so it cannot fail in the room.',
-          style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+          style: GoogleFonts.outfit(color: context.cmMuted, fontSize: 12),
         ),
       );
 
@@ -364,8 +374,8 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
             child: OutlinedButton(
               onPressed: _speaking ? null : _declineGracefully,
               style: OutlinedButton.styleFrom(
-                foregroundColor: _muted,
-                side: const BorderSide(color: _muted),
+                foregroundColor: context.cmMuted,
+                side: BorderSide(color: context.cmMuted),
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
               child: const Text('Not now — close politely'),
@@ -398,10 +408,10 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
   Widget _closedCard() => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-            color: _card, borderRadius: BorderRadius.circular(13),),
+            color: context.cmSurface, borderRadius: BorderRadius.circular(13),),
         child: Text(
           'Closed politely. Tap the restart icon above to begin again.',
-          style: GoogleFonts.outfit(color: _muted, fontSize: 12.5),
+          style: GoogleFonts.outfit(color: context.cmMuted, fontSize: 12.5),
         ),
       );
 
@@ -416,7 +426,7 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: _card,
+          color: context.cmSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
@@ -425,11 +435,15 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
           children: [
             Text(title,
                 style: GoogleFonts.outfit(
-                    color: _text, fontSize: 15, fontWeight: FontWeight.w700,),),
+                    color: context.cmText,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,),),
             const SizedBox(height: 6),
             Text(body,
                 style: GoogleFonts.outfit(
-                    color: _muted, fontSize: 12.5, height: 1.45,),),
+                    color: context.cmMuted,
+                    fontSize: 12.5,
+                    height: 1.45,),),
             const SizedBox(height: 13),
             SizedBox(
               width: double.infinity,
@@ -461,7 +475,9 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
         children: [
           Text('Full script',
               style: GoogleFonts.outfit(
-                  color: _muted, fontSize: 12, fontWeight: FontWeight.w600,),),
+                  color: context.cmMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,),),
           const SizedBox(height: 8),
           _scriptLine(ChittiCmPitch.intro, spoken: _stage >= 0),
           for (var i = 0; i < ChittiCmPitch.brief.length; i++)
@@ -473,7 +489,7 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: _card.withValues(alpha: spoken ? 0.5 : 1),
+          color: context.cmSurface.withValues(alpha: spoken ? 0.5 : 1),
           borderRadius: BorderRadius.circular(11),
         ),
         child: Column(
@@ -490,7 +506,7 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
                 Expanded(
                   child: Text(s.label,
                       style: GoogleFonts.outfit(
-                          color: spoken ? _green : _text,
+                          color: spoken ? _green : context.cmText,
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,),),
                 ),
@@ -499,7 +515,9 @@ class _AdminCmPresentationScreenState extends State<AdminCmPresentationScreen> {
             const SizedBox(height: 5),
             Text(s.text(widget.languageCode),
                 style: GoogleFonts.outfit(
-                    color: _muted, fontSize: 11.5, height: 1.5,),),
+                    color: context.cmMuted,
+                    fontSize: 11.5,
+                    height: 1.5,),),
           ],
         ),
       );

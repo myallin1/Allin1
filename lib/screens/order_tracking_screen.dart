@@ -14,13 +14,8 @@ import '../services/firestore_usage_tracking.dart';
 // Recolored from the old dark navy palette to the brand's pure
 // white + hot pink. This screen is currently unreachable dead code
 // (see its header), but stays brand-consistent if ever re-wired.
-const _kBg     = Color(0xFFFFFFFF);
-const _kCard   = Color(0xFFF8F8FF);
 const _kPink   = Color(0xFFFF4FA3);
 const _kPinkD  = Color(0xFFBE2A7A);
-const _kText   = Color(0xFF1A1A2E);
-const _kMuted  = Color(0xFF9999BB);
-const _kBorder = Color(0xFFEEEEF5);
 
 class CartItem {
   final String name;
@@ -55,6 +50,12 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   bool _uploading = true;
   String? _error;
   Stream<DocumentSnapshot>? _orderStream;
+
+  Color get _kBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _kCard => Theme.of(context).cardColor;
+  Color get _kText => Theme.of(context).colorScheme.onSurface;
+  Color get _kMuted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _kBorder => Theme.of(context).colorScheme.outlineVariant;
 
   @override
   void initState() {
@@ -110,7 +111,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         backgroundColor: _kBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _kText, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: _kText, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text('Order Tracking',
@@ -126,7 +127,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     );
   }
 
-  Widget _buildUploading() => const Center(
+  Widget _buildUploading() => Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           CircularProgressIndicator(color: _kPink),
           SizedBox(height: 16),
@@ -360,7 +361,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                 style: GoogleFonts.outfit(color: _kMuted, fontSize: 13),),
           ],),
         ),),
-        const Divider(color: _kBorder, height: 20),
+        Divider(color: _kBorder, height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text('Total',
               style: GoogleFonts.outfit(

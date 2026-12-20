@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -129,6 +130,10 @@ class _SellerSettingsScreenState extends State<SellerSettingsScreen> {
             const SizedBox(height: 12),
             _buildNotificationSettings(),
             const SizedBox(height: 28),
+            _buildSectionHeader('Privacy & Permissions'),
+            const SizedBox(height: 12),
+            _buildPermissionLedger(),
+            const SizedBox(height: 28),
             // NEW (Aug 28 2026 - Nizam: "mobile la chitti innum girl
             // voice la than pesuran"). The voice picker existed but was
             // only reachable from the customer app's routes - a Seller
@@ -190,8 +195,11 @@ class _SellerSettingsScreenState extends State<SellerSettingsScreen> {
             color: _pink.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Icon(Icons.record_voice_over_rounded,
-              color: _pink, size: 22,),
+          child: const Icon(
+            Icons.record_voice_over_rounded,
+            color: _pink,
+            size: 22,
+          ),
         ),
         title: Text(
           'Voice & Tone',
@@ -214,6 +222,49 @@ class _SellerSettingsScreenState extends State<SellerSettingsScreen> {
           context,
           MaterialPageRoute<void>(builder: (_) => const AiSettingsScreen()),
         ),
+      ),
+    );
+  }
+
+  Widget _buildPermissionLedger() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _pink.withValues(alpha: 0.2)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12FF4FA3),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ListTile(
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: _pink.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(Icons.shield_outlined, color: _pink, size: 22),
+        ),
+        title: Text(
+          'Permission & privacy controls',
+          style: GoogleFonts.outfit(
+            color: _text,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: Text(
+          'Microphone, camera, location and notifications are feature-based. '
+          'You can continue if any permission is denied.',
+          style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+        ),
+        trailing: const Icon(Icons.open_in_new_rounded, color: _muted),
+        onTap: () => openAppSettings(),
       ),
     );
   }
@@ -325,13 +376,15 @@ class _SellerSettingsScreenState extends State<SellerSettingsScreen> {
               decoration: BoxDecoration(
                 color: _pink.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
-                border: Border.all(color: _pink.withValues(alpha: 0.3), width: 2),
+                border:
+                    Border.all(color: _pink.withValues(alpha: 0.3), width: 2),
               ),
               child: ClipOval(
                 child: _isUploadingLogo
                     ? const Padding(
                         padding: EdgeInsets.all(20),
-                        child: CircularProgressIndicator(color: _pink, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                            color: _pink, strokeWidth: 2),
                       )
                     : _hotelLogoUrl.isNotEmpty
                         ? CachedCloudImage(
@@ -374,7 +427,8 @@ class _SellerSettingsScreenState extends State<SellerSettingsScreen> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
                     ),
                   ),
                 ],
@@ -423,7 +477,7 @@ class _SellerSettingsScreenState extends State<SellerSettingsScreen> {
         bytes,
         fileName: 'logo_$uid.jpg',
       );
-      
+
       await CustomHotelService().updateHotelLogo(uid, url);
 
       setState(() {
@@ -434,7 +488,8 @@ class _SellerSettingsScreenState extends State<SellerSettingsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Logo updated successfully', style: GoogleFonts.outfit()),
+            content:
+                Text('Logo updated successfully', style: GoogleFonts.outfit()),
             backgroundColor: Colors.green,
           ),
         );
@@ -485,7 +540,8 @@ class _SellerSettingsScreenState extends State<SellerSettingsScreen> {
     );
   }
 
-  Widget _buildLanguageTile(String code, String displayName, String currentCode) {
+  Widget _buildLanguageTile(
+      String code, String displayName, String currentCode) {
     final isSelected = currentCode == code;
     return RadioListTile<String>(
       value: code,
@@ -510,14 +566,6 @@ class _SellerSettingsScreenState extends State<SellerSettingsScreen> {
     );
   }
 
-  static const List<Map<String, String>> _themeOptions = <Map<String, String>>[
-    {'key': 'pink_white', 'label': 'Pink & White'},
-    {'key': 'dark_purple', 'label': 'Dark Purple'},
-    {'key': 'system_dark', 'label': 'System Dark'},
-    {'key': 'system_light', 'label': 'System Light'},
-    {'key': 'multicolor', 'label': 'Multicolor'},
-  ];
-
   Widget _buildThemeSettings() {
     // Reactive: rebuilds automatically when the theme changes.
     final currentKey = context.watch<ThemeService>().themeKey;
@@ -536,9 +584,13 @@ class _SellerSettingsScreenState extends State<SellerSettingsScreen> {
       ),
       child: Column(
         children: [
-          for (var i = 0; i < _themeOptions.length; i++) ...[
+          for (var i = 0; i < ThemeService.themeOptions.length; i++) ...[
             if (i > 0) const Divider(height: 1, indent: 56, endIndent: 16),
-            _buildThemeTile(_themeOptions[i]['key']!, _themeOptions[i]['label']!, currentKey),
+            _buildThemeTile(
+              ThemeService.themeOptions[i]['key']!,
+              ThemeService.themeOptions[i]['label']!,
+              currentKey,
+            ),
           ],
         ],
       ),

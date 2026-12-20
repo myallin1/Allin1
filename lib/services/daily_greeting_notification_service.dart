@@ -43,6 +43,7 @@
 // tamil_transliteration.dart.
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -151,6 +152,13 @@ class DailyGreetingNotificationService {
   Future<void> scheduleNext({String? languageCode}) async {
     if (!isSupported) return;
     if (!await enabled) return;
+    // PermissionConsentGate owns the user-facing rationale and native prompt.
+    // Scheduling must never turn a background/startup call into an unexplained
+    // Android permission dialog.
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        !await Permission.notification.isGranted) {
+      return;
+    }
 
     try {
       await _ensureReady();

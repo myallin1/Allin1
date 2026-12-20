@@ -90,7 +90,7 @@ double _brandRetention(String brand) {
     case 'Apple':
       return 1.25;
     case 'Samsung':
-      return 1.0;
+      return 1;
     case 'OnePlus':
       return 0.97;
     case 'Google':

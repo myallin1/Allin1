@@ -337,7 +337,15 @@ class ServiceRequestModel {
       'customerPhone': customerPhone,
       'status': status,
       if (assignedHeroId != null) 'assignedHeroId': assignedHeroId,
+      if (assignedHeroName != null) 'assignedHeroName': assignedHeroName,
+      if (assignedHeroPhone != null) 'assignedHeroPhone': assignedHeroPhone,
       if (city != null) 'city': city,
+      if (estimatedAmountRoot != null) 'estimatedAmount': estimatedAmountRoot,
+      if (finalAmountRoot != null) 'finalAmount': finalAmountRoot,
+      if (paymentStatus != null) 'paymentStatus': paymentStatus,
+      if (estimateApprovedByCustomer != null)
+        'estimateApprovedByCustomer': estimateApprovedByCustomer,
+      if (customerRating != null) 'customerRating': customerRating,
       // Cached so the seller dashboard's Hive-hydrated first paint shows
       // the correct action button instead of flashing "Accept Order" on
       // an order that is already cooking.

@@ -29,15 +29,19 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/db_usage_tracker.dart';
 import '../../widgets/admin/cached_analytics_view.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 const Color _red = Color(0xFFFF5252);
 const Color _purple = Color(0xFF6C63FF);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
+
+extension _PaymentsReceivedTheme on BuildContext {
+  Color get paymentsBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get paymentsSurface => Theme.of(this).appBarTheme.backgroundColor ??
+      Theme.of(this).colorScheme.surface;
+  Color get paymentsCard => Theme.of(this).cardColor;
+  Color get paymentsText => Theme.of(this).colorScheme.onSurface;
+  Color get paymentsMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+}
 
 class PaymentsReceivedScreen extends StatefulWidget {
   const PaymentsReceivedScreen({super.key});
@@ -151,18 +155,19 @@ class _PaymentsReceivedScreenState extends State<PaymentsReceivedScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.paymentsBackground,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.paymentsSurface,
         title: Text(
           'Payments Received',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800),
+          style: GoogleFonts.outfit(
+              color: context.paymentsText, fontWeight: FontWeight.w800,),
         ),
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: _purple,
-          labelColor: _text,
-          unselectedLabelColor: _muted,
+          labelColor: context.paymentsText,
+          unselectedLabelColor: context.paymentsMuted,
           tabs: const [
             Tab(text: 'MyAllin1 UPI'),
             Tab(text: 'Disputes'),
@@ -172,14 +177,14 @@ class _PaymentsReceivedScreenState extends State<PaymentsReceivedScreen>
       body: TabBarView(
         controller: _tabController,
         children: [
-          _buildCompanyPaymentsTab(),
-          _buildDisputesTab(),
+          _buildCompanyPaymentsTab(context),
+          _buildDisputesTab(context),
         ],
       ),
     );
   }
 
-  Widget _buildCompanyPaymentsTab() {
+  Widget _buildCompanyPaymentsTab(BuildContext context) {
     return CachedAnalyticsView<List<dynamic>>(
       cacheKey: 'admin_company_payments',
       fetch: _fetchCompanyPayments,
@@ -204,7 +209,7 @@ class _PaymentsReceivedScreenState extends State<PaymentsReceivedScreen>
           return Center(
             child: Text(
               'No MyAllin1 UPI collections in "${_range.label}".',
-              style: GoogleFonts.outfit(color: _muted),
+              style: GoogleFonts.outfit(color: context.paymentsMuted),
             ),
           );
         }
@@ -215,7 +220,7 @@ class _PaymentsReceivedScreenState extends State<PaymentsReceivedScreen>
               margin: const EdgeInsets.all(14),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: _card,
+                color: context.paymentsCard,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
@@ -227,11 +232,13 @@ class _PaymentsReceivedScreenState extends State<PaymentsReceivedScreen>
                       Text(
                         '${docs.length} collections',
                         style: GoogleFonts.outfit(
-                            color: _muted, fontWeight: FontWeight.w600,),
+                            color: context.paymentsMuted,
+                            fontWeight: FontWeight.w600,),
                       ),
                       Text(
                         'Total collected • ${_range.label}',
-                        style: GoogleFonts.outfit(color: _muted, fontSize: 10.5),
+                        style: GoogleFonts.outfit(
+                            color: context.paymentsMuted, fontSize: 10.5,),
                       ),
                     ],
                   ),
@@ -261,7 +268,7 @@ class _PaymentsReceivedScreenState extends State<PaymentsReceivedScreen>
                   return Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: _card,
+                      color: context.paymentsCard,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
@@ -275,14 +282,16 @@ class _PaymentsReceivedScreenState extends State<PaymentsReceivedScreen>
                                     ? data['heroName'].toString()
                                     : 'Hero ${data['heroId']}',
                                 style: GoogleFonts.outfit(
-                                    color: _text, fontWeight: FontWeight.w700,),
+                                    color: context.paymentsText,
+                                    fontWeight: FontWeight.w700,),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 ts != null
                                     ? '${ts.day}/${ts.month}/${ts.year} • ${ts.hour}:${ts.minute.toString().padLeft(2, '0')}'
                                     : '—',
-                                style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+                                style: GoogleFonts.outfit(
+                                    color: context.paymentsMuted, fontSize: 11,),
                               ),
                             ],
                           ),
@@ -335,7 +344,7 @@ class _PaymentsReceivedScreenState extends State<PaymentsReceivedScreen>
     );
   }
 
-  Widget _buildDisputesTab() {
+  Widget _buildDisputesTab(BuildContext context) {
     // FIX (root cause of the Firestore error on this screen): combining
     // a `.where('paymentDispute', isEqualTo: true)` filter with
     // `.orderBy('disputeRaisedAt', ...)` on a DIFFERENT field requires
@@ -367,7 +376,7 @@ class _PaymentsReceivedScreenState extends State<PaymentsReceivedScreen>
           return Center(
             child: Text(
               'No unpaid-ride disputes in "${_range.label}".',
-              style: GoogleFonts.outfit(color: _muted),
+              style: GoogleFonts.outfit(color: context.paymentsMuted),
             ),
           );
         }
@@ -386,7 +395,7 @@ class _PaymentsReceivedScreenState extends State<PaymentsReceivedScreen>
             return Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: _card,
+                color: context.paymentsCard,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: _red.withValues(alpha: 0.4)),
               ),
@@ -400,12 +409,15 @@ class _PaymentsReceivedScreenState extends State<PaymentsReceivedScreen>
                       children: [
                         Text(
                           'Ride ${data['id']}',
-                          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700),
+                          style: GoogleFonts.outfit(
+                              color: context.paymentsText,
+                              fontWeight: FontWeight.w700,),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           '₹${fare?.toStringAsFixed(0) ?? '—'} • ${ts != null ? '${ts.day}/${ts.month}/${ts.year}' : '—'}',
-                          style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+                          style: GoogleFonts.outfit(
+                              color: context.paymentsMuted, fontSize: 11,),
                         ),
                       ],
                     ),

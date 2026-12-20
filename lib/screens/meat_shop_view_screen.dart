@@ -27,14 +27,9 @@ import '../services/auth_prompt_service.dart';
 import '../services/auth_service.dart';
 import '../services/meat_shop_service.dart';
 import '../services/service_request_service.dart';
+import '../services/theme_context_extensions.dart';
 import '../widgets/location_capture_field.dart';
 import '../widgets/meat_image.dart';
-
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
-const Color _kPink = Color(0xFFFF4FA3);
-const Color _kPinkDark = Color(0xFFBE2A7A);
 
 class MeatShopViewScreen extends StatefulWidget {
   const MeatShopViewScreen({required this.shopId, required this.shopName, super.key});
@@ -95,7 +90,7 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
     final placed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _kBg,
+      backgroundColor: context.colors.background,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => _CheckoutSheet(
         shopId: widget.shopId,
@@ -122,14 +117,14 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _kBg,
+        backgroundColor: context.colors.background,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _kText),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text(
           widget.shopName,
-          style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 17),
+          style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w800, fontSize: 17),
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
@@ -139,7 +134,7 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
               final phone = (snap.data?.data()?['phoneNumber'] as String?)?.trim() ?? '';
               if (phone.isEmpty) return const SizedBox.shrink();
               return IconButton(
-                icon: const Icon(Icons.call_rounded, color: _kPink),
+                icon: Icon(Icons.call_rounded, color: context.colors.accent),
                 tooltip: 'Call shop',
                 onPressed: () => _callShop(phone),
               );
@@ -158,11 +153,11 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.storefront_outlined, color: _kMuted, size: 40),
+                    Icon(Icons.storefront_outlined, color: context.colors.mutedText, size: 40),
                     const SizedBox(height: 12),
-                    Text('This shop just closed.', style: GoogleFonts.outfit(color: _kText, fontSize: 14, fontWeight: FontWeight.w700)),
+                    Text('This shop just closed.', style: GoogleFonts.outfit(color: context.colors.text, fontSize: 14, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
-                    Text('Please check back later.', style: GoogleFonts.outfit(color: _kMuted, fontSize: 12)),
+                    Text('Please check back later.', style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12)),
                   ],
                 ),
               ),
@@ -182,7 +177,7 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text('Could not load the menu. Please try again.\n${snap.error}',
-                        textAlign: TextAlign.center, style: GoogleFonts.outfit(color: _kMuted, fontSize: 12.5),),
+                        textAlign: TextAlign.center, style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12.5),),
                   ),
                 );
               }
@@ -194,7 +189,7 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
                     header,
                     Expanded(
                       child: Center(
-                        child: Text('No items available right now.', style: GoogleFonts.outfit(color: _kMuted, fontSize: 13)),
+                        child: Text('No items available right now.', style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 13)),
                       ),
                     ),
                   ],
@@ -224,7 +219,7 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF7F7FC),
+                          color: context.colors.surface,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Row(
@@ -261,33 +256,33 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
                                       child: Text(item.meatType,
                                           style: GoogleFonts.outfit(color: const Color(0xFFCB2D3E), fontSize: 10.5, fontWeight: FontWeight.w700),),
                                     ),
-                                  Text(item.name, style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 14)),
+                                  Text(item.name, style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w800, fontSize: 14)),
                                   const SizedBox(height: 2),
                                   Text('₹${item.price.toStringAsFixed(0)} / ${item.unit}',
-                                      style: GoogleFonts.outfit(color: _kPinkDark, fontWeight: FontWeight.w700, fontSize: 12.5),),
+                                      style: GoogleFonts.outfit(color: context.colors.accentSecondary, fontWeight: FontWeight.w700, fontSize: 12.5),),
                                   if (item.description.isNotEmpty) ...[
                                     const SizedBox(height: 2),
-                                    Text(item.description, style: GoogleFonts.outfit(color: _kMuted, fontSize: 11.5)),
+                                    Text(item.description, style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11.5)),
                                   ],
                                 ],
                               ),
                             ),
                             if (qty == 0) OutlinedButton(
                                     style: OutlinedButton.styleFrom(
-                                      side: const BorderSide(color: _kPink),
+                                      side: BorderSide(color: context.colors.accent),
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
                                     onPressed: () => _addToCart(item.id),
-                                    child: const Text('Add', style: TextStyle(color: _kPink, fontWeight: FontWeight.w700)),
+                                    child: Text('Add', style: TextStyle(color: context.colors.accent, fontWeight: FontWeight.w700)),
                                   ) else Row(
                                     children: [
                                       IconButton(
-                                        icon: const Icon(Icons.remove_circle_outline, color: _kPink, size: 20),
+                                        icon: Icon(Icons.remove_circle_outline, color: context.colors.accent, size: 20),
                                         onPressed: () => _removeFromCart(item.id),
                                       ),
-                                      Text('$qty', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w700)),
+                                      Text('$qty', style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w700)),
                                       IconButton(
-                                        icon: const Icon(Icons.add_circle_outline, color: _kPink, size: 20),
+                                        icon: Icon(Icons.add_circle_outline, color: context.colors.accent, size: 20),
                                         onPressed: () => _addToCart(item.id),
                                       ),
                                     ],
@@ -306,7 +301,7 @@ class _MeatShopViewScreenState extends State<MeatShopViewScreen> {
                         top: false,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: _kPink,
+                            backgroundColor: context.colors.accent,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
@@ -502,9 +497,9 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Review Order', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 17)),
+            Text('Review Order', style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w800, fontSize: 17)),
             const SizedBox(height: 4),
-            Text(widget.shopName, style: GoogleFonts.outfit(color: _kMuted, fontSize: 12.5)),
+            Text(widget.shopName, style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12.5)),
             const SizedBox(height: 12),
             ...widget.cartItems.map((item) {
               final qty = _qty[item.id] ?? 0;
@@ -514,12 +509,12 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text('${item.name} x$qty ${item.unit}', style: GoogleFonts.outfit(color: _kText, fontSize: 13)),
+                      child: Text('${item.name} x$qty ${item.unit}', style: GoogleFonts.outfit(color: context.colors.text, fontSize: 13)),
                     ),
                     Text('₹${(item.price * qty).toStringAsFixed(0)}',
-                        style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w700, fontSize: 13),),
+                        style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w700, fontSize: 13),),
                     IconButton(
-                      icon: const Icon(Icons.remove_circle_outline, color: _kPink, size: 18),
+                      icon: Icon(Icons.remove_circle_outline, color: context.colors.accent, size: 18),
                       onPressed: () => setState(() {
                         final next = qty - 1;
                         _qty[item.id] = next;
@@ -527,7 +522,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                       }),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.add_circle_outline, color: _kPink, size: 18),
+                      icon: Icon(Icons.add_circle_outline, color: context.colors.accent, size: 18),
                       onPressed: () => setState(() {
                         final next = qty + 1;
                         _qty[item.id] = next;
@@ -542,22 +537,22 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Total', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 15)),
-                Text('₹${_total.toStringAsFixed(0)}', style: GoogleFonts.outfit(color: _kPinkDark, fontWeight: FontWeight.w800, fontSize: 15)),
+                Text('Total', style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w800, fontSize: 15)),
+                Text('₹${_total.toStringAsFixed(0)}', style: GoogleFonts.outfit(color: context.colors.accentSecondary, fontWeight: FontWeight.w800, fontSize: 15)),
               ],
             ),
             const SizedBox(height: 14),
             if (_hasContact && !_editContact)
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: const Color(0xFFF7F7FC), borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(color: context.colors.subtleFill, borderRadius: BorderRadius.circular(14)),
                 child: Row(
                   children: [
-                    const Icon(Icons.person_rounded, color: _kPink, size: 20),
+                    Icon(Icons.person_rounded, color: context.colors.accent, size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text('${_nameCtrl.text.trim()}  ·  ${_phoneCtrl.text.trim()}',
-                          style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w600, fontSize: 13),),
+                          style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w600, fontSize: 13),),
                     ),
                     TextButton(onPressed: () => setState(() => _editContact = true), child: const Text('Edit')),
                   ],
@@ -566,18 +561,18 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             else ...[
               TextField(
                 controller: _nameCtrl,
-                style: const TextStyle(color: _kText),
-                decoration: const InputDecoration(labelText: 'Your Name', labelStyle: TextStyle(color: _kMuted)),
+                style: TextStyle(color: context.colors.text),
+                decoration: InputDecoration(labelText: 'Your Name', labelStyle: TextStyle(color: context.colors.mutedText)),
               ),
               TextField(
                 controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
-                style: const TextStyle(color: _kText),
-                decoration: const InputDecoration(labelText: 'Phone Number', labelStyle: TextStyle(color: _kMuted)),
+                style: TextStyle(color: context.colors.text),
+                decoration: InputDecoration(labelText: 'Phone Number', labelStyle: TextStyle(color: context.colors.mutedText)),
               ),
             ],
             const SizedBox(height: 12),
-            Text('Delivery location', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w700, fontSize: 13)),
+            Text('Delivery location', style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w700, fontSize: 13)),
             const SizedBox(height: 8),
             LocationCaptureField(
               addressController: _addressCtrl,
@@ -590,17 +585,17 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             TextField(
               controller: _addressCtrl,
               maxLines: 2,
-              style: const TextStyle(color: _kText),
-              decoration: const InputDecoration(
+              style: TextStyle(color: context.colors.text),
+              decoration: InputDecoration(
                 labelText: 'Delivery Address (door no, street, landmark)',
-                labelStyle: TextStyle(color: _kMuted),
+                labelStyle: TextStyle(color: context.colors.mutedText),
               ),
             ),
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: _kPink, padding: const EdgeInsets.symmetric(vertical: 14)),
+                style: ElevatedButton.styleFrom(backgroundColor: context.colors.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
                 onPressed: _placing ? null : _placeOrder,
                 child: Text(
                   _placing ? 'Placing Order...' : 'Place Order',
@@ -632,10 +627,10 @@ class _ShopHeader extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(0, 8, 0, 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFCB2D3E), Color(0xFFEF473A)],
+          colors: [context.colors.accent, context.colors.accentSecondary],
         ),
         borderRadius: BorderRadius.circular(20),
       ),

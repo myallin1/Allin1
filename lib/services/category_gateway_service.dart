@@ -7,6 +7,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import 'cache_service.dart';
+import 'firestore_usage_tracking.dart';
+import 'city_service.dart';
+import '../config/city_config.dart';
 
 enum Category {
   bikeTaxi,
@@ -64,7 +67,12 @@ class CategoryGatewayService {
   // ── Load Category Data (Cache-First Strategy) ───────────────
   Future<List<Map<String, dynamic>>> loadCategoryData(Category category) async {
     try {
-      final categoryKey = _getCategoryFilter(category);
+      final currentCity =
+          (await CityService.getCurrentCity()).trim().toLowerCase();
+      // A category cache must never be shared between cities. Without the
+      // city suffix, switching from Erode to another city could show the
+      // previous city's seller cards until the cache expired.
+      final categoryKey = '${_getCategoryFilter(category)}_$currentCity';
 
       // STEP 1: Check cache first
       final cachedSellers = _cache.getSellers(categoryKey);
@@ -89,12 +97,16 @@ class CategoryGatewayService {
       // error — exactly the reported "seller creates hotel, customer
       // can't see/order from it" symptom. Removed orderBy and sort
       // client-side instead (capped at 50 results, cheap to sort).
-      final snapshot = await _firestore
+      Query<Map<String, dynamic>> sellerQuery = _firestore
           .collection(_getCategoryCollection(category))
           .where('category', isEqualTo: _getCategoryFilter(category))
-          .where('status', isEqualTo: 'active')
+          .where('status', isEqualTo: 'active');
+      if (currentCity != kDefaultCity) {
+        sellerQuery = sellerQuery.where('city', isEqualTo: currentCity);
+      }
+      final snapshot = await sellerQuery
           .limit(50)
-          .get();
+          .trackedGet(screen: 'category_gateway', action: 'seller_list');
 
       final sellers = snapshot.docs
           .map(
@@ -103,8 +115,17 @@ class CategoryGatewayService {
               ...doc.data(),
             },
           )
+          // Legacy seller docs have no city field; they are Erode records
+          // by contract. Keep them visible only in Erode while ensuring a
+          // selected city never receives another city's sellers.
+          .where((seller) =>
+              ((seller['city'] as String?) ?? kDefaultCity)
+                  .trim()
+                  .toLowerCase() ==
+              currentCity)
           .toList()
-        ..sort((a, b) => ((b['rating'] as num?) ?? 0).compareTo((a['rating'] as num?) ?? 0));
+        ..sort((a, b) =>
+            ((b['rating'] as num?) ?? 0).compareTo((a['rating'] as num?) ?? 0));
 
       // STEP 3: Update cache
       //
@@ -159,7 +180,8 @@ class CategoryGatewayService {
     if (v is DocumentReference) return v.path;
     if (v is Map) {
       return v.map<String, dynamic>(
-          (k, val) => MapEntry(k.toString(), _hiveSafeValue(val)),);
+        (k, val) => MapEntry(k.toString(), _hiveSafeValue(val)),
+      );
     }
     if (v is List) return v.map(_hiveSafeValue).toList();
     return v;
@@ -169,8 +191,11 @@ class CategoryGatewayService {
     List<Map<String, dynamic>> rows,
   ) =>
       rows
-          .map((r) => Map<String, dynamic>.from(
-              _hiveSafeValue(r) as Map<String, dynamic>,),)
+          .map(
+            (r) => Map<String, dynamic>.from(
+              _hiveSafeValue(r) as Map<String, dynamic>,
+            ),
+          )
           .toList();
 
   Future<List<Map<String, dynamic>>> loadSellerProducts(
@@ -178,7 +203,10 @@ class CategoryGatewayService {
     Category category,
   ) async {
     try {
-      final cachedProducts = _cache.getProducts(sellerId);
+      final currentCity =
+          (await CityService.getCurrentCity()).trim().toLowerCase();
+      final productCacheKey = '${sellerId}_$currentCity';
+      final cachedProducts = _cache.getProducts(productCacheKey);
       if (cachedProducts != null && cachedProducts.isNotEmpty) {
         return cachedProducts;
       }
@@ -207,7 +235,7 @@ class CategoryGatewayService {
           .collection('menu_items')
           .where('isAvailable', isEqualTo: true)
           .limit(100)
-          .get();
+          .trackedGet(screen: 'category_gateway', action: 'seller_menu');
 
       final products = snapshot.docs
           .map(
@@ -217,7 +245,8 @@ class CategoryGatewayService {
             },
           )
           .toList()
-        ..sort((a, b) => ((a['name'] as String?) ?? '').compareTo((b['name'] as String?) ?? ''));
+        ..sort((a, b) => ((a['name'] as String?) ?? '')
+            .compareTo((b['name'] as String?) ?? ''));
 
       // ================================================================
       // ROOT CAUSE FIX (Aug 17 2026) — "Failed to load products"
@@ -249,7 +278,7 @@ class CategoryGatewayService {
       //      correct at this point; failing to remember them is a
       //      performance loss, not a functional one.
       try {
-        await _cache.cacheProducts(sellerId, _hiveSafe(products));
+        await _cache.cacheProducts(productCacheKey, _hiveSafe(products));
       } catch (e) {
         debugPrint('[CategoryGateway] product cache write skipped: $e');
       }
@@ -278,8 +307,10 @@ class CategoryGatewayService {
         return cachedSettings;
       }
 
-      final doc =
-          await _firestore.collection('platformSettings').doc('global').get();
+      final doc = await _firestore
+          .collection('platformSettings')
+          .doc('global')
+          .trackedGet(screen: 'category_gateway', action: 'platform_settings');
 
       if (!doc.exists) {
         return _getDefaultSettings();
@@ -317,7 +348,10 @@ class CategoryGatewayService {
         return cachedFares;
       }
 
-      final doc = await _firestore.collection('settings').doc('ride_fares').get();
+      final doc = await _firestore
+          .collection('settings')
+          .doc('ride_fares')
+          .trackedGet(screen: 'category_gateway', action: 'ride_fares');
 
       if (!doc.exists) {
         return _getDefaultRideFares();
@@ -348,7 +382,7 @@ class CategoryGatewayService {
           .where('isActive', isEqualTo: true)
           .orderBy('createdAt', descending: true)
           .limit(10)
-          .get();
+          .trackedGet(screen: 'category_gateway', action: 'local_ads');
 
       final ads = snapshot.docs
           .map(
@@ -369,8 +403,11 @@ class CategoryGatewayService {
 
   // ── Force Refresh (Clear Cache + Fetch Fresh) ───────────────
   Future<List<Map<String, dynamic>>> forceRefreshCategory(
-      Category category,) async {
-    final categoryKey = _getCategoryFilter(category);
+    Category category,
+  ) async {
+    final currentCity =
+        (await CityService.getCurrentCity()).trim().toLowerCase();
+    final categoryKey = '${_getCategoryFilter(category)}_$currentCity';
     await _cache.clearSellersCache(categoryKey);
     return loadCategoryData(category);
   }
@@ -379,7 +416,9 @@ class CategoryGatewayService {
     String sellerId,
     Category category,
   ) async {
-    await _cache.clearProductsCache(sellerId);
+    final currentCity =
+        (await CityService.getCurrentCity()).trim().toLowerCase();
+    await _cache.clearProductsCache('${sellerId}_$currentCity');
     return loadSellerProducts(sellerId, category);
   }
 

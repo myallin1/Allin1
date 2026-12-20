@@ -10,6 +10,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../models/credential.dart';
 import '../models/credential_category.dart';
+import '../services/theme_context_extensions.dart';
 import 'credential_detail_screen.dart';
 
 const Color kSurface = Color(0xFF0D0D18);
@@ -193,12 +194,12 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: kSurface,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: kSurface,
+        backgroundColor: context.colors.surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: kText),
+          icon: Icon(Icons.arrow_back_ios_new, color: context.colors.appBarForeground),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -206,19 +207,19 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           style: GoogleFonts.outfit(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: kText,
+            color: context.colors.appBarForeground,
           ),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add, color: kGold),
+            icon: Icon(Icons.add, color: context.colors.accent),
             onPressed: _navigateToDetail,
           ),
         ],
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: kPurple),
+          ? Center(
+              child: CircularProgressIndicator(color: context.colors.accent),
             )
           : Column(
               children: [
@@ -235,20 +236,20 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: TextField(
         controller: _searchController,
-        style: GoogleFonts.outfit(color: kText),
+        style: GoogleFonts.outfit(color: context.colors.text),
         decoration: InputDecoration(
           hintText: 'Search credentials...',
-          hintStyle: GoogleFonts.outfit(color: kMuted),
-          prefixIcon: const Icon(Icons.search, color: kMuted),
+          hintStyle: GoogleFonts.outfit(color: context.colors.mutedText),
+          prefixIcon: Icon(Icons.search, color: context.colors.mutedText),
           filled: true,
-          fillColor: kCard2,
+          fillColor: context.colors.surface,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide.none,
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: kPurple),
+            borderSide: BorderSide(color: context.colors.accent),
           ),
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -287,7 +288,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     Color? color,
   }) {
     final isSelected = _selectedCategoryId == id;
-    final chipColor = color ?? kPurple;
+    final chipColor = color ?? context.colors.accent;
 
     return Padding(
       padding: const EdgeInsets.only(right: 8),
@@ -296,20 +297,20 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         label: Text(
           label,
           style: GoogleFonts.outfit(
-            color: isSelected ? Colors.white : kMuted,
+            color: isSelected ? Colors.white : context.colors.mutedText,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
           ),
         ),
         avatar: Icon(
           icon,
           size: 18,
-          color: isSelected ? Colors.white : kMuted,
+          color: isSelected ? Colors.white : context.colors.mutedText,
         ),
-        backgroundColor: kCard2,
+        backgroundColor: context.colors.surface,
         selectedColor: chipColor,
         checkmarkColor: Colors.white,
         side: BorderSide(
-          color: isSelected ? chipColor : kBorder,
+          color: isSelected ? chipColor : context.colors.border,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
@@ -329,11 +330,11 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       child: ActionChip(
         label: Text(
           'Add',
-          style: GoogleFonts.outfit(color: kGold),
+          style: GoogleFonts.outfit(color: context.colors.accent),
         ),
-        avatar: const Icon(Icons.add, size: 18, color: kGold),
-        backgroundColor: kCard2,
-        side: const BorderSide(color: kGold),
+        avatar: Icon(Icons.add, size: 18, color: context.colors.accent),
+        backgroundColor: context.colors.surface,
+        side: BorderSide(color: context.colors.accent),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
@@ -361,10 +362,10 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: kCard2,
+          backgroundColor: context.colors.surface,
           title: Text(
             'Add Category',
-            style: GoogleFonts.outfit(color: kText),
+            style: GoogleFonts.outfit(color: context.colors.text),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -373,12 +374,12 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
               children: [
                 TextField(
                   controller: nameController,
-                  style: GoogleFonts.outfit(color: kText),
+                  style: GoogleFonts.outfit(color: context.colors.text),
                   decoration: InputDecoration(
                     labelText: 'Category Name',
-                    labelStyle: GoogleFonts.outfit(color: kMuted),
+                    labelStyle: GoogleFonts.outfit(color: context.colors.mutedText),
                     filled: true,
-                    fillColor: kCard,
+                    fillColor: context.colors.surface,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide.none,
@@ -388,7 +389,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                 const SizedBox(height: 16),
                 Text(
                   'Color',
-                  style: GoogleFonts.outfit(color: kMuted, fontSize: 12),
+                  style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -405,7 +406,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                               color: _parseColor(c),
                               shape: BoxShape.circle,
                               border: selectedColor == c
-                                  ? Border.all(color: kText, width: 2)
+                                  ? Border.all(color: context.colors.text, width: 2)
                                   : null,
                             ),
                           ),
@@ -419,7 +420,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text('Cancel', style: GoogleFonts.outfit(color: kMuted)),
+              child: Text('Cancel', style: GoogleFonts.outfit(color: context.colors.mutedText)),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -436,7 +437,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: kPurple,
+                backgroundColor: context.colors.accent,
               ),
               child:
                   Text('Add', style: GoogleFonts.outfit(color: Colors.white)),
@@ -513,7 +514,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
 
     return RefreshIndicator(
       onRefresh: _refresh,
-      color: kPurple,
+      color: context.colors.accent,
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: filtered.length,
@@ -531,9 +532,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: kCard2,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: kBorder),
+        border: Border.all(color: context.colors.border),
       ),
       child: Material(
         color: Colors.transparent,
@@ -571,7 +572,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                             child: Text(
                               credential.title,
                               style: GoogleFonts.outfit(
-                                color: kText,
+                                color: context.colors.text,
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -580,7 +581,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                             ),
                           ),
                           if (credential.isFavorite)
-                            const Icon(Icons.star, color: kGold, size: 18),
+                            Icon(Icons.star, color: context.colors.accent, size: 18),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -612,7 +613,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                           Text(
                             _formatDate(credential.updatedAt),
                             style: GoogleFonts.outfit(
-                              color: kMuted,
+                              color: context.colors.mutedText,
                               fontSize: 12,
                             ),
                           ),
@@ -621,7 +622,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: kMuted),
+                Icon(Icons.chevron_right, color: context.colors.mutedText),
               ],
             ),
           ),
@@ -641,14 +642,14 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
             _searchController.text.isNotEmpty || _selectedCategoryId != null
                 ? 'No credentials found'
                 : 'No credentials yet',
-            style: GoogleFonts.outfit(color: kText, fontSize: 20),
+            style: GoogleFonts.outfit(color: context.colors.text, fontSize: 20),
           ),
           const SizedBox(height: 8),
           Text(
             _searchController.text.isNotEmpty || _selectedCategoryId != null
                 ? 'Try adjusting your filters'
                 : 'Add your first credential to get started',
-            style: GoogleFonts.outfit(color: kMuted),
+            style: GoogleFonts.outfit(color: context.colors.mutedText),
           ),
           const SizedBox(height: 24),
           ElevatedButton.icon(
@@ -659,7 +660,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
               style: GoogleFonts.outfit(fontWeight: FontWeight.w600),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: kPurple,
+              backgroundColor: context.colors.accent,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               shape: RoundedRectangleBorder(

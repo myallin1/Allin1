@@ -3,30 +3,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const Color kBg = Color(0xFF08080F);
-const Color kSurface = Color(0xFF0D0D18);
-const Color kCard = Color(0xFF141420);
-const Color kCard2 = Color(0xFF1A1A28);
 const Color kPurple = Color(0xFF7B6FE0);
 const Color kOrange = Color(0xFFE07C6F);
 const Color kGreen = Color(0xFF3DBA6F);
 const Color kGold = Color(0xFFF5C542);
-const Color kText = Color(0xFFEEEEF5);
-const Color kMuted = Color(0xFF7777A0);
-const Color kBorder = Color(0x267B6FE0);
 
 class SellerScreen extends StatelessWidget {
   const SellerScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: kBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: kSurface,
+        backgroundColor: theme.colorScheme.surface,
         title: Text(
           'Seller Dashboard',
-          style: GoogleFonts.outfit(color: kText),
+          style: GoogleFonts.outfit(color: theme.colorScheme.onSurface),
         ),
       ),
       body: SingleChildScrollView(
@@ -51,12 +45,16 @@ class SellerScreen extends StatelessWidget {
 class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: kCard2,
+        color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: kBorder),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,7 +62,7 @@ class _Hero extends StatelessWidget {
           Text(
             'Seller command center',
             style: GoogleFonts.outfit(
-              color: kText,
+              color: text,
               fontSize: 24,
               fontWeight: FontWeight.w700,
             ),
@@ -72,7 +70,7 @@ class _Hero extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Manage catalog, pricing, offers, orders, delivery, and support with a single operating view.',
-            style: GoogleFonts.outfit(color: kMuted, fontSize: 13),
+            style: GoogleFonts.outfit(color: muted, fontSize: 13),
           ),
           const SizedBox(height: 14),
           const Wrap(
@@ -143,13 +141,16 @@ class _KpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.color ??
+        theme.colorScheme.onSurface.withValues(alpha: 0.7);
     return Container(
       width: 180,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: kCard,
+        color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: kBorder),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -162,7 +163,7 @@ class _KpiCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(label, style: GoogleFonts.outfit(color: kMuted, fontSize: 11)),
+          Text(label, style: GoogleFonts.outfit(color: muted, fontSize: 11)),
         ],
       ),
     );
@@ -179,6 +180,8 @@ class _KpiCard extends StatelessWidget {
 class _FeatureList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
     final items = [
       'Multi‑category catalog and stock management',
       'Promotions, coupons, and featured listings',
@@ -192,7 +195,7 @@ class _FeatureList extends StatelessWidget {
         Text(
           'Seller Features',
           style: GoogleFonts.outfit(
-            color: kText,
+            color: text,
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
@@ -203,9 +206,9 @@ class _FeatureList extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: kCard,
+              color: theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: kBorder),
+              border: Border.all(color: theme.dividerColor),
             ),
             child: Row(
               children: [
@@ -214,7 +217,7 @@ class _FeatureList extends StatelessWidget {
                 Expanded(
                   child: Text(
                     i,
-                    style: GoogleFonts.outfit(color: kText, fontSize: 12),
+                    style: GoogleFonts.outfit(color: text, fontSize: 12),
                   ),
                 ),
               ],
@@ -229,12 +232,14 @@ class _FeatureList extends StatelessWidget {
 class _CTA extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: kCard2,
+        color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: kBorder),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Row(
         children: [
@@ -243,14 +248,14 @@ class _CTA extends StatelessWidget {
           Expanded(
             child: Text(
               'Quick actions',
-              style: GoogleFonts.outfit(color: kText, fontSize: 13),
+              style: GoogleFonts.outfit(color: text, fontSize: 13),
             ),
           ),
           OutlinedButton(
             onPressed: () {},
             style: OutlinedButton.styleFrom(
-              foregroundColor: kText,
-              side: const BorderSide(color: kBorder),
+              foregroundColor: text,
+              side: BorderSide(color: theme.dividerColor),
             ),
             child: const Text('Manage Catalog'),
           ),

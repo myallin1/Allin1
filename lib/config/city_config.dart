@@ -35,10 +35,30 @@ const List<CityOption> kSupportedCities = [
 ];
 
 String cityLabelFor(String slug) {
+  final normalized = slug.trim().toLowerCase();
   for (final c in kSupportedCities) {
-    if (c.slug == slug) return c.label;
+    if (c.slug == normalized) return c.label;
   }
-  return slug.isEmpty ? cityLabelFor(kDefaultCity) : slug;
+  return normalized.isEmpty ? cityLabelFor(kDefaultCity) : slug;
+}
+
+/// Converts a stored/display city value to the one canonical Firestore slug.
+/// Keeping this in one place prevents `Erode`, `erode` and geocoder variants
+/// from becoming three different data partitions.
+String? citySlugFromName(String? raw) {
+  final normalized = raw?.trim().toLowerCase() ?? '';
+  if (normalized.isEmpty) return null;
+  final words = normalized.split(RegExp('[^a-z]+'));
+  for (final city in kSupportedCities) {
+    if (words.contains(city.slug) || normalized == city.label.toLowerCase()) {
+      return city.slug;
+    }
+  }
+  // Common geocoder spellings which do not contain the product-facing slug.
+  if (words.contains('tiruchirappalli') || words.contains('trichy')) {
+    return 'tiruchy';
+  }
+  return null;
 }
 
 (double lat, double lng) cityCenterCoordinates(String slug) {

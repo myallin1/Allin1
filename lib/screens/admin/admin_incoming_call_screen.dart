@@ -24,9 +24,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/chitti/chitti_accessibility_bridge.dart';
 import 'admin_in_call_screen.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _purple = Color(0xFFB21FFF);
 const Color _green = Color(0xFF4ADE80);
 const Color _red = Color(0xFFE05555);
@@ -37,7 +34,8 @@ class AdminIncomingCallScreen extends StatefulWidget {
   final String number;
 
   @override
-  State<AdminIncomingCallScreen> createState() => _AdminIncomingCallScreenState();
+  State<AdminIncomingCallScreen> createState() =>
+      _AdminIncomingCallScreenState();
 }
 
 class _AdminIncomingCallScreenState extends State<AdminIncomingCallScreen> {
@@ -48,6 +46,7 @@ class _AdminIncomingCallScreenState extends State<AdminIncomingCallScreen> {
   @override
   void initState() {
     super.initState();
+    _checkState();
     _poll = Timer.periodic(const Duration(seconds: 1), (_) => _checkState());
   }
 
@@ -57,22 +56,36 @@ class _AdminIncomingCallScreenState extends State<AdminIncomingCallScreen> {
     super.dispose();
   }
 
+  void _closeScreen() {
+    if (!mounted) return;
+    _poll?.cancel();
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    }
+  }
+
   Future<void> _checkState() async {
     if (_resolved) return;
     final info = await ChittiAccessibilityBridge.instance.getActiveCallInfo();
     if (!mounted) return;
-    if (info == null) {
-      // Caller hung up, or the call otherwise vanished before anyone
-      // here answered it — nothing left to show.
+    final state = info?['state'] as String?;
+    if (info == null || state == 'ended') {
+      // Caller hung up, or the call otherwise ended before anyone
+      // here answered it — close immediately (pop(), not maybePop(),
+      // because PopScope(canPop: false) blocks maybePop()).
       _resolved = true;
-      Navigator.of(context).maybePop();
+      _closeScreen();
       return;
     }
-    final state = info['state'] as String?;
     if (state == 'active') {
       _resolved = true;
+      _poll?.cancel();
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const AdminInCallScreen()),
+        MaterialPageRoute<void>(
+          builder: (_) => const AdminInCallScreen(),
+          settings: const RouteSettings(name: '/admin-in-call'),
+        ),
       );
     }
   }
@@ -104,46 +117,53 @@ class _AdminIncomingCallScreenState extends State<AdminIncomingCallScreen> {
     setState(() => _busy = true);
     _resolved = true;
     await ChittiAccessibilityBridge.instance.declineIncomingCall();
-    if (mounted) Navigator.of(context).maybePop();
+    _closeScreen();
   }
 
   @override
   Widget build(BuildContext context) {
     final number = widget.number.trim();
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     return PopScope(
       // A ringing call shouldn't be dismissible by accident — the
       // admin has to make an actual Answer/Decline choice (or the
       // auto-answer timer will make it for them).
       canPop: false,
       child: Scaffold(
-        backgroundColor: _bg,
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: SafeArea(
           child: Column(
             children: [
               const Spacer(flex: 2),
               Container(
-                width: 100, height: 100,
+                width: 100,
+                height: 100,
                 decoration: BoxDecoration(
                   color: _purple.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
-                  border: Border.all(color: _purple.withValues(alpha: 0.4), width: 2),
+                  border: Border.all(
+                      color: _purple.withValues(alpha: 0.4), width: 2),
                 ),
                 child: const Icon(Icons.call_rounded, color: _purple, size: 50),
               ),
               const SizedBox(height: 22),
               Text(
                 number.isEmpty ? 'Unknown caller' : number,
-                style: GoogleFonts.outfit(color: _text, fontSize: 24, fontWeight: FontWeight.w700),
+                style: GoogleFonts.outfit(
+                    color: text, fontSize: 24, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               Text(
                 "Incoming call — Chitti will answer automatically if you don't",
                 textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(color: _muted, fontSize: 13),
+                style: GoogleFonts.outfit(color: muted, fontSize: 13),
               ),
               const Spacer(flex: 3),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 30),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 36, vertical: 30),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
@@ -185,6 +205,7 @@ class _CallActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).colorScheme.onSurface;
     return Column(
       children: [
         Material(
@@ -200,7 +221,9 @@ class _CallActionButton extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(label, style: GoogleFonts.outfit(color: _text, fontSize: 12.5, fontWeight: FontWeight.w600)),
+        Text(label,
+            style: GoogleFonts.outfit(
+                color: text, fontSize: 12.5, fontWeight: FontWeight.w600)),
       ],
     );
   }

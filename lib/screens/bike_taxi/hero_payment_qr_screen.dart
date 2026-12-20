@@ -27,12 +27,7 @@ class HeroPaymentQrScreen extends StatefulWidget {
 }
 
 class _HeroPaymentQrScreenState extends State<HeroPaymentQrScreen> {
-  static const Color _bg = Color(0xFFFFFBFE);
-  static const Color _surface = Colors.white;
   static const Color _pink = Color(0xFFFF4FA3);
-  static const Color _text = Color(0xFF3D1230);
-  static const Color _muted = Color(0xFF8F5A78);
-  static const Color _border = Color(0xFFF0D6E4);
 
   Uint8List? _qrBytes;
   bool _loading = true;
@@ -102,18 +97,22 @@ class _HeroPaymentQrScreenState extends State<HeroPaymentQrScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
+    final surface = theme.colorScheme.surface;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: _text),
+          icon: Icon(Icons.arrow_back_ios_new, color: text),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Payment QR',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600),
+          style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w600),
         ),
       ),
       body: SafeArea(
@@ -131,16 +130,16 @@ class _HeroPaymentQrScreenState extends State<HeroPaymentQrScreen> {
                       'This is the QR customers scan when they pay you '
                       'directly after a ride/task. Saved on this device '
                       'only — never uploaded anywhere.',
-                      style: GoogleFonts.outfit(color: _muted, fontSize: 12.5, height: 1.5),
+                      style: GoogleFonts.outfit(color: muted, fontSize: 12.5, height: 1.5),
                     ),
                     const SizedBox(height: 20),
                     Center(
                       child: Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: _surface,
+                          color: surface,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: _border),
+                          border: Border.all(color: theme.dividerColor),
                         ),
                         child: _qrBytes != null
                             ? ClipRRect(
@@ -159,11 +158,11 @@ class _HeroPaymentQrScreenState extends State<HeroPaymentQrScreen> {
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.qr_code_2_rounded, color: _muted, size: 48),
+                                    Icon(Icons.qr_code_2_rounded, color: muted, size: 48),
                                     const SizedBox(height: 12),
                                     Text(
                                       'No QR uploaded yet',
-                                      style: GoogleFonts.outfit(color: _muted, fontSize: 13),
+                                      style: GoogleFonts.outfit(color: muted, fontSize: 13),
                                     ),
                                   ],
                                 ),
@@ -200,7 +199,7 @@ class _HeroPaymentQrScreenState extends State<HeroPaymentQrScreen> {
                           icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 18),
                           label: const Text('Remove QR', style: TextStyle(color: Colors.red)),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: _border),
+                            side: BorderSide(color: theme.dividerColor),
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),

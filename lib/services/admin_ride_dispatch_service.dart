@@ -12,6 +12,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 
+import '../config/city_config.dart';
+import 'city_service.dart';
+
 class AdminRideDispatchService {
   AdminRideDispatchService._();
 
@@ -25,11 +28,6 @@ class AdminRideDispatchService {
   // coordinates" comment at the top of admin_hero_dispatch_screen.dart)
   // — addresses are free-text only, so lat/lng here are placeholders,
   // not a regression introduced by this change.
-  static const double _fallbackPickupLat = 11.3410;
-  static const double _fallbackPickupLng = 77.7172;
-  static const double _fallbackDropLat = 11.3520;
-  static const double _fallbackDropLng = 77.7280;
-
   /// Looks up an existing `users` doc by phone number; creates a
   /// minimal one if none exists. Field set mirrors the required fields
   /// auth_service.dart's own `users` writes always include (phone,
@@ -99,6 +97,13 @@ class AdminRideDispatchService {
     required String heroName,
     required String heroPhone,
   }) async {
+    final city = await CityService.getCurrentCity();
+    final center =
+        cityCenterCoordinates(citySlugFromName(city) ?? kDefaultCity);
+    final fallbackPickupLat = center.$1;
+    final fallbackPickupLng = center.$2;
+    final fallbackDropLat = center.$1 + 0.011;
+    final fallbackDropLng = center.$2 + 0.011;
     final adminUid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final customerId = await _getOrCreateCustomerId(
       phone: customerPhone,
@@ -125,10 +130,10 @@ class AdminRideDispatchService {
       'firestoreDocId': rideRef.id,
       'pickupAddress': pickupAddress,
       'dropAddress': dropAddress,
-      'pickupLat': _fallbackPickupLat,
-      'pickupLng': _fallbackPickupLng,
-      'dropLat': _fallbackDropLat,
-      'dropLng': _fallbackDropLng,
+      'pickupLat': fallbackPickupLat,
+      'pickupLng': fallbackPickupLng,
+      'dropLat': fallbackDropLat,
+      'dropLng': fallbackDropLng,
       'distanceKm': 0,
       'estimatedFare': 0,
       'tipAmount': 0,
@@ -154,10 +159,10 @@ class AdminRideDispatchService {
       'firestoreDocId': rideRef.id,
       'pickupAddress': pickupAddress,
       'dropAddress': dropAddress,
-      'pickupLat': _fallbackPickupLat,
-      'pickupLng': _fallbackPickupLng,
-      'dropLat': _fallbackDropLat,
-      'dropLng': _fallbackDropLng,
+      'pickupLat': fallbackPickupLat,
+      'pickupLng': fallbackPickupLng,
+      'dropLat': fallbackDropLat,
+      'dropLng': fallbackDropLng,
       'distanceKm': 0,
       'estimatedFare': 0,
       'tipAmount': 0,
@@ -167,8 +172,7 @@ class AdminRideDispatchService {
       // by the admin, not competing in a sequential broadcast queue,
       // so there's no reason to use the tight ~10s per-hero window
       // ride_search_screen.dart uses while cycling through candidates.
-      'pingExpiresAt':
-          DateTime.now().toUtc().millisecondsSinceEpoch + 120000,
+      'pingExpiresAt': DateTime.now().toUtc().millisecondsSinceEpoch + 120000,
       'status': 'pinging',
     });
   }

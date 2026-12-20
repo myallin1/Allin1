@@ -27,6 +27,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../services/chitti/chitti_dev_monitor_service.dart';
 import '../../services/chitti/chitti_dev_task_service.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/admin_apk_download_progress_sheet.dart';
 import 'admin_app_error_log_screen.dart';
 import 'admin_app_versions_screen.dart';
@@ -53,6 +54,7 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
   DevMonitorSnapshot? _snapshot;
   bool _loading = true;
   bool _promoting = false;
+  Timer? _monitorRefresh;
 
   // NEW (Sep 10 2026 — Nizam: "admin app kullaye 4 appum updated
   // version display agumanu paathuko"). The main release card above
@@ -66,6 +68,26 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
   void initState() {
     super.initState();
     _load();
+    _startRefresh();
+  }
+
+  Future<void> _startRefresh() async {
+    final hasToken = await ChittiDevTaskService.hasToken();
+    if (!mounted) return;
+    // Anonymous GitHub API calls have a small shared hourly allowance.
+    // The screen makes several requests per load, so poll less often.
+    _monitorRefresh = Timer.periodic(
+      Duration(minutes: hasToken ? 1 : 5),
+      (_) {
+        if (mounted && !_loading) _load();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _monitorRefresh?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -87,9 +109,10 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: _card,
-        title: Text('Release to customers?',
-            style:
-                GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700),),
+        title: Text(
+          'Release to customers?',
+          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700),
+        ),
         content: Text(
           'This publishes "${release.name}" to every customer/hero/seller '
           'phone as the next auto-update. Only do this after you have '
@@ -104,7 +127,9 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(
-                backgroundColor: _purple, foregroundColor: Colors.white,),
+              backgroundColor: _purple,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Release now'),
           ),
         ],
@@ -164,15 +189,18 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
   Widget build(BuildContext context) {
     final snap = _snapshot;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.surface,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text(
           'Development Monitor',
           style: GoogleFonts.outfit(
-              color: _text, fontWeight: FontWeight.w700, fontSize: 16,),
+            color: context.colors.appBarForeground,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+          ),
         ),
         actions: [
           // NEW (Sep 2026 — CTO review of PR #61): "App Versions &
@@ -233,33 +261,53 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
                 children: [
                   if (snap != null && snap.hasError) _errorCard(snap.error!),
                   _sectionHeader(
-                      '1 · LATEST BUILD YOU CAN TEST', Icons.android_rounded,),
+                    '1 · LATEST BUILD YOU CAN TEST',
+                    Icons.android_rounded,
+                  ),
                   _releaseCard(snap?.latestRelease),
                   const SizedBox(height: 18),
-                  _sectionHeader('1B · CUSTOMER / HERO / SELLER BUILDS',
-                      Icons.apps_rounded,),
+                  _sectionHeader(
+                    '1B · CUSTOMER / HERO / SELLER BUILDS',
+                    Icons.apps_rounded,
+                  ),
                   _otherFlavorsCard(),
                   const SizedBox(height: 18),
-                  _sectionHeader('2 · BUILDS RUNNING / RECENT',
-                       Icons.build_circle_outlined,),
+                  _sectionHeader(
+                    '2 · BUILDS RUNNING / RECENT',
+                    Icons.build_circle_outlined,
+                  ),
                   if (snap == null || snap.runs.isEmpty)
                     _emptyCard('No workflow runs found yet.')
                   else
                     ...snap.runs.map(_runTile),
                   const SizedBox(height: 18),
-                  _sectionHeader('3 · DEV TASKS (Chitti → Claude)',
-                      Icons.task_alt_rounded,),
+                  _sectionHeader(
+                    '3 · DEV TASKS (Chitti → agents)',
+                    Icons.task_alt_rounded,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Chitti tracks up to 5 recent Codex tasks here. '
+                      'Tap a task for its plan and approval; open its PR below when ready.',
+                      style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),
+                    ),
+                  ),
                   if (snap == null || snap.issues.isEmpty)
                     _emptyCard('No dev tasks opened yet.')
                   else
                     ...snap.issues.map(_issueTile),
                   const SizedBox(height: 18),
                   _sectionHeader(
-                      '4 · REPO CONFIGURATION', Icons.rocket_launch_rounded,),
+                    '4 · REPO CONFIGURATION',
+                    Icons.rocket_launch_rounded,
+                  ),
                   const _GithubRepoConfigCard(),
                   const SizedBox(height: 18),
                   _sectionHeader(
-                      '5 · IN-APP ERROR LOGS & DIAGNOSTICS', Icons.bug_report_rounded,),
+                    '5 · IN-APP ERROR LOGS & DIAGNOSTICS',
+                    Icons.bug_report_rounded,
+                  ),
                   _errorLogPreviewCard(),
                   const SizedBox(height: 30),
                 ],
@@ -381,7 +429,8 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
           Text(
             'Captures unhandled exceptions and crashes day-by-day. '
             'Chitti reads them on-device and can propose automated GitHub PR fixes.',
-            style: GoogleFonts.outfit(color: _muted, fontSize: 12, height: 1.35),
+            style:
+                GoogleFonts.outfit(color: _muted, fontSize: 12, height: 1.35),
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -426,7 +475,8 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
     final build = _testBuild;
     if (build == null || build.apkUrls.isEmpty) {
       return _emptyCard(
-          'No test build published yet, or GitHub token/repo not configured.',);
+        'No test build published yet, or GitHub token/repo not configured.',
+      );
     }
     const labels = {
       'customer': 'Customer',
@@ -466,9 +516,10 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
                     child: Text(
                       entry.value,
                       style: GoogleFonts.outfit(
-                          color: _text,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,),
+                        color: _text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   TextButton.icon(
@@ -510,7 +561,10 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
                 child: Text(
                   release.name,
                   style: GoogleFonts.outfit(
-                      color: _text, fontSize: 14, fontWeight: FontWeight.w700,),
+                    color: _text,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -536,7 +590,8 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
                   foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -585,18 +640,21 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.black,),
+                          strokeWidth: 2,
+                          color: Colors.black,
+                        ),
                       )
                     : const Icon(Icons.rocket_launch_rounded, size: 18),
-                label: Text(_promoting
-                    ? 'Releasing…'
-                    : 'Approve & Release to Customers',),
+                label: Text(
+                  _promoting ? 'Releasing…' : 'Approve & Release to Customers',
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _purple,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -651,47 +709,83 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
       leading: Icon(icon, color: color, size: 17),
       title: run.name,
       subtitleWidgets: [
-        Text(label,
-            style: GoogleFonts.outfit(
-                color: color, fontSize: 11, fontWeight: FontWeight.w700,),),
+        Text(
+          label,
+          style: GoogleFonts.outfit(
+            color: color,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         if (run.branch.isNotEmpty)
-          Text('  ·  ${run.branch}',
-              style: GoogleFonts.outfit(color: _muted, fontSize: 11),),
+          Text(
+            '  ·  ${run.branch}',
+            style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+          ),
         if (run.updatedAt != null)
-          Text('  ·  ${_ago(run.updatedAt!)}',
-              style: GoogleFonts.outfit(color: _muted, fontSize: 11),),
+          Text(
+            '  ·  ${_ago(run.updatedAt!)}',
+            style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+          ),
       ],
     );
   }
 
   Widget _issueTile(DevTaskIssue issue) {
     final isOpen = issue.state == 'open';
-    return _rowCard(
-      onTap: () => _openInApp(
-        context,
-        issue.url,
-        title: '#${issue.number} ${issue.title}',
-      ),
-      leading: Icon(
-        isOpen
-            ? Icons.radio_button_unchecked_rounded
-            : Icons.check_circle_outline_rounded,
-        color: isOpen ? _amber : _green,
-        size: 17,
-      ),
-      title: '#${issue.number}  ${issue.title}',
-      subtitleWidgets: [
-        Text(
-          isOpen ? 'Open' : 'Done',
-          style: GoogleFonts.outfit(
-            color: isOpen ? _amber : _green,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
+    final isCodex = issue.codexStage != null;
+    final stage = issue.codexStage;
+    final stageColor = stage == 'Failed'
+        ? _red
+        : stage == 'PR ready'
+            ? _green
+            : _amber;
+    return Column(
+      children: [
+        _rowCard(
+          onTap: () => _openInApp(
+            context,
+            issue.url,
+            title: '#${issue.number} ${issue.title}',
           ),
+          leading: Icon(
+            isOpen
+                ? Icons.radio_button_unchecked_rounded
+                : Icons.check_circle_outline_rounded,
+            color: isOpen ? _amber : _green,
+            size: 17,
+          ),
+          title: '#${issue.number}  ${issue.title}',
+          subtitleWidgets: [
+            Text(
+              isCodex ? 'Codex · $stage' : (isOpen ? 'Open' : 'Done'),
+              style: GoogleFonts.outfit(
+                color: isCodex ? stageColor : (isOpen ? _amber : _green),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (issue.updatedAt != null)
+              Text(
+                '  ·  ${_ago(issue.updatedAt!)}',
+                style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+              ),
+          ],
         ),
-        if (issue.updatedAt != null)
-          Text('  ·  ${_ago(issue.updatedAt!)}',
-              style: GoogleFonts.outfit(color: _muted, fontSize: 11),),
+        if (issue.pullRequestUrl != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => _openInApp(
+                context,
+                issue.pullRequestUrl!,
+                title: 'Codex PR for #${issue.number}',
+              ),
+              icon: const Icon(Icons.call_merge_rounded, size: 16),
+              label: const Text('Review draft PR'),
+              style: TextButton.styleFrom(foregroundColor: _green),
+            ),
+          ),
       ],
     );
   }
@@ -728,12 +822,13 @@ class _ChittiDevMonitorScreenState extends State<ChittiDevMonitorScreen> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.outfit(
-                          color: _text,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,),
+                        color: _text,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 3),
-                    Row(children: subtitleWidgets),
+                    Wrap(children: subtitleWidgets),
                   ],
                 ),
               ),
@@ -790,7 +885,9 @@ class _GithubRepoConfigCardState extends State<_GithubRepoConfigCard> {
     final repo = await ChittiDevTaskService.readRepo();
     if (!mounted) return;
     setState(() {
-      _tokenCtrl.text = token ?? '';
+      // Keep the saved credential in secure storage, never in an editable
+      // text controller that may be exposed by screenshots or accessibility.
+      _tokenCtrl.clear();
       _ownerCtrl.text = repo.owner;
       _repoCtrl.text = repo.name;
       _hasToken = (token ?? '').isNotEmpty;
@@ -801,13 +898,19 @@ class _GithubRepoConfigCardState extends State<_GithubRepoConfigCard> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await ChittiDevTaskService.saveToken(_tokenCtrl.text);
+      final replacementToken = _tokenCtrl.text.trim();
+      if (replacementToken.isNotEmpty) {
+        await ChittiDevTaskService.saveToken(replacementToken);
+      }
       await ChittiDevTaskService.saveRepo(
-          owner: _ownerCtrl.text, name: _repoCtrl.text,);
+        owner: _ownerCtrl.text,
+        name: _repoCtrl.text,
+      );
       if (!mounted) return;
       setState(() {
         _editing = false;
-        _hasToken = _tokenCtrl.text.trim().isNotEmpty;
+        _hasToken = _hasToken || replacementToken.isNotEmpty;
+        _tokenCtrl.clear();
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('GitHub automation settings saved.')),
@@ -836,7 +939,8 @@ class _GithubRepoConfigCardState extends State<_GithubRepoConfigCard> {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 20),
         child: Center(
-            child: CircularProgressIndicator(strokeWidth: 2, color: _purple),),
+          child: CircularProgressIndicator(strokeWidth: 2, color: _purple),
+        ),
       );
     }
     return Container(
@@ -861,7 +965,9 @@ class _GithubRepoConfigCardState extends State<_GithubRepoConfigCard> {
           const SizedBox(height: 12),
           if (!_editing) ...[
             _readOnlyRow(
-                'Owner', _ownerCtrl.text.isEmpty ? '—' : _ownerCtrl.text,),
+              'Owner',
+              _ownerCtrl.text.isEmpty ? '—' : _ownerCtrl.text,
+            ),
             _readOnlyRow('Repo', _repoCtrl.text.isEmpty ? '—' : _repoCtrl.text),
             _readOnlyRow('Token', _hasToken ? '•' * 24 : 'Not set'),
             const SizedBox(height: 10),
@@ -891,8 +997,9 @@ class _GithubRepoConfigCardState extends State<_GithubRepoConfigCard> {
                       filled: true,
                       fillColor: _bg,
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,),
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
                 ),
@@ -907,8 +1014,9 @@ class _GithubRepoConfigCardState extends State<_GithubRepoConfigCard> {
                       filled: true,
                       fillColor: _bg,
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,),
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
                 ),
@@ -926,8 +1034,9 @@ class _GithubRepoConfigCardState extends State<_GithubRepoConfigCard> {
                 filled: true,
                 fillColor: _bg,
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,),
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -958,7 +1067,10 @@ class _GithubRepoConfigCardState extends State<_GithubRepoConfigCard> {
                             width: 14,
                             height: 14,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.black,),)
+                              strokeWidth: 2,
+                              color: Colors.black,
+                            ),
+                          )
                         : const Icon(Icons.check_rounded, size: 17),
                     label: const Text('Save'),
                     style: ElevatedButton.styleFrom(
@@ -966,7 +1078,8 @@ class _GithubRepoConfigCardState extends State<_GithubRepoConfigCard> {
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 11),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -985,15 +1098,20 @@ class _GithubRepoConfigCardState extends State<_GithubRepoConfigCard> {
         children: [
           SizedBox(
             width: 56,
-            child: Text(label,
-                style: GoogleFonts.outfit(color: _muted, fontSize: 12),),
+            child: Text(
+              label,
+              style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+            ),
           ),
           Expanded(
             child: Text(
               value,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.outfit(
-                  color: _text, fontSize: 12.5, fontWeight: FontWeight.w600,),
+                color: _text,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

@@ -72,6 +72,7 @@ import '../services/chitti/chitti_local_answer_service.dart';
 import '../services/chitti/chitti_voice_service.dart';
 import '../services/guru_api_service.dart';
 import '../services/localization_service.dart';
+import '../services/theme_context_extensions.dart';
 import '../widgets/ai_bot_avatar.dart';
 
 /// Where the call ended up, for the caller to react to (e.g. show a
@@ -785,7 +786,7 @@ class _ChittiCallScreenState extends State<ChittiCallScreen>
         if (!didPop) _endCall(ChittiCallOutcome.endedByUser);
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0E0E1A),
+        backgroundColor: context.colors.background,
         body: SafeArea(
           child: Column(
             children: [
@@ -799,16 +800,16 @@ class _ChittiCallScreenState extends State<ChittiCallScreen>
                       : 1.0;
                   return Transform.scale(scale: scale, child: child);
                 },
-                child: const AiBotAvatar(
+                child: AiBotAvatar(
                   size: 128,
-                  fallbackColor: Color(0xFFFF4FA3),
+                  fallbackColor: context.colors.accent,
                 ),
               ),
               const SizedBox(height: 22),
               Text(
                 _isHumanAdminConnected ? 'Nizam (NJ Tech Admin)' : 'Chitti',
                 style: GoogleFonts.outfit(
-                  color: Colors.white,
+                  color: context.colors.text,
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                 ),
@@ -819,7 +820,7 @@ class _ChittiCallScreenState extends State<ChittiCallScreen>
                     ? (_languageCode == 'ta' ? 'நிஜாம் சாருடன் லைவில் உள்ளீர்கள்' : 'Live with Admin')
                     : _statusText,
                 style: GoogleFonts.outfit(
-                  color: _isHumanAdminConnected ? const Color(0xFF4ADE80) : Colors.white.withValues(alpha: 0.65),
+                  color: _isHumanAdminConnected ? const Color(0xFF4ADE80) : context.colors.mutedText,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -830,7 +831,7 @@ class _ChittiCallScreenState extends State<ChittiCallScreen>
                 Text(
                   _formatElapsed(_elapsed),
                   style: GoogleFonts.outfit(
-                    color: Colors.white.withValues(alpha: 0.4),
+                    color: context.colors.mutedText,
                     fontSize: 12.5,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -847,7 +848,7 @@ class _ChittiCallScreenState extends State<ChittiCallScreen>
                             'Check your permission settings and try again.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.outfit(
-                      color: Colors.white.withValues(alpha: 0.6),
+                      color: context.colors.mutedText,
                       fontSize: 12.5,
                       height: 1.4,
                     ),
@@ -860,8 +861,8 @@ class _ChittiCallScreenState extends State<ChittiCallScreen>
                   _CallActionButton(
                     icon: _muted ? Icons.mic_off_rounded : Icons.mic_rounded,
                     label: _muted ? 'Unmute' : 'Mute',
-                    background: Colors.white.withValues(alpha: 0.12),
-                    iconColor: Colors.white,
+                    background: context.colors.surface,
+                    iconColor: context.colors.text,
                     onTap: _phase == _CallPhase.failed ? null : _toggleMute,
                   ),
                   const SizedBox(width: 28),
@@ -923,7 +924,7 @@ class _CallActionButton extends StatelessWidget {
         Text(
           label,
           style: GoogleFonts.outfit(
-            color: Colors.white.withValues(alpha: 0.7),
+            color: context.colors.mutedText,
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
           ),

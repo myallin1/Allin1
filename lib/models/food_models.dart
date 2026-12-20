@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../config/city_config.dart';
+
 class SellerModel {
   final String id;
   final String name;
@@ -58,11 +60,21 @@ class SellerModel {
   final String? shopLogoUrl;
   final String? ownerName;
   final String? agreementNotes;
+  final String? storeCode;
+  final String? pin;
+
+  /// 'shop', 'technician', or 'both'. Defaults to 'shop'.
+  final String serviceRole;
 
   SellerModel({
     required this.id,
     required this.name,
-    required this.subCategory, required this.address, required this.latitude, required this.longitude, required this.phone, this.category = 'food',
+    required this.subCategory,
+    required this.address,
+    required this.latitude,
+    required this.longitude,
+    required this.phone,
+    this.category = 'food',
     this.hotelType = 'both',
     this.rating = 0.0,
     this.isOpen = true,
@@ -86,6 +98,9 @@ class SellerModel {
     this.shopLogoUrl,
     this.ownerName,
     this.agreementNotes,
+    this.storeCode,
+    this.pin,
+    this.serviceRole = 'shop',
   });
 
   factory SellerModel.fromJson(Map<String, dynamic> json) {
@@ -101,7 +116,8 @@ class SellerModel {
       phone: json['phone'] as String? ?? '',
       rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
       isOpen: (json['isOpen'] as bool?) ?? true,
-      estimatedPrepTimeMin: (json['estimatedPrepTimeMin'] as num?)?.toInt() ?? 20,
+      estimatedPrepTimeMin:
+          (json['estimatedPrepTimeMin'] as num?)?.toInt() ?? 20,
       status: json['status'] as String? ?? 'active',
       imageUrl: json['imageUrl'] as String?,
       coverImageUrl: json['coverImageUrl'] as String?,
@@ -112,7 +128,7 @@ class SellerModel {
           ? (json['updatedAt'] as Timestamp).toDate()
           : null,
       businessVertical: (json['businessVertical'] as String?) ?? 'hotel',
-      city: (json['city'] as String?) ?? 'erode',
+      city: citySlugFromName(json['city'] as String?) ?? kDefaultCity,
       role: (json['role'] as String?) ?? 'owner',
       pendingPayouts: (json['pendingPayouts'] as num?)?.toDouble() ?? 0.0,
       totalSettled: (json['totalSettled'] as num?)?.toDouble() ?? 0.0,
@@ -125,6 +141,9 @@ class SellerModel {
       shopLogoUrl: json['shopLogoUrl'] as String?,
       ownerName: json['ownerName'] as String?,
       agreementNotes: json['agreementNotes'] as String?,
+      storeCode: json['storeCode'] as String?,
+      pin: json['pin'] as String?,
+      serviceRole: (json['serviceRole'] as String?) ?? 'shop',
     );
   }
 
@@ -132,6 +151,9 @@ class SellerModel {
     return {
       'id': id,
       'name': name,
+      if (storeCode != null) 'storeCode': storeCode,
+      if (pin != null) 'pin': pin,
+      'serviceRole': serviceRole,
       // 'shopName' is a display-layer alias of 'name'. SellerCard,
       // SellerDetailScreen, and the emoji/hours lookups below all read
       // these card-display keys directly off the raw seller map (they
@@ -281,6 +303,7 @@ class MenuItemModel {
   final String? imageUrl;
   final String? categoryName;
   final List<ItemVariant>? variants;
+
   /// How this dish photo was framed by the seller: 'square' or
   /// 'circle' (Aug 18 2026, CTO image-quality review). The crop UI
   /// and the customer-facing card MUST render the same shape — if a
@@ -295,7 +318,8 @@ class MenuItemModel {
   MenuItemModel({
     required this.id,
     required this.name,
-    required this.price, this.description,
+    required this.price,
+    this.description,
     this.discountedPrice,
     this.isVeg = false,
     this.isAvailable = true,
@@ -319,10 +343,9 @@ class MenuItemModel {
       isVeg: (json['isVeg'] as bool?) ?? false,
       isAvailable: (json['isAvailable'] as bool?) ?? true,
       stockQuantity: (json['stockQuantity'] as num?)?.toInt(),
-      tags: (json['tags'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
+      tags:
+          (json['tags'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+              [],
       imageUrl: json['imageUrl'] as String?,
       categoryName: json['categoryName'] as String?,
       variants: (json['variants'] as List<dynamic>?)

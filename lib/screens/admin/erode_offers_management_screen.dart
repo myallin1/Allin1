@@ -18,14 +18,10 @@ import 'package:latlong2/latlong.dart';
 import '../../models/mobile_models.dart' show isValidYoutubeUrl;
 import '../../services/cloudinary_upload_service.dart';
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/video_link_field.dart';
 import '../location_picker_screen.dart';
 
-const Color _bg = Color(0xFF0F0B14);
-const Color _surface = Color(0xFF1B1524);
-const Color _text = Colors.white;
-const Color _pink = Color(0xFFFF4FA3);
-const Color _purple = Color(0xFFB21FFF);
 
 class AdminErodeOffersScreen extends StatelessWidget {
   const AdminErodeOffersScreen({super.key});
@@ -33,25 +29,25 @@ class AdminErodeOffersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.background,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
-        title: const Text('Erode Offers', style: TextStyle(color: _text, fontWeight: FontWeight.w800)),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
+        title: Text('Erode Offers', style: TextStyle(color: context.colors.appBarForeground, fontWeight: FontWeight.w800)),
         actions: [
           TextButton.icon(
             onPressed: () => _publishRewards(context),
-            icon: const Icon(Icons.publish_rounded, color: _pink, size: 20),
-            label: const Text(
+            icon: Icon(Icons.publish_rounded, color: context.colors.accent, size: 20),
+            label: Text(
               'Publish',
-              style: TextStyle(color: _pink, fontWeight: FontWeight.w800),
+              style: TextStyle(color: context.colors.accent, fontWeight: FontWeight.w800),
             ),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: _pink,
+        backgroundColor: context.colors.accent,
         onPressed: () => _showOfferDialog(context),
         child: const Icon(Icons.add_rounded, color: Colors.white),
       ),
@@ -62,12 +58,12 @@ class AdminErodeOffersScreen extends StatelessWidget {
             .trackedSnapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: _pink));
+            return Center(child: CircularProgressIndicator(color: context.colors.accent));
           }
           final docs = snapshot.data?.docs ?? [];
           if (docs.isEmpty) {
-            return const Center(
-              child: Text('No offers yet. Tap + to add one.', style: TextStyle(color: Colors.white54)),
+            return Center(
+              child: Text('No offers yet. Tap + to add one.', style: TextStyle(color: context.colors.mutedText)),
             );
           }
           return ListView.builder(
@@ -108,24 +104,24 @@ class AdminErodeOffersScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _surface,
-        title: const Text('Publish offers to customers?',
-            style: TextStyle(color: _text, fontWeight: FontWeight.w800),),
-        content: const Text(
+        backgroundColor: context.colors.surface,
+        title: Text('Publish offers to customers?',
+            style: TextStyle(color: context.colors.text, fontWeight: FontWeight.w800),),
+        content: Text(
           'Every customer will see the current offers — including any you '
           'removed — the next time their app checks, or straight away if '
           'they have it open.\n\nPress this once after you finish editing, '
           'not after every change.',
-          style: TextStyle(color: Colors.white70),
+          style: TextStyle(color: context.colors.mutedText),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+            child: Text('Cancel', style: TextStyle(color: context.colors.mutedText)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-                backgroundColor: _pink, foregroundColor: Colors.white,),
+                backgroundColor: context.colors.accent, foregroundColor: Colors.white,),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Publish'),
           ),
@@ -166,7 +162,7 @@ class AdminErodeOffersScreen extends StatelessWidget {
   }
 
   static void _showOfferDialog(BuildContext context, {String? offerId, Map<String, dynamic>? existing}) {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (context) => _OfferFormDialog(offerId: offerId, existing: existing),
     );
@@ -192,9 +188,9 @@ class _OfferAdminCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _pink.withValues(alpha: 0.18)),
+        border: Border.all(color: context.colors.accent.withValues(alpha: 0.18)),
       ),
       child: Row(
         children: [
@@ -202,7 +198,7 @@ class _OfferAdminCard extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [_pink, _purple]),
+              gradient: LinearGradient(colors: [context.colors.accent, context.colors.accentSecondary]),
               borderRadius: BorderRadius.circular(14),
               image: (imageUrl != null && imageUrl.isNotEmpty)
                   ? DecorationImage(image: NetworkImage(imageUrl), fit: BoxFit.cover)
@@ -221,11 +217,11 @@ class _OfferAdminCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(shopName, style: const TextStyle(color: _text, fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(shopName, style: TextStyle(color: context.colors.text, fontWeight: FontWeight.w800, fontSize: 15)),
                 const SizedBox(height: 3),
                 Text(
                   _formatValidTill(validTill),
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                  style: TextStyle(color: context.colors.mutedText, fontSize: 12),
                 ),
                 const SizedBox(height: 3),
                 Row(
@@ -247,7 +243,7 @@ class _OfferAdminCard extends StatelessWidget {
           ),
           Switch(
             value: active,
-            activeThumbColor: _pink,
+            activeThumbColor: context.colors.accent,
             onChanged: (v) => FirebaseFirestore.instance.collection('erode_offers').doc(offerId).update({'active': v}),
           ),
           IconButton(
@@ -263,7 +259,7 @@ class _OfferAdminCard extends StatelessWidget {
     );
   }
 
-  String _formatValidTill(validTill) {
+  String _formatValidTill(Object? validTill) {
     if (validTill is Timestamp) {
       final d = validTill.toDate();
       return 'Valid till ${d.day}/${d.month}/${d.year}';
@@ -273,12 +269,12 @@ class _OfferAdminCard extends StatelessWidget {
   }
 
   void _confirmDelete(BuildContext context) {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: _surface,
-        title: const Text('Delete this offer?', style: TextStyle(color: _text)),
-        content: const Text('This cannot be undone.', style: TextStyle(color: Colors.white70)),
+        backgroundColor: context.colors.surface,
+        title: Text('Delete this offer?', style: TextStyle(color: context.colors.text)),
+        content: Text('This cannot be undone.', style: TextStyle(color: context.colors.mutedText)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           TextButton(
@@ -478,19 +474,19 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: _surface,
-      title: Text(widget.offerId != null ? 'Edit Offer' : 'Add Offer', style: const TextStyle(color: _text)),
+      backgroundColor: context.colors.surface,
+      title: Text(widget.offerId != null ? 'Edit Offer' : 'Add Offer', style: TextStyle(color: context.colors.text)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _photoPicker(),
+            _photoPicker(context),
             const SizedBox(height: 14),
-            _field(_shopNameCtrl, 'Shop Name'),
-            _field(_offerPercentCtrl, 'Offer %', keyboardType: TextInputType.number),
-            _field(_validTillCtrl, 'Valid Till (e.g. 31 Aug 2026)'),
-            _field(_addressCtrl, 'Address'),
-            _field(_phoneCtrl, 'Phone Number', keyboardType: TextInputType.phone),
+            _field(context, _shopNameCtrl, 'Shop Name'),
+            _field(context, _offerPercentCtrl, 'Offer %', keyboardType: TextInputType.number),
+            _field(context, _validTillCtrl, 'Valid Till (e.g. 31 Aug 2026)'),
+            _field(context, _addressCtrl, 'Address'),
+            _field(context, _phoneCtrl, 'Phone Number', keyboardType: TextInputType.phone),
             VideoLinkField(
               controller: _videoUrlCtrl,
               onChanged: () => setState(() {}),
@@ -498,19 +494,19 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
               helper: 'Optional. If the shop has a YouTube clip for this '
                   'offer, paste the share link — customers get a WATCH '
                   'OFFER badge and can play it inside the app.',
-              fillColor: const Color(0xFF241C2F),
-              textColor: _text,
-              mutedColor: Colors.white54,
-              borderColor: Colors.white24,
+              fillColor: context.colors.subtleFill,
+              textColor: context.colors.text,
+              mutedColor: context.colors.mutedText,
+              borderColor: context.colors.border,
             ),
-            _locationPicker(),
+            _locationPicker(context),
           ],
         ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: _pink, foregroundColor: Colors.white),
+          style: ElevatedButton.styleFrom(backgroundColor: context.colors.accent, foregroundColor: Colors.white),
           onPressed: _saving ? null : _save,
           child: _saving
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
@@ -520,7 +516,7 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
     );
   }
 
-  Widget _photoPicker() {
+  Widget _photoPicker(BuildContext context) {
     return GestureDetector(
       onTap: _uploadingPhoto ? null : _pickPhoto,
       child: Container(
@@ -529,7 +525,7 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
         decoration: BoxDecoration(
           color: const Color(0xFF120E18),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _pink.withValues(alpha: 0.25)),
+          border: Border.all(color: context.colors.accent.withValues(alpha: 0.25)),
           image: _pickedImageBytes != null
               ? DecorationImage(image: MemoryImage(_pickedImageBytes!), fit: BoxFit.cover)
               : (_imageUrl != null && _imageUrl!.isNotEmpty)
@@ -547,7 +543,7 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
                 ],
               )
             : _uploadingPhoto
-                ? const CircularProgressIndicator(color: _pink)
+                ? CircularProgressIndicator(color: context.colors.accent)
                 : Align(
                     alignment: Alignment.bottomRight,
                     child: Padding(
@@ -563,15 +559,15 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
     );
   }
 
-  Widget _locationPicker() {
+  Widget _locationPicker(BuildContext context) {
     final hasLocation = _lat != null && _lng != null;
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 4),
       child: OutlinedButton.icon(
         onPressed: _pickLocation,
         style: OutlinedButton.styleFrom(
-          foregroundColor: hasLocation ? const Color(0xFF00C853) : _pink,
-          side: BorderSide(color: hasLocation ? const Color(0xFF00C853) : _pink),
+          foregroundColor: hasLocation ? const Color(0xFF00C853) : context.colors.accent,
+          side: BorderSide(color: hasLocation ? const Color(0xFF00C853) : context.colors.accent),
           padding: const EdgeInsets.symmetric(vertical: 12),
         ),
         icon: Icon(hasLocation ? Icons.location_on_rounded : Icons.map_rounded),
@@ -584,18 +580,18 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
     );
   }
 
-  Widget _field(TextEditingController ctrl, String label, {TextInputType? keyboardType}) {
+  Widget _field(BuildContext context, TextEditingController ctrl, String label, {TextInputType? keyboardType}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: TextField(
         controller: ctrl,
         keyboardType: keyboardType,
-        style: const TextStyle(color: _text),
+        style: TextStyle(color: context.colors.text),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: Colors.white54),
-          enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2))),
-          focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: _pink)),
+          labelStyle: TextStyle(color: context.colors.mutedText),
+          enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.colors.border)),
+          focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.colors.accent)),
         ),
       ),
     );

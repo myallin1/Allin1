@@ -8,17 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/theme_context_extensions.dart';
 import '../widgets/cached_cloud_image.dart'; // Task 3
 import 'order_tracking_screen.dart';
-
-// ── Brand tokens (mirrors dashboard) ─────────────────────────────
-const _kBg     = Color(0xFF0D0B1A);
-const _kPink   = Color(0xFFFF4FA3);
-const _kPinkD  = Color(0xFFBE2A7A);
-const _kText   = Color(0xFFFFFFFF);
-const _kMuted  = Color(0xFF7A7890);
-const _kCard   = Color(0xFF1C1929);
-const _kBorder = Color(0xFF2E2845);
 
 // ── Data models ──────────────────────────────────────────────────
 class _Category {
@@ -163,6 +155,13 @@ class StoreLayoutScreen extends StatefulWidget {
 }
 
 class _StoreLayoutScreenState extends State<StoreLayoutScreen> {
+  Color get _kBg => context.colors.background;
+  Color get _kPink => context.colors.accent;
+  Color get _kPinkD => context.colors.accentSecondary;
+  Color get _kMuted => context.colors.mutedText;
+  Color get _kCard => context.colors.surface;
+  Color get _kBorder => context.colors.border;
+
   late String _selectedCatId;
   final Map<String, int> _cart = {};
 
@@ -211,7 +210,7 @@ class _StoreLayoutScreenState extends State<StoreLayoutScreen> {
   // ── App header ─────────────────────────────────────────────────
   Widget _buildHeader(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [_kPink, _kPinkD],
           begin: Alignment.topLeft, end: Alignment.bottomRight,
@@ -259,7 +258,7 @@ class _StoreLayoutScreenState extends State<StoreLayoutScreen> {
                         color: Colors.white, shape: BoxShape.circle,),
                     child: Center(
                       child: Text('$_cartCount',
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: _kPink, fontSize: 10,
                               fontWeight: FontWeight.w900,),),
                     ),
@@ -276,7 +275,7 @@ class _StoreLayoutScreenState extends State<StoreLayoutScreen> {
   Widget _buildCategorySidebar() {
     return Container(
       width: 90,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _kCard,
         border: Border(right: BorderSide(color: _kBorder)),
       ),
@@ -414,7 +413,7 @@ class _StoreLayoutScreenState extends State<StoreLayoutScreen> {
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 16),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [_kPink, _kPinkD]),
+        gradient: LinearGradient(colors: [_kPink, _kPinkD]),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [BoxShadow(
             color: _kPink.withValues(alpha: 0.35),
@@ -474,6 +473,12 @@ class _ProductCard extends StatefulWidget {
 
 class _ProductCardState extends State<_ProductCard>
     with SingleTickerProviderStateMixin {
+  Color get _kPink => context.colors.accent;
+  Color get _kPinkD => context.colors.accentSecondary;
+  Color get _kText => context.colors.text;
+  Color get _kCard => context.colors.surface;
+  Color get _kBorder => context.colors.border;
+
   late final AnimationController _pulse =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 180));
 
@@ -513,7 +518,7 @@ class _ProductCardState extends State<_ProductCard>
                   color: _kCard,
                   child: Center(child: Text(
                       widget.product.name[0],
-                      style: const TextStyle(fontSize: 36, color: _kText),),),
+                      style: TextStyle(fontSize: 36, color: _kText),),),
                 ),
               ),
               // Tag badge
@@ -566,7 +571,7 @@ class _ProductCardState extends State<_ProductCard>
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 decoration: BoxDecoration(
                   gradient: widget.qty > 0
-                      ? const LinearGradient(colors: [_kPink, _kPinkD])
+                      ? LinearGradient(colors: [_kPink, _kPinkD])
                       : null,
                   color: widget.qty == 0 ? Colors.transparent : null,
                   border: widget.qty == 0
@@ -590,7 +595,7 @@ class _ProductCardState extends State<_ProductCard>
                             color: Colors.white, fontSize: 11,
                             fontWeight: FontWeight.w700,),),
                   ] else ...[
-                    const Icon(Icons.add_rounded, color: _kPink, size: 14),
+                    Icon(Icons.add_rounded, color: _kPink, size: 14),
                     const SizedBox(width: 4),
                     Text('Add',
                         style: GoogleFonts.outfit(

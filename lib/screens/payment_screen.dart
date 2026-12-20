@@ -16,16 +16,6 @@ import '../widgets/animated_meter_fare.dart';
 import '../widgets/rating_feedback_sheet.dart';
 import 'bike_taxi/bike_booking_screen.dart';
 
-const Color _card = Colors.white;
-const Color _card2 = Color(0xFFFFEEF7);
-const Color _green = Color(0xFF00A86B);
-const Color _gold = Color(0xFFFF2F92);
-const Color _orange = Color(0xFFFF4FA3);
-const Color _red = Color(0xFFFF5252);
-const Color _text = Color(0xFF3D1230);
-const Color _muted = Color(0xFF8F5A78);
-const Color _border = Color(0x33FF4FA3);
-
 class PaymentScreen extends StatefulWidget {
   final double? amount;
   final String? note;
@@ -59,6 +49,16 @@ class PaymentScreen extends StatefulWidget {
 
 class _PaymentScreenState extends State<PaymentScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  Color get _card => Theme.of(context).colorScheme.surface;
+  Color get _card2 => Theme.of(context).colorScheme.surfaceContainerHighest;
+  static const Color _green = Color(0xFF00A86B);
+  static const Color _gold = Color(0xFFFF2F92);
+  static const Color _orange = Color(0xFFFF4FA3);
+  static const Color _red = Color(0xFFFF5252);
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
+  Color get _border => Theme.of(context).dividerColor;
+
   double _fare = 0;
   double _walletBal = 0;
   bool _payingWallet = false;
@@ -952,7 +952,7 @@ class _PaymentScreenState extends State<PaymentScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+               Text(
                 'Allin1 Wallet',
                 style: TextStyle(
                   fontSize: 13,
@@ -1091,7 +1091,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                     ],
                   ),
                 ),
-                const Icon(
+                 Icon(
                   Icons.arrow_forward_ios_rounded,
                   size: 16,
                   color: _muted,

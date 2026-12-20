@@ -19,6 +19,7 @@ import '../services/auth_service.dart';
 import '../services/cart_service.dart';
 import '../services/category_gateway_service.dart';
 import '../services/hive_cache.dart';
+import '../services/firestore_usage_tracking.dart';
 import '../services/service_request_service.dart';
 import '../services/theme_service.dart';
 import '../widgets/cached_cloud_image.dart';
@@ -141,7 +142,7 @@ class _SellerDetailScreenState extends State<SellerDetailScreen> {
     _sellerDocSub = FirebaseFirestore.instance
         .collection('sellers')
         .doc(sellerId)
-        .snapshots()
+        .trackedSnapshots(screen: 'seller_detail', action: 'seller_status')
         .listen((snap) {
       if (!mounted) return;
       final data = snap.data();
@@ -177,7 +178,8 @@ class _SellerDetailScreenState extends State<SellerDetailScreen> {
       // main menu load below.
       try {
         final cacheKey = 'custom_menu_probe_$sellerId';
-        final cachedProbe = await HiveCache.get<Map<dynamic, dynamic>>(cacheKey);
+        final cachedProbe =
+            await HiveCache.get<Map<dynamic, dynamic>>(cacheKey);
         if (cachedProbe != null) {
           if (cachedProbe['hasMenu'] == true && mounted) {
             setState(() {
@@ -189,7 +191,10 @@ class _SellerDetailScreenState extends State<SellerDetailScreen> {
           final hotelSnap = await FirebaseFirestore.instance
               .collection('custom_hotels')
               .doc(sellerId)
-              .get();
+              .trackedGet(
+                screen: 'seller_detail',
+                action: 'custom_menu_probe',
+              );
           bool hasMenu = false;
           String hotelName = '';
           if (hotelSnap.exists) {
@@ -199,7 +204,10 @@ class _SellerDetailScreenState extends State<SellerDetailScreen> {
                 .collection('items')
                 .where('isVisible', isEqualTo: true)
                 .limit(1)
-                .get();
+                .trackedGet(
+                  screen: 'seller_detail',
+                  action: 'custom_menu_item_probe',
+                );
             if (visibleItems.docs.isNotEmpty) {
               hasMenu = true;
               hotelName =
@@ -212,10 +220,15 @@ class _SellerDetailScreenState extends State<SellerDetailScreen> {
               }
             }
           }
-          unawaited(HiveCache.put(cacheKey, {
-            'hasMenu': hasMenu,
-            'name': hotelName,
-          }, ttl: const Duration(hours: 1)),);
+          unawaited(
+            HiveCache.put(
+                cacheKey,
+                {
+                  'hasMenu': hasMenu,
+                  'name': hotelName,
+                },
+                ttl: const Duration(hours: 1)),
+          );
         }
       } catch (e) {
         debugPrint('[SellerDetailScreen] custom-menu probe skipped: $e');
@@ -476,7 +489,9 @@ class _SellerDetailScreenState extends State<SellerDetailScreen> {
   // so the existing custom_hotel_order checkout pipeline is untouched.
   Widget _buildCustomMenuCard() {
     final sellerId = widget.seller['id'] as String? ?? '';
-    final title = _customHotelName.isNotEmpty ? _customHotelName : widget.seller['shopName'] as String? ?? 'This shop';
+    final title = _customHotelName.isNotEmpty
+        ? _customHotelName
+        : widget.seller['shopName'] as String? ?? 'This shop';
 
     return Material(
       color: Colors.transparent,
@@ -516,7 +531,8 @@ class _SellerDetailScreenState extends State<SellerDetailScreen> {
                 // active, so nothing changes for users on other themes.
                 child: Builder(
                   builder: (context) {
-                    final iconTheme = context.watch<ThemeService>().iconThemeKey;
+                    final iconTheme =
+                        context.watch<ThemeService>().iconThemeKey;
                     if (iconTheme == 'photo_realistic') {
                       return ClipRRect(
                         borderRadius: BorderRadius.circular(6),
@@ -525,21 +541,25 @@ class _SellerDetailScreenState extends State<SellerDetailScreen> {
                           width: 26,
                           height: 26,
                           cacheWidth: 104,
-                          errorWidget: Icon(Icons.storefront_rounded, color: Colors.white, size: 26),
+                          errorWidget: Icon(Icons.storefront_rounded,
+                              color: Colors.white, size: 26),
                         ),
                       );
                     }
                     final isPink = iconTheme == 'pink_white_3d';
                     if (!isPink) {
-                      return const Icon(Icons.storefront_rounded, color: Colors.white, size: 26);
+                      return const Icon(Icons.storefront_rounded,
+                          color: Colors.white, size: 26);
                     }
                     return Image.asset(
                       'assets/images/pink_icons/food_1_a.webp',
                       width: 26,
                       height: 26,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) =>
-                          const Icon(Icons.storefront_rounded, color: Colors.white, size: 26),
+                      errorBuilder: (_, __, ___) => const Icon(
+                          Icons.storefront_rounded,
+                          color: Colors.white,
+                          size: 26),
                     );
                   },
                 ),
@@ -571,7 +591,8 @@ class _SellerDetailScreenState extends State<SellerDetailScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(Icons.chevron_right_rounded, color: Colors.white, size: 26),
+              const Icon(Icons.chevron_right_rounded,
+                  color: Colors.white, size: 26),
             ],
           ),
         ),
@@ -990,7 +1011,8 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
     if (user == null) {
       if (mounted) {
         // GUEST MODE: was the harsh 0xFFFF5252 red.
-        showSignInRequiredSnack(context, message: 'Sign in to place your order');
+        showSignInRequiredSnack(context,
+            message: 'Sign in to place your order');
       }
       return;
     }
@@ -1008,11 +1030,13 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
     // tracking-screen redirect) is completely unchanged — it now just
     // runs with real delivery/payment data instead of none at all.
     final itemsPreview = cart.items
-        .map((item) => {
-              'name': item.name,
-              'quantity': item.quantity,
-              'total': item.total,
-            },)
+        .map(
+          (item) => {
+            'name': item.name,
+            'quantity': item.quantity,
+            'total': item.total,
+          },
+        )
         .toList();
     final checkoutResult = await Navigator.push<FoodCheckoutResult>(
       context,
@@ -1030,7 +1054,7 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
     try {
       final sellerId = cart.currentSellerId ?? '';
       final sellerName = cart.currentSellerName ?? 'Seller';
-      
+
       // 1. Reserve stock via Transaction (Strict Concurrency Lock)
       final db = FirebaseFirestore.instance;
       await db.runTransaction((tx) async {
@@ -1048,8 +1072,7 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
         // the write) makes the open/active check atomic with the stock
         // check below — the same live-data guarantee custom_hotel_view_
         // screen.dart already gets for free from its isOpen StreamBuilder.
-        final sellerSnap =
-            await tx.get(db.collection('sellers').doc(sellerId));
+        final sellerSnap = await tx.get(db.collection('sellers').doc(sellerId));
         if (!sellerSnap.exists) {
           throw Exception('This shop is no longer available.');
         }
@@ -1058,7 +1081,8 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
         final sellerIsOpen = sellerData['isOpen'] as bool? ?? true;
         if (sellerStatus != 'active' || !sellerIsOpen) {
           throw Exception(
-              "This shop just closed and can't accept new orders right now.",);
+            "This shop just closed and can't accept new orders right now.",
+          );
         }
 
         // Read phase
@@ -1086,7 +1110,7 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
           if (!snap.exists) throw Exception('Item ${item.name} not found');
           itemDocs[item.id] = snap;
         }
-        
+
         // Validation phase
         for (final item in cart.items) {
           final data = itemDocs[item.id]!.data()! as Map<String, dynamic>;
@@ -1131,13 +1155,15 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
 
       // 2. Create the Order
       final itemsDetail = cart.items
-          .map((item) => {
-                'itemId': item.id,
-                'name': item.name,
-                'price': item.price,
-                'quantity': item.quantity,
-                'total': item.total,
-              },)
+          .map(
+            (item) => {
+              'itemId': item.id,
+              'name': item.name,
+              'price': item.price,
+              'quantity': item.quantity,
+              'total': item.total,
+            },
+          )
           .toList();
 
       // customerPhone/customerName now come from the checkout form the
@@ -1200,7 +1226,8 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
             ),
           );
         } catch (e) {
-          debugPrint('[SellerDetailScreen] PhonePe checkout error (non-fatal, order already exists): $e');
+          debugPrint(
+              '[SellerDetailScreen] PhonePe checkout error (non-fatal, order already exists): $e');
         }
         if (mounted && paid != true) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1303,16 +1330,20 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
                                       height: 56,
                                       cacheWidth: 224,
                                       errorWidget: Icon(
-                                          Icons.shopping_cart_outlined,
-                                          size: 48,
-                                          color: _kMuted,),
+                                        Icons.shopping_cart_outlined,
+                                        size: 48,
+                                        color: _kMuted,
+                                      ),
                                     ),
                                   );
                                 }
                                 final isPink = iconTheme == 'pink_white_3d';
                                 if (!isPink) {
-                                  return const Icon(Icons.shopping_cart_outlined,
-                                      size: 48, color: _kMuted,);
+                                  return const Icon(
+                                    Icons.shopping_cart_outlined,
+                                    size: 48,
+                                    color: _kMuted,
+                                  );
                                 }
                                 return Image.asset(
                                   'assets/images/pink_icons/food_3_a.webp',
@@ -1320,9 +1351,10 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
                                   height: 56,
                                   fit: BoxFit.contain,
                                   errorBuilder: (_, __, ___) => const Icon(
-                                      Icons.shopping_cart_outlined,
-                                      size: 48,
-                                      color: _kMuted,),
+                                    Icons.shopping_cart_outlined,
+                                    size: 48,
+                                    color: _kMuted,
+                                  ),
                                 );
                               },
                             ),
@@ -1381,8 +1413,7 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
                     onPressed: _isPlacingOrder ? null : _checkout,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _kPink,
-                      disabledBackgroundColor:
-                          _kPink.withValues(alpha: 0.4),
+                      disabledBackgroundColor: _kPink.withValues(alpha: 0.4),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -1392,7 +1423,9 @@ class _CartBottomSheetState extends State<_CartBottomSheet> {
                             width: 22,
                             height: 22,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2.5, color: Colors.white,),
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
                           )
                         : const Text(
                             'Proceed to Checkout',
@@ -1501,7 +1534,8 @@ class _CartItemTile extends StatelessWidget {
     super.debugFillProperties(properties);
     properties.add(DiagnosticsProperty<CartItem>('item', item));
     properties.add(
-        ObjectFlagProperty<void Function(int)>.has('onUpdateQty', onUpdateQty),);
+      ObjectFlagProperty<void Function(int)>.has('onUpdateQty', onUpdateQty),
+    );
     properties.add(ObjectFlagProperty<VoidCallback>.has('onRemove', onRemove));
   }
 }

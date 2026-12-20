@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/device_compat_service.dart';
+import '../services/theme_context_extensions.dart';
 import '../services/update_service.dart';
 import '../services/usage_tracking_service.dart';
 
@@ -16,14 +17,6 @@ class LandingPage extends StatefulWidget {
 }
 
 class _LandingPageState extends State<LandingPage> {
-  static const Color _bg = Color(0xFF10051A);
-  static const Color _panel = Color(0xFF1A0C29);
-  static const Color _pink = Color(0xFFFF4FA3);
-  static const Color _pinkSoft = Color(0xFFFF92C8);
-  static const Color _text = Color(0xFFFFF5FB);
-  static const Color _muted = Color(0xFFDDA8C5);
-  static const Color _border = Color(0x33FF92C8);
-
   late final Future<DeviceCompatProfile> _customerCompatFuture;
   late final Future<DeviceCompatProfile> _heroCompatFuture;
 
@@ -56,7 +49,7 @@ class _LandingPageState extends State<LandingPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       body: SafeArea(
         child: FutureBuilder<List<DeviceCompatProfile>>(
           future: Future.wait<DeviceCompatProfile>([
@@ -78,8 +71,11 @@ class _LandingPageState extends State<LandingPage> {
                     width: 112,
                     height: 112,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFF4FA3), Color(0xFFFF92C8)],
+                      gradient: LinearGradient(
+                        colors: [
+                          context.colors.accent,
+                          context.colors.accentSecondary,
+                        ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -97,10 +93,10 @@ class _LandingPageState extends State<LandingPage> {
                     ),
                   ),
                   const SizedBox(height: 22),
-                  const Text(
+                  Text(
                     'Allin1 Super App',
                     style: TextStyle(
-                      color: _text,
+                      color: context.colors.text,
                       fontSize: 30,
                       fontWeight: FontWeight.w900,
                     ),
@@ -118,14 +114,15 @@ class _LandingPageState extends State<LandingPage> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     decoration: BoxDecoration(
-                      color: _pink.withValues(alpha: 0.12),
+                      color: context.colors.accent.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: _pink.withValues(alpha: 0.3)),
+                      border: Border.all(
+                          color: context.colors.accent.withValues(alpha: 0.3),),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Starting from Erode',
                       style: TextStyle(
-                        color: _pinkSoft,
+                        color: context.colors.accentSecondary,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
@@ -150,7 +147,10 @@ class _LandingPageState extends State<LandingPage> {
                     emoji: '🛒',
                     title: "I'm a Customer",
                     subtitle: 'Continue into the customer web experience',
-                    gradient: const [Color(0xFFFF4FA3), Color(0xFFFF92C8)],
+                    gradient: [
+                      context.colors.accent,
+                      context.colors.accentSecondary,
+                    ],
                     onTap: () => Navigator.pushNamed(context, '/login'),
                   ),
                   const SizedBox(height: 14),
@@ -158,7 +158,10 @@ class _LandingPageState extends State<LandingPage> {
                     emoji: '🏍️',
                     title: "I'm a Hero / Rider",
                     subtitle: 'Deliver orders & drive customers',
-                    gradient: const [Color(0xFFFF4FA3), Color(0xFFFF92C8)],
+                    gradient: [
+                      context.colors.accent,
+                      context.colors.accentSecondary,
+                    ],
                     onTap: () async {
                       await _launchUrl(
                         'https://hero-allin1.web.app',
@@ -228,9 +231,9 @@ class _LandingPageState extends State<LandingPage> {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _panel,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.colors.border),
         boxShadow: const [
           BoxShadow(
             color: Color(0x33FF4FA3),
@@ -248,8 +251,11 @@ class _LandingPageState extends State<LandingPage> {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [_pink, _pinkSoft],
+                  gradient: LinearGradient(
+                    colors: [
+                      context.colors.accent,
+                      context.colors.accentSecondary,
+                    ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -264,8 +270,8 @@ class _LandingPageState extends State<LandingPage> {
                   children: [
                     Text(
                       cardTitle,
-                      style: const TextStyle(
-                        color: _text,
+                      style: TextStyle(
+                        color: context.colors.text,
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
@@ -309,7 +315,7 @@ class _LandingPageState extends State<LandingPage> {
                 appVariant: resolvedProfile.appVariant,
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: _pink,
+                backgroundColor: context.colors.accent,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
@@ -334,11 +340,12 @@ class _LandingPageState extends State<LandingPage> {
                 resolvedProfile.universalDownloadUrl,
                 appVariant: resolvedProfile.appVariant,
               ),
-              icon: const Icon(Icons.shield_outlined, size: 18, color: _pinkSoft),
-              label: const Text(
+              icon: Icon(Icons.shield_outlined,
+                  size: 18, color: context.colors.accentSecondary,),
+              label: Text(
                 'Download Universal APK',
                 style: TextStyle(
-                  color: _pinkSoft,
+                  color: context.colors.accentSecondary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -360,14 +367,14 @@ class _MetaChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
+        color: context.colors.subtleFill,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: _LandingPageState._border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.86),
+          color: context.colors.text.withValues(alpha: 0.86),
           fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
@@ -404,9 +411,9 @@ class _PanelButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: _LandingPageState._panel,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _LandingPageState._border),
+          border: Border.all(color: context.colors.border),
         ),
         child: Row(
           children: [
@@ -435,8 +442,8 @@ class _PanelButton extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      color: _LandingPageState._text,
+                    style: TextStyle(
+                      color: context.colors.text,
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                     ),

@@ -22,6 +22,8 @@ import 'package:latlong2/latlong.dart';
 
 import '../services/location_service.dart';
 import '../services/map_service.dart';
+import '../services/city_service.dart';
+import '../config/city_config.dart';
 import '../widgets/allin1_map_widget.dart';
 
 class PickedLocation {
@@ -57,16 +59,17 @@ class LocationPickerScreen extends StatefulWidget {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<LatLng?>('initialCenter', initialCenter));
+    properties
+        .add(DiagnosticsProperty<LatLng?>('initialCenter', initialCenter));
     properties.add(StringProperty('title', title));
   }
 }
 
 class _LocationPickerScreenState extends State<LocationPickerScreen> {
-  static const Color _kPink = Color(0xFFFF4FA3);
-  static const Color _kPinkDark = Color(0xFF4A1236);
-  static const Color _kText = Color(0xFF2B2B36);
-  static const Color _kMuted = Color(0xFF8A4E72);
+  Color get _kPink => Theme.of(context).colorScheme.secondary;
+  Color get _kPinkDark => Theme.of(context).colorScheme.primary;
+  Color get _kText => Theme.of(context).colorScheme.onSurface;
+  Color get _kMuted => Theme.of(context).colorScheme.onSurfaceVariant;
 
   final _mapService = MapService();
   final _mapController = MapController();
@@ -87,11 +90,21 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       _center = widget.initialCenter!;
       unawaited(_resolveAddress(_center));
     } else {
+      unawaited(_loadSelectedCityCenter());
       // No starting point given — open on the customer's own location
       // rather than a hardcoded city centre, so the pin usually starts
       // within a street or two of where they mean.
       unawaited(_jumpToCurrentLocation());
     }
+  }
+
+  Future<void> _loadSelectedCityCenter() async {
+    final city = await CityService.getCurrentCity();
+    final (lat, lng) = cityCenterCoordinates(city);
+    if (!mounted || widget.initialCenter != null) return;
+    final center = LatLng(lat, lng);
+    setState(() => _center = center);
+    unawaited(_resolveAddress(center));
   }
 
   @override
@@ -122,9 +135,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       // panned away from.
       if (point != _center) return;
       setState(() {
-        _address = (result?['full'] as String?) ??
-            (result?['name'] as String?) ??
-            '';
+        _address =
+            (result?['full'] as String?) ?? (result?['name'] as String?) ?? '';
         _resolving = false;
       });
     } catch (e) {
@@ -186,9 +198,9 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         foregroundColor: _kPinkDark,
         elevation: 0,
         title: Text(
@@ -215,7 +227,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 ),
                 // Fixed centre pin. IgnorePointer so it never eats a
                 // drag gesture meant for the map underneath it.
-                const Positioned.fill(
+                Positioned.fill(
                   child: IgnorePointer(
                     child: Center(
                       child: Padding(
@@ -236,20 +248,19 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   bottom: 14,
                   child: FloatingActionButton.small(
                     heroTag: 'picker_locate',
-                    backgroundColor: Colors.white,
+                     backgroundColor: Theme.of(context).colorScheme.surface,
                     foregroundColor: _kPink,
-                    onPressed:
-                        _locating ? null : _jumpToCurrentLocation,
+                    onPressed: _locating ? null : _jumpToCurrentLocation,
                     child: _locating
-                        ? const SizedBox(
+                         ? SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(
+                             child: CircularProgressIndicator(
                               strokeWidth: 2,
                               color: _kPink,
                             ),
                           )
-                        : const Icon(Icons.my_location_rounded, size: 20),
+                       : const Icon(Icons.my_location_rounded, size: 20),
                   ),
                 ),
               ],
@@ -258,8 +269,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
               boxShadow: [
                 BoxShadow(
                   color: Color(0x14000000),
@@ -286,7 +297,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.place_rounded,
                         color: _kPink,
                         size: 18,

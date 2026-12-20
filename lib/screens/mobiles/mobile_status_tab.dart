@@ -16,6 +16,8 @@
 // care about.
 // ================================================================
 
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -23,8 +25,11 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../models/signature_mobile_models.dart';
 import '../../services/db_usage_tracker.dart';
+import '../../services/auth_service.dart';
+import '../../widgets/auth/auth_gate_sheet.dart';
 import '../service_request_tracking_screen.dart';
 import 'mobile_hub_screen.dart';
+import 'mobile_diwali_banner.dart';
 import 'signature_order_tracking_sheet.dart';
 
 class MobileStatusTab extends StatefulWidget {
@@ -43,6 +48,9 @@ class _MobileStatusTabState extends State<MobileStatusTab>
   List<SignatureOrder> _storeOrders = const [];
   bool _loading = true;
   String? _error;
+  StreamSubscription<User?>? _authSubscription;
+  int _loadVersion = 0;
+  String? _lastAuthUid;
 
   @override
   bool get wantKeepAlive => true;
@@ -50,17 +58,35 @@ class _MobileStatusTabState extends State<MobileStatusTab>
   @override
   void initState() {
     super.initState();
+    _lastAuthUid = FirebaseAuth.instance.currentUser?.uid;
+    _authSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
+      // Firebase emits the current auth state immediately when the listener
+      // is attached. Avoid repeating the initial status read for the same
+      // UID; a real sign-in/sign-out still changes the UID and reloads.
+      if (user?.uid == _lastAuthUid) return;
+      _lastAuthUid = user?.uid;
+      _load();
+    });
     _load();
   }
 
+  @override
+  void dispose() {
+    _loadVersion++;
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
   Future<void> _load() async {
+    final version = ++_loadVersion;
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
+    if (!AuthService().isRealUser || user == null) {
       if (mounted) {
         setState(() {
           _loading = false;
           _docs = const [];
           _storeOrders = const [];
+          _error = null;
         });
       }
       return;
@@ -73,6 +99,9 @@ class _MobileStatusTabState extends State<MobileStatusTab>
       });
     }
 
+    final failures = <String>[];
+    var mobileDocs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    var storeOrders = <SignatureOrder>[];
     try {
       // Equality filters only, no orderBy — avoids needing a composite
       // index (same convention as streamCustomerRequests). Sorted below.
@@ -88,7 +117,7 @@ class _MobileStatusTabState extends State<MobileStatusTab>
       // Keep only the Mobile Hub's own requests — an NJ Tech Store
       // laptop/TV booking is also 'electronics_service' and belongs in
       // that screen's status tab, not here.
-      final mobileDocs = snap.docs.where((d) {
+      mobileDocs = snap.docs.where((d) {
         final details = d.data()['details'];
         if (details is! Map) return false;
         return details['category'] == 'mobile';
@@ -102,36 +131,35 @@ class _MobileStatusTabState extends State<MobileStatusTab>
         if (bt is! Timestamp) return -1;
         return bt.compareTo(at);
       });
-
-      // Equality only, sorted locally — same no-index convention as above.
-      // A failure here must not hide the service requests already loaded.
-      var storeOrders = <SignatureOrder>[];
-      try {
-        final orderSnap = await FirebaseFirestore.instance
-            .collection('signature_orders')
-            .where('customerId', isEqualTo: user.uid)
-            .get();
-        DbUsageTracker.instance
-            .recordRead(orderSnap.docs.length, 'mobile_hub', 'my_store_orders');
-        storeOrders = orderSnap.docs.map(SignatureOrder.fromFirestore).toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      } catch (e) {
-        debugPrint('[MobileStatusTab] store orders load failed: $e');
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _docs = mobileDocs;
-        _storeOrders = storeOrders;
-        _loading = false;
-      });
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'Could not load your orders. Pull down to retry.';
-      });
+      debugPrint('[MobileStatusTab] service requests load failed: $e');
+      failures.add('Service requests could not be loaded.');
     }
+    // Fetch independently: either collection can still be shown if the other fails.
+    try {
+      final orderSnap = await FirebaseFirestore.instance
+          .collection('signature_orders')
+          .where('customerId', isEqualTo: user.uid)
+          .get();
+      DbUsageTracker.instance
+          .recordRead(orderSnap.docs.length, 'mobile_hub', 'my_store_orders');
+      storeOrders = orderSnap.docs.map(SignatureOrder.fromFirestore).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    } catch (e) {
+      debugPrint('[MobileStatusTab] store orders load failed: $e');
+      failures.add('Store orders could not be loaded.');
+    }
+
+    if (!mounted ||
+        version != _loadVersion ||
+        FirebaseAuth.instance.currentUser?.uid != user.uid) return;
+    setState(() {
+      _docs = mobileDocs;
+      _storeOrders = storeOrders;
+      _loading = false;
+      _error =
+          failures.isEmpty ? null : '${failures.join(' ')} Pull down to retry.';
+    });
   }
 
   @override
@@ -148,6 +176,11 @@ class _MobileStatusTabState extends State<MobileStatusTab>
             onPressed: _loading ? null : _load,
           ),
         ),
+        const MobileDiwaliBanner(
+          asset: 'assets/images/mobile_diwali/orders.png',
+          title: 'Your Diwali orders',
+          subtitle: 'Orders, repairs and exchange requests in one place',
+        ),
         Expanded(child: _buildBody()),
       ],
     );
@@ -160,10 +193,29 @@ class _MobileStatusTabState extends State<MobileStatusTab>
       );
     }
 
-    if (FirebaseAuth.instance.currentUser == null) {
-      return _emptyState(
-        Icons.lock_outline_rounded,
-        'Sign in to see your mobile orders and repairs.',
+    if (!AuthService().isRealUser) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _emptyState(
+              Icons.lock_outline_rounded,
+              'Sign in to see your mobile orders and repairs.',
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: () async {
+                final signedIn = await showAuthGateSheet(
+                  context,
+                  reason: 'Sign in to see your mobile orders and repairs',
+                );
+                if (signedIn && mounted) await _load();
+              },
+              icon: const Icon(Icons.login_rounded),
+              label: const Text('Sign in'),
+            ),
+          ],
+        ),
       );
     }
 
@@ -193,10 +245,20 @@ class _MobileStatusTabState extends State<MobileStatusTab>
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-        itemCount: _storeOrders.length + _docs.length,
-        itemBuilder: (context, i) => i < _storeOrders.length
-            ? _buildStoreOrderCard(_storeOrders[i])
-            : _buildCard(_docs[i - _storeOrders.length]),
+        itemCount:
+            _storeOrders.length + _docs.length + (_error == null ? 0 : 1),
+        itemBuilder: (context, index) {
+          if (_error != null && index == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(_error!, style: const TextStyle(color: kMobMuted)),
+            );
+          }
+          final i = index - (_error == null ? 0 : 1);
+          return i < _storeOrders.length
+              ? _buildStoreOrderCard(_storeOrders[i])
+              : _buildCard(_docs[i - _storeOrders.length]);
+        },
       ),
     );
   }
@@ -221,8 +283,9 @@ class _MobileStatusTabState extends State<MobileStatusTab>
 
   Widget _buildCard(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
-    final details =
-        (data['details'] is Map) ? data['details'] as Map : const {};
+    final details = (data['details'] is Map)
+        ? data['details'] as Map<String, dynamic>
+        : const <String, dynamic>{};
     final intent = (details['intent'] as String?) ?? '';
     final status = (data['status'] as String?) ?? 'pending';
     final ts = data['createdAt'];
@@ -249,9 +312,10 @@ class _MobileStatusTabState extends State<MobileStatusTab>
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: kMobBg,
-            borderRadius: BorderRadius.circular(14),
+            color: kMobSurface,
+            borderRadius: BorderRadius.circular(kMobRadius),
             border: Border.all(color: kMobBorder),
+            boxShadow: kMobCardShadow,
           ),
           child: Row(
             children: [
@@ -373,9 +437,10 @@ class _MobileStatusTabState extends State<MobileStatusTab>
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: kMobBg,
-            borderRadius: BorderRadius.circular(14),
+            color: kMobSurface,
+            borderRadius: BorderRadius.circular(kMobRadius),
             border: Border.all(color: kMobPink.withValues(alpha: 0.35)),
+            boxShadow: kMobCardShadow,
           ),
           child: Row(
             children: [

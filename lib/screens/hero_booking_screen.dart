@@ -15,7 +15,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
@@ -24,6 +23,8 @@ import '../services/auth_prompt_service.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import '../services/map_service.dart';
+import '../services/app_permission_policy.dart';
+import '../services/permission_service.dart';
 import '../services/recent_places_service.dart';
 import '../services/service_request_service.dart';
 import '../services/shared_location_inbox.dart';
@@ -420,8 +421,12 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
       if (sameField) return;
     }
 
-    final micStatus = await Permission.microphone.request();
-    if (!micStatus.isGranted) {
+    final micGranted = await PermissionService().requestFeaturePermission(
+      context,
+      flavor: AppFlavor.hero,
+      capability: AppCapability.microphone,
+    );
+    if (!micGranted) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -549,9 +554,30 @@ class _HeroBookingScreenState extends State<HeroBookingScreen> {
     final hasTask = _lineItems.any((it) => !it.isEmpty);
     if (!hasTask) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please describe your task first!'),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.edit_note_rounded, color: Colors.white),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Please describe your task first!',
+                  style: GoogleFonts.outfit(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xFF64135E),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFFFF4FA3), width: 1.2),
+          ),
+          elevation: 10,
         ),
       );
       return;

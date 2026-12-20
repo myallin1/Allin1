@@ -23,16 +23,10 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../models/gift_coupon_model.dart';
 import '../../services/gift_coupon_service.dart';
+import '../../services/theme_context_extensions.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _green = Color(0xFF00C853);
-const Color _pink = Color(0xFFFF4FA3);
 const Color _gold = Color(0xFFFFC107);
-const Color _border = Color(0x1AFFFFFF);
 
 class AdminGiftCouponsScreen extends StatefulWidget {
   const AdminGiftCouponsScreen({super.key});
@@ -55,19 +49,19 @@ class _AdminGiftCouponsScreenState extends State<AdminGiftCouponsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
-        iconTheme: const IconThemeData(color: _text),
+        backgroundColor: context.colors.surface,
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text(
           'Gift Coupons',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800),
+          style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w800),
         ),
         bottom: TabBar(
           controller: _tabs,
           indicatorColor: _gold,
           labelColor: _gold,
-          unselectedLabelColor: _muted,
+          unselectedLabelColor: context.colors.mutedText,
           labelStyle: GoogleFonts.outfit(fontWeight: FontWeight.w800, fontSize: 12.5),
           tabs: const [
             Tab(text: 'NEEDS GIFT'),
@@ -140,7 +134,7 @@ class _CouponList extends StatelessWidget {
               child: Text(
                 'Could not load coupons.\n${snapshot.error}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: _muted, fontSize: 12.5),
+                style: TextStyle(color: context.colors.mutedText, fontSize: 12.5),
               ),
             ),
           );
@@ -156,7 +150,7 @@ class _CouponList extends StatelessWidget {
               child: Text(
                 emptyMessage,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: _muted, fontSize: 13, height: 1.5),
+                style: TextStyle(color: context.colors.mutedText, fontSize: 13, height: 1.5),
               ),
             ),
           );
@@ -241,19 +235,19 @@ class _CouponCard extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: _card,
+        backgroundColor: context.colors.surface,
         title: Text('Mark as handed over?',
-            style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800),),
+            style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w800),),
         content: Text(
           'Confirm that "$_giftText" has been given to '
           '${coupon.customerName.isNotEmpty ? coupon.customerName : 'the customer'}. '
           'The coupon will close and disappear from their Rewards page.',
-          style: const TextStyle(color: _muted, fontSize: 13),
+          style: TextStyle(color: context.colors.mutedText, fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel', style: TextStyle(color: _muted)),
+            child: Text('Cancel', style: TextStyle(color: context.colors.mutedText)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _green),
@@ -284,11 +278,11 @@ class _CouponCard extends StatelessWidget {
         coupon.status == GiftCouponStatus.scratched && _isItemGift;
 
     return Card(
-      color: _card,
+      color: context.colors.surface,
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: _border),
+        side: BorderSide(color: context.colors.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -300,7 +294,7 @@ class _CouponCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: (needsGift ? _pink : _gold).withValues(alpha: 0.15),
+                    color: (needsGift ? context.colors.accent : _gold).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -310,7 +304,7 @@ class _CouponCard extends StatelessWidget {
                             ? _giftText.toUpperCase()
                             : 'ARMED'),
                     style: TextStyle(
-                      color: needsGift ? _pink : _gold,
+                      color: needsGift ? context.colors.accent : _gold,
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                     ),
@@ -319,21 +313,21 @@ class _CouponCard extends StatelessWidget {
                 const Spacer(),
                 Text(
                   _unlockLabel(),
-                  style: const TextStyle(color: _muted, fontSize: 10.5),
+                  style: TextStyle(color: context.colors.mutedText, fontSize: 10.5),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             Text(
               coupon.customerName.isNotEmpty ? coupon.customerName : 'Customer',
-              style: const TextStyle(
-                  color: _text, fontWeight: FontWeight.w700, fontSize: 14,),
+              style: TextStyle(
+                  color: context.colors.text, fontWeight: FontWeight.w700, fontSize: 14,),
             ),
             if (coupon.sourceSummary.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(
                 'Earned from: ${coupon.sourceSummary}',
-                style: const TextStyle(color: _muted, fontSize: 11.5),
+                style: TextStyle(color: context.colors.mutedText, fontSize: 11.5),
               ),
             ],
             if (needsGift) ...[
@@ -454,8 +448,8 @@ class _SetGiftSheetState extends State<_SetGiftSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Container(
-        decoration: const BoxDecoration(
-          color: _surface,
+        decoration: BoxDecoration(
+          color: context.colors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.all(20),
@@ -466,12 +460,12 @@ class _SetGiftSheetState extends State<_SetGiftSheet> {
             children: [
               Text("What's inside the card?",
                   style: GoogleFonts.outfit(
-                      color: _text, fontSize: 18, fontWeight: FontWeight.w800,),),
+                      color: context.colors.text, fontSize: 18, fontWeight: FontWeight.w800,),),
               const SizedBox(height: 4),
               Text(
                 'For ${widget.coupon.customerName.isNotEmpty ? widget.coupon.customerName : 'this customer'}'
                 '${widget.coupon.sourceSummary.isNotEmpty ? ' — earned from ${widget.coupon.sourceSummary}' : ''}',
-                style: const TextStyle(color: _muted, fontSize: 12.5),
+                style: TextStyle(color: context.colors.mutedText, fontSize: 12.5),
               ),
               const SizedBox(height: 18),
               Row(
@@ -501,14 +495,14 @@ class _SetGiftSheetState extends State<_SetGiftSheet> {
                   controller: _valueCtrl,
                   autofocus: true,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: const TextStyle(color: _text),
-                  decoration: const InputDecoration(
+                  style: TextStyle(color: context.colors.text),
+                  decoration: InputDecoration(
                     labelText: 'Discount amount',
-                    labelStyle: TextStyle(color: _muted),
+                    labelStyle: TextStyle(color: context.colors.mutedText),
                     prefixText: '₹ ',
-                    prefixStyle: TextStyle(color: _text),
+                    prefixStyle: TextStyle(color: context.colors.text),
                     enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: _border),),
+                        borderSide: BorderSide(color: context.colors.border),),
                   ),
                 )
               else
@@ -516,21 +510,21 @@ class _SetGiftSheetState extends State<_SetGiftSheet> {
                   controller: _labelCtrl,
                   autofocus: true,
                   maxLength: 60,
-                  style: const TextStyle(color: _text),
-                  decoration: const InputDecoration(
+                  style: TextStyle(color: context.colors.text),
+                  decoration: InputDecoration(
                     labelText: 'Gift the customer will collect',
                     hintText: 'e.g. Free mobile cover',
-                    labelStyle: TextStyle(color: _muted),
-                    hintStyle: TextStyle(color: _muted),
-                    counterStyle: TextStyle(color: _muted),
+                    labelStyle: TextStyle(color: context.colors.mutedText),
+                    hintStyle: TextStyle(color: context.colors.mutedText),
+                    counterStyle: TextStyle(color: context.colors.mutedText),
                     enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: _border),),
+                        borderSide: BorderSide(color: context.colors.border),),
                   ),
                 ),
               const SizedBox(height: 14),
               Text('WHEN CAN THEY SCRATCH IT?',
                   style: TextStyle(
-                    color: _muted.withValues(alpha: 0.9),
+                    color: context.colors.mutedText.withValues(alpha: 0.9),
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1,
@@ -586,22 +580,22 @@ class _SetGiftSheetState extends State<_SetGiftSheet> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? _gold.withValues(alpha: 0.16) : _card,
+          color: selected ? _gold.withValues(alpha: 0.16) : context.colors.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? _gold : _border),
+          border: Border.all(color: selected ? _gold : context.colors.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
                 style: GoogleFonts.outfit(
-                  color: selected ? _gold : _text,
+                  color: selected ? _gold : context.colors.text,
                   fontWeight: FontWeight.w800,
                   fontSize: 14,
                 ),),
             const SizedBox(height: 2),
             Text(subtitle,
-                style: const TextStyle(color: _muted, fontSize: 11),),
+                style: TextStyle(color: context.colors.mutedText, fontSize: 11),),
           ],
         ),
       ),
@@ -614,11 +608,11 @@ class _SetGiftSheetState extends State<_SetGiftSheet> {
       label: Text(label),
       selected: selected,
       onSelected: (_) => setState(() => _unlockHoursOverride = hours),
-      backgroundColor: _card,
+      backgroundColor: context.colors.surface,
       selectedColor: _gold.withValues(alpha: 0.2),
-      side: BorderSide(color: selected ? _gold : _border),
+      side: BorderSide(color: selected ? _gold : context.colors.border),
       labelStyle: TextStyle(
-        color: selected ? _gold : _muted,
+        color: selected ? _gold : context.colors.mutedText,
         fontSize: 12,
         fontWeight: FontWeight.w700,
       ),

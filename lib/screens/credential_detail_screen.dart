@@ -13,16 +13,9 @@ import 'package:uuid/uuid.dart';
 import '../models/credential.dart';
 import '../models/credential_category.dart';
 
-const Color kSurface = Color(0xFF0D0D18);
-const Color kCard = Color(0xFF141420);
-const Color kCard2 = Color(0xFF1A1A28);
-const Color kPurple = Color(0xFF7B6FE0);
 const Color kGreen = Color(0xFF3DBA6F);
 const Color kGold = Color(0xFFF5C542);
 const Color kRed = Color(0xFFE05555);
-const Color kText = Color(0xFFEEEEF5);
-const Color kMuted = Color(0xFF7777A0);
-const Color kBorder = Color(0x267B6FE0);
 
 class CredentialDetailScreen extends StatefulWidget {
   final Credential? credential;
@@ -60,6 +53,14 @@ class _CredentialDetailScreenState extends State<CredentialDetailScreen> {
   bool _obscurePassword = true;
   bool _isLoading = false;
   bool _isSaving = false;
+
+  Color get kSurface => Theme.of(context).scaffoldBackgroundColor;
+  Color get kCard => Theme.of(context).cardColor;
+  Color get kCard2 => Theme.of(context).colorScheme.surfaceContainerHighest;
+  Color get kPurple => Theme.of(context).colorScheme.primary;
+  Color get kText => Theme.of(context).colorScheme.onSurface;
+  Color get kMuted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get kBorder => Theme.of(context).colorScheme.outlineVariant;
 
   bool get _isEditing => widget.credential != null;
 
@@ -184,7 +185,7 @@ class _CredentialDetailScreenState extends State<CredentialDetailScreen> {
         backgroundColor: kSurface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: kText),
+          icon: Icon(Icons.close, color: kText),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -204,7 +205,7 @@ class _CredentialDetailScreenState extends State<CredentialDetailScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(color: kPurple),
             )
           : SingleChildScrollView(
@@ -426,7 +427,7 @@ class _CredentialDetailScreenState extends State<CredentialDetailScreen> {
                 'Select category (optional)',
                 style: GoogleFonts.outfit(color: kMuted),
               ),
-              icon: const Icon(Icons.keyboard_arrow_down, color: kMuted),
+              icon: Icon(Icons.keyboard_arrow_down, color: kMuted),
               items: [
                 const DropdownMenuItem<String?>(
                   child: Text('None'),
@@ -559,7 +560,7 @@ class _CredentialDetailScreenState extends State<CredentialDetailScreen> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: kPurple),
+              borderSide: BorderSide(color: kPurple),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -581,7 +582,7 @@ class _CredentialDetailScreenState extends State<CredentialDetailScreen> {
             onPressed: () => Navigator.pop(context),
             style: OutlinedButton.styleFrom(
               foregroundColor: kMuted,
-              side: const BorderSide(color: kBorder),
+              side: BorderSide(color: kBorder),
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),

@@ -22,10 +22,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/app_changelog_service.dart';
 
-const Color _card = Color(0xFF16162A);
-const Color _bg = Color(0xFF0A0A1A);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _purple = Color(0xFFB21FFF);
 const Color _green = Color(0xFF4ADE80);
 
@@ -38,7 +34,7 @@ Future<void> maybeShowWhatsNew(BuildContext context) async {
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
     context: context,
-    backgroundColor: _card,
+    backgroundColor: Theme.of(context).colorScheme.surface,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -59,6 +55,10 @@ class AdminWhatsNewSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
+    final bg = theme.scaffoldBackgroundColor;
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -69,7 +69,7 @@ class AdminWhatsNewSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: _muted.withValues(alpha: 0.4),
+                color: muted.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -83,19 +83,19 @@ class AdminWhatsNewSheet extends StatelessWidget {
             Text(
               embedded ? 'In this build' : "What's new",
               style: GoogleFonts.outfit(
-                  color: _text, fontSize: 17, fontWeight: FontWeight.w700,),
+                  color: text, fontSize: 17, fontWeight: FontWeight.w700,),
             ),
           ],
         ),
         const SizedBox(height: 4),
         Text(
           'Build ${log.buildNumber}  ·  ${log.sha}  ·  ${log.date}',
-          style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),
+           style: GoogleFonts.outfit(color: muted, fontSize: 11.5),
         ),
         const SizedBox(height: 14),
         if (log.isEmpty)
           Text('No changes recorded for this build.',
-              style: GoogleFonts.outfit(color: _muted, fontSize: 13),)
+               style: GoogleFonts.outfit(color: muted, fontSize: 13),)
         else
           ConstrainedBox(
             constraints: BoxConstraints(
@@ -120,7 +120,7 @@ class AdminWhatsNewSheet extends StatelessWidget {
                       child: Text(
                         AppChangelogService.prettify(log.changes[i]),
                         style: GoogleFonts.outfit(
-                            color: _text, fontSize: 13, height: 1.45,),
+                             color: text, fontSize: 13, height: 1.45,),
                       ),
                     ),
                   ],
@@ -147,7 +147,7 @@ class AdminWhatsNewSheet extends StatelessWidget {
           const SizedBox(height: 6),
           Center(
             child: Text('Also under Settings → version',
-                style: GoogleFonts.outfit(color: _muted, fontSize: 11),),
+                 style: GoogleFonts.outfit(color: muted, fontSize: 11),),
           ),
         ],
       ],
@@ -158,7 +158,7 @@ class AdminWhatsNewSheet extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: _bg,
+           color: bg,
           borderRadius: BorderRadius.circular(14),
         ),
         child: content,

@@ -21,10 +21,6 @@ import '../widgets/server_busy_dialog.dart';
 import 'service_request_tracking_screen.dart';
 
 const Color _kPink = Color(0xFFFF4FA3);
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kSurface = Color(0xFFF8F8FF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
 
 class CustomOrderScreen extends StatefulWidget {
   const CustomOrderScreen({super.key});
@@ -117,16 +113,21 @@ class _CustomOrderScreenState extends State<CustomOrderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bg = theme.scaffoldBackgroundColor;
+    final surface = theme.colorScheme.surface;
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: bg,
       appBar: AppBar(
-        backgroundColor: _kBg,
+        backgroundColor: bg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _kText, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: text, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Custom Order', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 18)),
+        title: Text('Custom Order', style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w800, fontSize: 18)),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -150,9 +151,9 @@ class _CustomOrderScreenState extends State<CustomOrderScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Order anything, from anywhere', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 14)),
+                        Text('Order anything, from anywhere', style: GoogleFonts.outfit(color: text, fontWeight: FontWeight.w800, fontSize: 14)),
                         const SizedBox(height: 2),
-                        const Text('Manpower, medicine, fresh fish, meat, or anything else — describe it and a Hero will handle it.', style: TextStyle(color: _kMuted, fontSize: 11)),
+                        Text('Manpower, medicine, fresh fish, meat, or anything else — describe it and a Hero will handle it.', style: TextStyle(color: muted, fontSize: 11)),
                       ],
                     ),
                   ),
@@ -160,7 +161,7 @@ class _CustomOrderScreenState extends State<CustomOrderScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            Text('What do you want to order?', style: GoogleFonts.outfit(color: _kText, fontSize: 13, fontWeight: FontWeight.w700)),
+            Text('What do you want to order?', style: GoogleFonts.outfit(color: text, fontSize: 13, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             TextField(
               controller: _orderCtrl,
@@ -168,25 +169,25 @@ class _CustomOrderScreenState extends State<CustomOrderScreen> {
               style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'e.g., 2kg fresh chicken from any shop on Perundurai Road',
-                hintStyle: TextStyle(color: _kMuted.withValues(alpha: 0.6), fontSize: 13),
+                hintStyle: TextStyle(color: muted.withValues(alpha: 0.6), fontSize: 13),
                 filled: true,
-                fillColor: _kSurface,
+                fillColor: surface,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                 contentPadding: const EdgeInsets.all(16),
               ),
             ),
             const SizedBox(height: 20),
             Text('Delivery location (optional but recommended)',
-                style: GoogleFonts.outfit(color: _kText, fontSize: 13, fontWeight: FontWeight.w700),),
+                style: GoogleFonts.outfit(color: text, fontSize: 13, fontWeight: FontWeight.w700),),
             const SizedBox(height: 8),
             TextField(
               controller: _deliveryAddressCtrl,
               style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'Where should the Hero deliver this?',
-                hintStyle: TextStyle(color: _kMuted.withValues(alpha: 0.6), fontSize: 13),
+                hintStyle: TextStyle(color: muted.withValues(alpha: 0.6), fontSize: 13),
                 filled: true,
-                fillColor: _kSurface,
+                fillColor: surface,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                 contentPadding: const EdgeInsets.all(16),
               ),

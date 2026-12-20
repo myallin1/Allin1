@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../services/theme_context_extensions.dart';
 import '../widgets/economic_vision_banner.dart';
 import 'hero_pending_screen.dart';
 import 'hero_register_screen.dart';
@@ -19,18 +20,10 @@ import 'hero_register_screen.dart';
 // the reference look. Palette below is lifted straight from that file so
 // the hero and customer apps' opening screens read as one family — white
 // background, pink brand accent, the same ink/muted text colors.
-const Color _bg = Colors.white;
-const Color _card = Color(0xFFFFF3F9);
-const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 // "Register as Hero" button color — requested green, kept separate from
 // _gold since that's still used elsewhere (SnackBars) on this screen.
 const Color _registerGreen = Color(0xFF00C853);
-const Color _text = Color(0xFF4A1236);
-const Color _muted = Color(0xFF8A4E72);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _pinkLight = Color(0xFFFF92C8);
-const Color _border = Color(0xFFF0DCE8);
 
 class HeroLoginScreen extends StatefulWidget {
   const HeroLoginScreen({super.key});
@@ -492,9 +485,9 @@ class _HeroLoginScreenState extends State<HeroLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.background,
         elevation: 0,
         automaticallyImplyLeading: false,
       ),
@@ -517,8 +510,8 @@ class _HeroLoginScreenState extends State<HeroLoginScreen> {
                 width: 100,
                 height: 100,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFF4FA3), Color(0xFFFF92C8)],
+                  gradient: LinearGradient(
+                    colors: [context.colors.accent, context.colors.accentSecondary],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -532,7 +525,7 @@ class _HeroLoginScreenState extends State<HeroLoginScreen> {
               Text(
                 'Hero Partner',
                 style: GoogleFonts.outfit(
-                  color: _text,
+                  color: context.colors.text,
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
                 ),
@@ -541,7 +534,7 @@ class _HeroLoginScreenState extends State<HeroLoginScreen> {
               Text(
                 'Login to start accepting rides',
                 style: GoogleFonts.outfit(
-                  color: _muted,
+                  color: context.colors.mutedText,
                   fontSize: 14,
                 ),
               ),
@@ -573,9 +566,9 @@ class _HeroLoginScreenState extends State<HeroLoginScreen> {
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _loginWithGoogle,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _pink,
+                    backgroundColor: context.colors.accent,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: _pink.withValues(alpha: 0.5),
+                    disabledBackgroundColor: context.colors.accent.withValues(alpha: 0.5),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(15),
@@ -622,7 +615,7 @@ class _HeroLoginScreenState extends State<HeroLoginScreen> {
                   },
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _registerGreen,
-                    side: const BorderSide(color: _registerGreen),
+                    side: BorderSide(color: context.colors.accentTertiary),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -676,15 +669,15 @@ class _HowToBecomeHeroCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFF4FA3), Color(0xFFBE2A7A)],
+        gradient: LinearGradient(
+          colors: [context.colors.accent, context.colors.accentSecondary],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFFF4FA3).withValues(alpha: 0.28),
+            color: context.colors.accent.withValues(alpha: 0.28),
             blurRadius: 22,
             offset: const Offset(0, 12),
           ),

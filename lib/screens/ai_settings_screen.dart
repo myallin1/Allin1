@@ -11,6 +11,7 @@ import '../services/chitti/chitti_conversation_controller.dart';
 import '../services/chitti/chitti_voice_service.dart';
 import '../services/chitti/chitti_welcome_service.dart';
 import '../services/localization_service.dart';
+import '../services/theme_context_extensions.dart';
 
 class AiSettingsScreen extends StatefulWidget {
   const AiSettingsScreen({super.key});
@@ -743,9 +744,9 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     final activated = groqActivated; // kept for the top icon only — see header text fix below
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFBFE),
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: context.colors.surface,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded),
@@ -756,7 +757,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
           style: GoogleFonts.outfit(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: const Color(0xFF4A1236),
+            color: context.colors.appBarForeground,
           ),
         ),
       ),
@@ -765,12 +766,12 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
         child: Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: const Color(0x33FF4FA3)),
+            border: Border.all(color: context.colors.border),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFFF4FA3).withValues(alpha: 0.14),
+                color: context.colors.accent.withValues(alpha: 0.14),
                 blurRadius: 22,
                 offset: const Offset(0, 10),
               ),
@@ -784,8 +785,8 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFF4FA3), Color(0xFFB21FFF)],
+                      gradient: LinearGradient(
+                        colors: [context.colors.accent, context.colors.accentSecondary],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -806,7 +807,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                         Text(
                           'Personal AI Configuration',
                           style: GoogleFonts.outfit(
-                            color: const Color(0xFF4A1236),
+                            color: context.colors.text,
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                           ),
@@ -818,7 +819,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                                   : 'Groq is activated. Gemini is optional — add it below for photo-reading.')
                               : 'Save your Groq API key to unlock the full Chitti AI chat.',
                           style: GoogleFonts.outfit(
-                            color: const Color(0xFF8A4E72),
+                            color: context.colors.mutedText,
                             fontSize: 13,
                             height: 1.4,
                           ),
@@ -834,7 +835,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                   Text(
                     'Groq API Key',
                     style: GoogleFonts.outfit(
-                      color: const Color(0xFF4A1236),
+                      color: context.colors.text,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -848,20 +849,20 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                 focusNode: _apiKeyFocusNode,
                 obscureText: true,
                 style: GoogleFonts.outfit(
-                  color: const Color(0xFF351124),
+                  color: context.colors.text,
                   fontWeight: FontWeight.w600,
                 ),
                 decoration: InputDecoration(
                   hintText: 'Paste your Groq API key',
                   hintStyle: GoogleFonts.outfit(
-                    color: const Color(0xFF94697E),
+                    color: context.colors.mutedText,
                   ),
                   prefixIcon: const Icon(
                     Icons.key_rounded,
                     color: Color(0xFFFF4FA3),
                   ),
                   filled: true,
-                  fillColor: const Color(0xFFFFF1F8),
+                  fillColor: context.colors.subtleFill,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(18),
                     borderSide: BorderSide.none,
@@ -884,9 +885,9 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1F8),
+                  color: context.colors.subtleFill,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0x33FF4FA3)),
+                  border: Border.all(color: context.colors.border),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -897,7 +898,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                       child: Text(
                         "This key activates YOUR personal AI superhero — free to generate from Groq's console, stored securely on this device, never shared with anyone but Groq's own API.",
                         style: GoogleFonts.outfit(
-                          color: const Color(0xFF8A4E72),
+                          color: context.colors.mutedText,
                           fontSize: 12.5,
                           height: 1.45,
                           fontWeight: FontWeight.w600,
@@ -920,7 +921,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                   Text(
                     'Gemini API Key (optional)',
                     style: GoogleFonts.outfit(
-                      color: const Color(0xFF4A1236),
+                      color: context.colors.text,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -934,20 +935,20 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                 focusNode: _geminiKeyFocusNode,
                 obscureText: true,
                 style: GoogleFonts.outfit(
-                  color: const Color(0xFF351124),
+                  color: context.colors.text,
                   fontWeight: FontWeight.w600,
                 ),
                 decoration: InputDecoration(
                   hintText: 'Paste your Gemini API key',
                   hintStyle: GoogleFonts.outfit(
-                    color: const Color(0xFF94697E),
+                    color: context.colors.mutedText,
                   ),
                   prefixIcon: const Icon(
                     Icons.auto_awesome_rounded,
                     color: Color(0xFFB21FFF),
                   ),
                   filled: true,
-                  fillColor: const Color(0xFFFFF1F8),
+                  fillColor: context.colors.subtleFill,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(18),
                     borderSide: BorderSide.none,
@@ -965,7 +966,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
               Text(
                 'Used for the deeper photo-reading step when you tap "I Need This" in DMart or attach a photo in chat.',
                 style: GoogleFonts.outfit(
-                  color: const Color(0xFF8A4E72),
+                  color: context.colors.mutedText,
                   fontSize: 11.5,
                   height: 1.4,
                 ),
@@ -996,8 +997,8 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                     style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFF4FA3),
-                    foregroundColor: Colors.white,
+                    backgroundColor: context.colors.accent,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),

@@ -22,18 +22,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/cloudinary_upload_service.dart';
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/cached_cloud_image.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 const Color _red = Color(0xFFFF5252);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x1AFFFFFF);
 
 class AdminSosKycApprovalsScreen extends StatefulWidget {
   const AdminSosKycApprovalsScreen({super.key});
@@ -63,21 +57,21 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         elevation: 0,
         title: Row(
           children: [
             const Text('🆘', style: TextStyle(fontSize: 18)),
             const SizedBox(width: 8),
             Text('Cus SOS Approval',
-                style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800, fontSize: 18),), // FIX (UI standardization, Aug 11 2026): app-bar titles are 18sp app-wide
+                style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w800, fontSize: 18),), // FIX (UI standardization, Aug 11 2026): app-bar titles are 18sp app-wide
           ],
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: _border),
+          child: Container(height: 1, color: context.colors.border),
         ),
       ),
       body: StreamBuilder<QuerySnapshot>(
@@ -98,7 +92,7 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
                     Text('Error loading pending SOS requests',
                         style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w600, color: _red),),
                     const SizedBox(height: 8),
-                    Text('${snap.error}', style: const TextStyle(color: _muted, fontSize: 12), textAlign: TextAlign.center),
+                    Text('${snap.error}', style: TextStyle(color: context.colors.mutedText, fontSize: 12), textAlign: TextAlign.center),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () => setState(() {}),
@@ -127,7 +121,7 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
                   const Text('✅', style: TextStyle(fontSize: 56)),
                   const SizedBox(height: 16),
                   Text('No pending SOS verification requests',
-                      style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w600, color: _text),),
+                      style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w600, color: context.colors.text),),
                 ],
               ),
             );
@@ -188,9 +182,9 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(name, style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700)),
+        title: Text(name, style: GoogleFonts.outfit(color: context.colors.text, fontWeight: FontWeight.w700)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -213,13 +207,13 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
               // photo and compare it against what was typed, right
               // there, instead of a separate photo grid at the bottom.
               Text('Proof Verification',
-                  style: GoogleFonts.outfit(color: _muted, fontSize: 11, fontWeight: FontWeight.w700),),
+                  style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11, fontWeight: FontWeight.w700),),
               const SizedBox(height: 8),
               _detailRowWithPhoto('Aadhaar', aadhaarNumber, data['aadhaarDocUrl'] as String?),
               _detailRowWithPhoto('PAN', panNumber, data['panDocUrl'] as String?),
               _detailRowWithPhoto('License', licenseNumber, data['licenseDocUrl'] as String?),
               const SizedBox(height: 8),
-              Text('UID: $uid', style: const TextStyle(fontSize: 9, color: _muted, fontFamily: 'monospace')),
+              Text('UID: $uid', style: TextStyle(fontSize: 9, color: context.colors.mutedText, fontFamily: 'monospace')),
             ],
           ),
         ),
@@ -230,7 +224,7 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
               icon: const Icon(Icons.call_rounded, size: 16, color: _green),
               label: const Text('Call Customer', style: TextStyle(color: _green)),
             ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close', style: TextStyle(color: _muted))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Close', style: TextStyle(color: context.colors.mutedText))),
         ],
       ),
     );
@@ -266,10 +260,10 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label,
-                    style: const TextStyle(fontSize: 11, color: _muted, fontWeight: FontWeight.w600),),
+                    style: TextStyle(fontSize: 11, color: context.colors.mutedText, fontWeight: FontWeight.w600),),
                 const SizedBox(height: 2),
                 Text(value.isNotEmpty ? value : 'N/A',
-                    style: const TextStyle(fontSize: 13, color: _text, fontWeight: FontWeight.w700),),
+                    style: TextStyle(fontSize: 13, color: context.colors.text, fontWeight: FontWeight.w700),),
               ],
             ),
           ),
@@ -288,15 +282,15 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
                       errorBuilder: (_, __, ___) => Container(
                         width: 64,
                         height: 64,
-                        color: _card,
-                        child: const Icon(Icons.broken_image_outlined, color: _muted, size: 20),
+                        color: context.colors.surface,
+                        child: Icon(Icons.broken_image_outlined, color: context.colors.mutedText, size: 20),
                       ),
                     )
                   : Container(
                       width: 64,
                       height: 64,
-                      color: _card,
-                      child: const Icon(Icons.image_not_supported_outlined, color: _muted, size: 20),
+                      color: context.colors.surface,
+                      child: Icon(Icons.image_not_supported_outlined, color: context.colors.mutedText, size: 20),
                     ),
             ),
           ),
@@ -312,8 +306,8 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
           children: [
             SizedBox(
                 width: 90,
-                child: Text(label, style: const TextStyle(fontSize: 11, color: _muted, fontWeight: FontWeight.w600)),),
-            Expanded(child: Text(value, style: const TextStyle(fontSize: 12, color: _text))),
+                child: Text(label, style: TextStyle(fontSize: 11, color: context.colors.mutedText, fontWeight: FontWeight.w600)),),
+            Expanded(child: Text(value, style: TextStyle(fontSize: 12, color: context.colors.text))),
           ],
         ),
       );
@@ -323,15 +317,15 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Approve SOS Activation', style: TextStyle(color: _text, fontWeight: FontWeight.w700)),
+        title: Text('Approve SOS Activation', style: TextStyle(color: context.colors.text, fontWeight: FontWeight.w700)),
         content: Text(
           'Approve "${data['name'] ?? uid}"? Their SOS button will activate permanently.',
-          style: const TextStyle(color: _muted),
+          style: TextStyle(color: context.colors.mutedText),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel', style: TextStyle(color: _muted))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: TextStyle(color: context.colors.mutedText))),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: _green),
@@ -365,25 +359,25 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: _surface,
+          backgroundColor: context.colors.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Reject SOS Verification', style: TextStyle(color: _red, fontWeight: FontWeight.w700)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Reject "${data['name'] ?? uid}"? They can resubmit.', style: const TextStyle(color: _muted)),
+              Text('Reject "${data['name'] ?? uid}"? They can resubmit.', style: TextStyle(color: context.colors.mutedText)),
               const SizedBox(height: 12),
               TextField(
                 controller: reasonController,
                 autofocus: true,
                 maxLines: 2,
-                style: const TextStyle(color: _text),
-                decoration: const InputDecoration(
+                style: TextStyle(color: context.colors.text),
+                decoration: InputDecoration(
                   hintText: 'Reason for rejection (required)',
-                  hintStyle: TextStyle(color: _muted),
+                  hintStyle: TextStyle(color: context.colors.mutedText),
                   filled: true,
-                  fillColor: _card,
+                  fillColor: context.colors.surface,
                   border: OutlineInputBorder(),
                 ),
                 onChanged: (_) => setDialogState(() {}),
@@ -391,7 +385,7 @@ class _AdminSosKycApprovalsScreenState extends State<AdminSosKycApprovalsScreen>
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: TextStyle(color: _muted))),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: TextStyle(color: context.colors.mutedText))),
             ElevatedButton(
               onPressed: reasonController.text.trim().isEmpty ? null : () => Navigator.pop(ctx, reasonController.text.trim()),
               style: ElevatedButton.styleFrom(backgroundColor: _red),
@@ -447,9 +441,9 @@ class _SosKycApprovalCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x33FF4FA3)),
+        border: Border.all(color: context.colors.accent.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -460,7 +454,7 @@ class _SosKycApprovalCard extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [_pink, Color(0xFFB00020)]),
+                  gradient: LinearGradient(colors: [context.colors.accent, context.colors.accentSecondary]),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Center(
@@ -473,8 +467,8 @@ class _SosKycApprovalCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: const TextStyle(fontSize: 15, color: _text, fontWeight: FontWeight.w700)),
-                    if (phone.isNotEmpty) Text(phone, style: const TextStyle(fontSize: 11, color: _muted)),
+                    Text(name, style: TextStyle(fontSize: 15, color: context.colors.text, fontWeight: FontWeight.w700)),
+                    if (phone.isNotEmpty) Text(phone, style: TextStyle(fontSize: 11, color: context.colors.mutedText)),
                   ],
                 ),
               ),
@@ -488,12 +482,12 @@ class _SosKycApprovalCard extends StatelessWidget {
                 ),
               if (submittedAt != null)
                 Text('${submittedAt.toDate().day}/${submittedAt.toDate().month}',
-                    style: const TextStyle(fontSize: 10, color: _muted),),
+                    style: TextStyle(fontSize: 10, color: context.colors.mutedText),),
             ],
           ),
           if (address.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(address, style: const TextStyle(fontSize: 11, color: _muted), overflow: TextOverflow.ellipsis),
+            Text(address, style: TextStyle(fontSize: 11, color: context.colors.mutedText), overflow: TextOverflow.ellipsis),
           ],
           const SizedBox(height: 14),
           Row(
@@ -502,8 +496,8 @@ class _SosKycApprovalCard extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: onView,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _muted,
-                    side: const BorderSide(color: _border),
+                    foregroundColor: context.colors.mutedText,
+                    side: BorderSide(color: context.colors.border),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),

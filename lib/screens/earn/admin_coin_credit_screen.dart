@@ -9,14 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/firestore_usage_tracking.dart';
 
-const Color _bg = Color(0xFF0A0A12);
-const Color _card = Color(0xFF1A1A2A);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 const Color _red = Color(0xFFFF5252);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x1AFFFFFF);
 
 class AdminCoinCreditScreen extends StatefulWidget {
   const AdminCoinCreditScreen({super.key});
@@ -27,6 +22,11 @@ class AdminCoinCreditScreen extends StatefulWidget {
 class _AdminCoinCreditScreenState extends State<AdminCoinCreditScreen> {
   String _filterStatus = 'initiated';
   bool _processing = false;
+
+  Color get _card => Theme.of(context).cardColor;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _border => Theme.of(context).colorScheme.outlineVariant;
 
   // ── Verify a transaction: pending → verified ─────────────────
   // ================================================================
@@ -172,9 +172,9 @@ class _AdminCoinCreditScreenState extends State<AdminCoinCreditScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF12121E),
+         backgroundColor: Theme.of(context).colorScheme.surface,
         title: Text(
           'Admin — NJ Coins Credit',
           style: GoogleFonts.outfit(
@@ -202,7 +202,7 @@ class _AdminCoinCreditScreenState extends State<AdminCoinCreditScreen> {
                       decoration: BoxDecoration(
                         color: _filterStatus == s
                             ? _gold
-                            : const Color(0xFF1A1A2A),
+                             : _card,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: _filterStatus == s ? _gold : _border,
@@ -269,9 +269,9 @@ class _AdminCoinCreditScreenState extends State<AdminCoinCreditScreen> {
                         Expanded(
                           child: Text(
                             task,
-                            style: const TextStyle(
+                           style: TextStyle(
                               fontSize: 13,
-                              color: _text,
+                             color: _text,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

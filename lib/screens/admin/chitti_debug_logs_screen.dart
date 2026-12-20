@@ -20,11 +20,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../services/firestore_usage_tracking.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _card = Color(0xFF141420);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x267B6FE0);
 const Color _red = Color(0xFFE05555);
 const Color _green = Color(0xFF4ADE80);
 
@@ -38,6 +33,10 @@ class ChittiDebugLogsScreen extends StatefulWidget {
 class _ChittiDebugLogsScreenState extends State<ChittiDebugLogsScreen> {
   static const int _pageSize = 200;
 
+  Color get _bg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -49,10 +48,10 @@ class _ChittiDebugLogsScreenState extends State<ChittiDebugLogsScreen> {
           'Chitti Call Debug Logs',
           style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 16),
         ),
-        iconTheme: const IconThemeData(color: _text),
+         iconTheme: IconThemeData(color: _text),
         actions: [
           IconButton(
-            icon: const Icon(Icons.share_rounded, color: _text),
+             icon: Icon(Icons.share_rounded, color: _text),
             tooltip: 'Share as text',
             onPressed: _shareVisibleLogs,
           ),
@@ -179,6 +178,11 @@ class _CallLogGroup extends StatefulWidget {
 class _CallLogGroupState extends State<_CallLogGroup> {
   late bool _expanded = widget.initiallyExpanded;
 
+  Color get _card => Theme.of(context).cardColor;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _border => Theme.of(context).colorScheme.outlineVariant;
+
   // One-line verdict for this call, so the header alone answers "did it
   // work?" without expanding — the thing every debugging round this
   // session actually needed first.
@@ -268,7 +272,7 @@ class _CallLogGroupState extends State<_CallLogGroup> {
             ),
           ),
           if (_expanded) ...[
-            const Divider(color: _border, height: 1),
+             Divider(color: _border, height: 1),
             // Oldest step of THIS call first, so the sequence reads
             // top-to-bottom the way it actually happened — the opposite
             // of the collection's own newest-first ordering.

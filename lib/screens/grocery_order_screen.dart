@@ -25,17 +25,13 @@ import '../widgets/location_capture_field.dart';
 import '../widgets/quick_order_line_items.dart';
 import '../widgets/server_busy_dialog.dart';
 import 'dmart_screen.dart';
+import 'a1_department_screen.dart';
 import 'grocery_order_status_screen.dart';
 import 'hero_search_radar_screen.dart';
 import 'service_request_tracking_screen.dart';
 
 const Color _kPink = Color(0xFFFF4FA3);
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kSurface = Color(0xFFF8F8FF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
 const Color _kGreen = Color(0xFF00C853);
-const Color _kBorder = Color(0xFFEEEEF5);
 
 class GroceryOrderScreen extends StatefulWidget {
   const GroceryOrderScreen({super.key});
@@ -43,7 +39,14 @@ class GroceryOrderScreen extends StatefulWidget {
   State<GroceryOrderScreen> createState() => _GroceryOrderScreenState();
 }
 
-class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware {
+class _GroceryOrderScreenState extends State<GroceryOrderScreen>
+    with RouteAware {
+  Color get _kBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _kSurface => Theme.of(context).colorScheme.surface;
+  Color get _kText => Theme.of(context).colorScheme.onSurface;
+  Color get _kMuted => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
+  Color get _kBorder => Theme.of(context).dividerColor;
+
   List<OrderLineItem> _lineItems = [OrderLineItem()];
   // NEW (per Nizam's request — every service request needs a real
   // navigable delivery point for the hero): this form used to collect
@@ -135,11 +138,13 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
       builder: (dialogContext) => AlertDialog(
         backgroundColor: _kBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text('Before you open DMart', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 16)),
+        title: Text('Before you open DMart',
+            style: GoogleFonts.outfit(
+                color: _kText, fontWeight: FontWeight.w800, fontSize: 16)),
         // FIX (QA bug — dense single paragraph was hard to scan):
         // refactored into a clean 3-step numbered list, one action per
         // line, same information as before.
-        content: const Column(
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -150,29 +155,36 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
             SizedBox(height: 14),
             _DmartStep(
               number: '1',
-              text: 'When DMart asks for your location, enter Pincode 641014 (Coimbatore) or 400001 (Mumbai).',
+              text:
+                  'When DMart asks for your location, enter Pincode 641014 (Coimbatore) or 400001 (Mumbai).',
             ),
             SizedBox(height: 10),
             _DmartStep(
               number: '2',
-              text: 'Add whatever you need to your DMart cart, then take screenshots of it.',
+              text:
+                  'Add whatever you need to your DMart cart, then take screenshots of it.',
             ),
             SizedBox(height: 10),
             _DmartStep(
               number: '3',
-              text: 'Come back and upload those screenshots in our Send Order section below.',
+              text:
+                  'Come back and upload those screenshots in our Send Order section below.',
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel', style: TextStyle(color: _kMuted)),
+            child: Text('Cancel', style: TextStyle(color: _kMuted)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _kGreen, padding: const EdgeInsets.symmetric(vertical: 12)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: _kGreen,
+                padding: const EdgeInsets.symmetric(vertical: 12)),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Got it, Open DMart', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Got it, Open DMart',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -183,6 +195,78 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
         MaterialPageRoute<void>(builder: (_) => const DmartScreen()),
       );
     }
+  }
+
+  Future<void> _openStoresSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: _kBorder,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Stores',
+                style: GoogleFonts.outfit(
+                  color: _kText,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Choose how you want to shop for groceries.',
+                style: TextStyle(color: _kMuted),
+              ),
+              const SizedBox(height: 16),
+              _StoreChoiceTile(
+                icon: Icons.storefront_rounded,
+                color: _kPink,
+                title: 'A1 Department',
+                subtitle: 'Allin1 neighbourhood supermarket demo',
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  Navigator.push<void>(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const A1DepartmentScreen(),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+              _StoreChoiceTile(
+                icon: Icons.shopping_basket_rounded,
+                color: _kGreen,
+                title: 'DMart Store',
+                subtitle: 'Browse the existing DMart online flow',
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _openDmartWithPincodeNotice(context);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _pickImages() async {
@@ -201,13 +285,16 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
       });
       if (result.files.length > _maxImages && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Only the first $_maxImages images were added.')),
+          const SnackBar(
+              content: Text('Only the first $_maxImages images were added.')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not pick images: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Could not pick images: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -247,7 +334,8 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
       // `details['listImageUrl']` to show a "📷 Photo list attached"
       // badge -- both point at the same first image.
       final uploadService = CloudinaryUploadService();
-      final imagesToUpload = _pickedFiles.where((f) => f.bytes != null).toList();
+      final imagesToUpload =
+          _pickedFiles.where((f) => f.bytes != null).toList();
       final listImageUrls = await Future.wait(
         imagesToUpload.map(
           (file) => uploadService.uploadImageBytes(
@@ -258,7 +346,8 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
         ),
       );
 
-      final resolvedCustomerPhone = await AuthService().resolveCustomerPhone(user);
+      final resolvedCustomerPhone =
+          await AuthService().resolveCustomerPhone(user);
       await service.createServiceRequest(
         preGeneratedRequestId: requestId,
         requestType: 'grocery_order',
@@ -273,7 +362,9 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
           // each line item's qty + name, comma-separated.
           'listText': _lineItems
               .where((it) => !it.isEmpty)
-              .map((it) => [it.qty.trim(), it.name.trim()].where((s) => s.isNotEmpty).join(' '))
+              .map((it) => [it.qty.trim(), it.name.trim()]
+                  .where((s) => s.isNotEmpty)
+                  .join(' '))
               .join(', '),
           'listImageUrl': listImageUrls.isNotEmpty ? listImageUrls.first : null,
           'listImageUrls': listImageUrls,
@@ -283,10 +374,12 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
         },
       );
 
-      unawaited(Future.delayed(
-        const Duration(seconds: kServiceRequestPingExpirySeconds),
-        () => ServiceRequestService().markTimeoutIfStillPending(requestId),
-      ),);
+      unawaited(
+        Future.delayed(
+          const Duration(seconds: kServiceRequestPingExpirySeconds),
+          () => ServiceRequestService().markTimeoutIfStillPending(requestId),
+        ),
+      );
 
       if (!mounted) return;
       await Navigator.pushReplacement(
@@ -319,10 +412,13 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
         backgroundColor: _kBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _kText, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              color: _kText, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Grocery Order', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 18)),
+        title: Text('Grocery Order',
+            style: GoogleFonts.outfit(
+                color: _kText, fontWeight: FontWeight.w800, fontSize: 18)),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -346,9 +442,15 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Type it or snap a photo', style: GoogleFonts.outfit(color: _kText, fontWeight: FontWeight.w800, fontSize: 14)),
+                        Text('Type it or snap a photo',
+                            style: GoogleFonts.outfit(
+                                color: _kText,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14)),
                         const SizedBox(height: 2),
-                        const Text('Write your grocery list below, upload a photo of a handwritten list, or both.', style: TextStyle(color: _kMuted, fontSize: 11)),
+                        Text(
+                            'Write your grocery list below, upload a photo of a handwritten list, or both.',
+                            style: TextStyle(color: _kMuted, fontSize: 11)),
                       ],
                     ),
                   ),
@@ -356,7 +458,9 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
               ),
             ),
             const SizedBox(height: 24),
-            Text('Your grocery list', style: GoogleFonts.outfit(color: _kText, fontSize: 17, fontWeight: FontWeight.w700)),
+            Text('Your grocery list',
+                style: GoogleFonts.outfit(
+                    color: _kText, fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             QuickOrderLineItemsForm(
               items: _lineItems,
@@ -370,13 +474,19 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
             // thumbnail wrap below showing every picked screenshot with its
             // own remove (x) button, so the customer can review/prune the
             // whole batch before submitting.
-            Text('Or upload photos of your list (up to $_maxImages)', style: GoogleFonts.outfit(color: _kText, fontSize: 17, fontWeight: FontWeight.w700)),
+            Text('Or upload photos of your list (up to $_maxImages)',
+                style: GoogleFonts.outfit(
+                    color: _kText, fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             // NEW (per Nizam/CTO's DMart UX workaround): points customers
             // coming back from the "Store Order" DMart WebView straight at
             // this uploader, since that's how their DMart cart actually
             // becomes a real order (see _openDmartWithPincodeNotice above).
-            const Text('Upload your DMart cart screenshots here!', style: TextStyle(color: _kGreen, fontSize: 11.5, fontWeight: FontWeight.w600)),
+            const Text('Upload your DMart cart screenshots here!',
+                style: TextStyle(
+                    color: _kGreen,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             GestureDetector(
               onTap: _pickedFiles.length >= _maxImages ? null : _pickImages,
@@ -386,12 +496,17 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
                 decoration: BoxDecoration(
                   color: _kSurface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _pickedFiles.isNotEmpty ? _kGreen.withValues(alpha: 0.4) : _kBorder),
+                  border: Border.all(
+                      color: _pickedFiles.isNotEmpty
+                          ? _kGreen.withValues(alpha: 0.4)
+                          : _kBorder),
                 ),
                 child: Row(
                   children: [
                     Icon(
-                      _pickedFiles.isNotEmpty ? Icons.check_circle_rounded : Icons.add_a_photo_outlined,
+                      _pickedFiles.isNotEmpty
+                          ? Icons.check_circle_rounded
+                          : Icons.add_a_photo_outlined,
                       color: _pickedFiles.isNotEmpty ? _kGreen : _kPink,
                     ),
                     const SizedBox(width: 12),
@@ -400,7 +515,9 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
                         _pickedFiles.isEmpty
                             ? 'Tap to choose images'
                             : '${_pickedFiles.length}/$_maxImages image${_pickedFiles.length == 1 ? '' : 's'} selected',
-                        style: TextStyle(color: _pickedFiles.isNotEmpty ? _kText : _kMuted, fontSize: 13),
+                        style: TextStyle(
+                            color: _pickedFiles.isNotEmpty ? _kText : _kMuted,
+                            fontSize: 13),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -425,12 +542,15 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: _kBorder),
                           image: file.bytes != null
-                              ? DecorationImage(image: MemoryImage(file.bytes!), fit: BoxFit.cover)
+                              ? DecorationImage(
+                                  image: MemoryImage(file.bytes!),
+                                  fit: BoxFit.cover)
                               : null,
                           color: _kSurface,
                         ),
                         child: file.bytes == null
-                            ? const Icon(Icons.image_outlined, color: _kMuted, size: 20)
+                            ? Icon(Icons.image_outlined,
+                                color: _kMuted, size: 20)
                             : null,
                       ),
                       Positioned(
@@ -441,8 +561,10 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
                           child: Container(
                             width: 20,
                             height: 20,
-                            decoration: const BoxDecoration(color: _kText, shape: BoxShape.circle),
-                            child: const Icon(Icons.close_rounded, color: Colors.white, size: 14),
+                            decoration: BoxDecoration(
+                                color: _kText, shape: BoxShape.circle),
+                            child: const Icon(Icons.close_rounded,
+                                color: Colors.white, size: 14),
                           ),
                         ),
                       ),
@@ -452,7 +574,9 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
               ),
             ],
             const SizedBox(height: 20),
-            Text('Delivery location', style: GoogleFonts.outfit(color: _kText, fontSize: 17, fontWeight: FontWeight.w700)),
+            Text('Delivery location',
+                style: GoogleFonts.outfit(
+                    color: _kText, fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             TextField(
               controller: _deliveryAddressCtrl,
@@ -460,10 +584,13 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: 'Where should the Hero deliver your groceries?',
-                hintStyle: TextStyle(color: _kMuted.withValues(alpha: 0.6), fontSize: 13),
+                hintStyle: TextStyle(
+                    color: _kMuted.withValues(alpha: 0.6), fontSize: 13),
                 filled: true,
                 fillColor: _kSurface,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none),
                 contentPadding: const EdgeInsets.all(16),
               ),
             ),
@@ -496,56 +623,77 @@ class _GroceryOrderScreenState extends State<GroceryOrderScreen> with RouteAware
             children: [
               Expanded(
                 child: SizedBox(
-                  
                   child: ElevatedButton.icon(
                     key: const Key('grocery_send_order_button'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _kPink,
                       elevation: 4,
                       shadowColor: _kPink.withValues(alpha: 0.4),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 12),
                     ),
                     onPressed: _canSubmit ? _submit : null,
                     icon: _submitting
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : const Icon(Icons.shopping_cart_checkout_rounded, color: Colors.white, size: 18),
-                    label: Text('Send Order', style: GoogleFonts.outfit(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2))
+                        : const Icon(Icons.shopping_cart_checkout_rounded,
+                            color: Colors.white, size: 18),
+                    label: Text('Send Order',
+                        style: GoogleFonts.outfit(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold)),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: SizedBox(
-                  
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: _kGreen, width: 1.4),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                     ),
-                    onPressed: () => _openDmartWithPincodeNotice(context),
-                    icon: const Icon(Icons.storefront_rounded, color: _kGreen, size: 18),
-                    label: Text('Store Order', style: GoogleFonts.outfit(color: _kGreen, fontSize: 17, fontWeight: FontWeight.bold)),
+                    onPressed: _openStoresSheet,
+                    icon: const Icon(Icons.storefront_rounded,
+                        color: _kGreen, size: 18),
+                    label: Text('Stores',
+                        style: GoogleFonts.outfit(
+                            color: _kGreen,
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold)),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: SizedBox(
-                  
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: _kPink, width: 1.4),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                     ),
                     onPressed: () => Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const GroceryOrderStatusScreen()),
+                      MaterialPageRoute(
+                          builder: (_) => const GroceryOrderStatusScreen()),
                     ),
-                    icon: const Icon(Icons.receipt_long_rounded, color: _kPink, size: 18),
-                    label: Text('Status', style: GoogleFonts.outfit(color: _kPink, fontSize: 17, fontWeight: FontWeight.bold)),
+                    icon: const Icon(Icons.receipt_long_rounded,
+                        color: _kPink, size: 18),
+                    label: Text('Status',
+                        style: GoogleFonts.outfit(
+                            color: _kPink,
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold)),
                   ),
                 ),
               ),
@@ -573,10 +721,12 @@ class _DmartStep extends StatelessWidget {
           width: 22,
           height: 22,
           alignment: Alignment.center,
-          decoration: const BoxDecoration(color: _kGreen, shape: BoxShape.circle),
+          decoration:
+              const BoxDecoration(color: _kGreen, shape: BoxShape.circle),
           child: Text(
             number,
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+                color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
           ),
         ),
         const SizedBox(width: 10),
@@ -585,11 +735,86 @@ class _DmartStep extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               text,
-              style: const TextStyle(color: _kMuted, fontSize: 13.5, height: 1.4),
+               style: TextStyle(
+                 color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
+                 fontSize: 13.5,
+                 height: 1.4,
+               ),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _StoreChoiceTile extends StatelessWidget {
+  const _StoreChoiceTile({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color.withValues(alpha: 0.07),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, color: Colors.white, size: 25),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.outfit(
+                         color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                       style: TextStyle(
+                         color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
+                         fontSize: 12,
+                       ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: color),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

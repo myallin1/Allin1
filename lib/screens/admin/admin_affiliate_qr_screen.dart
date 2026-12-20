@@ -32,6 +32,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../services/affiliate_service.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../services/qr_image_saver_stub.dart'
     if (dart.library.html) '../../services/qr_image_saver_web.dart';
 import 'admin_campaign_detail_screen.dart';
@@ -114,6 +115,13 @@ class _AdminAffiliateQrScreenState extends State<AdminAffiliateQrScreen> {
   Color _fgColor = Colors.black;
   Color _bgColor = Colors.white;
   String? _statusMessage;
+  String _customerDestination = 'https://my-allin1.web.app/exchange';
+
+  static const Map<String, String> _kCustomerDestinations = {
+    '📱 Exchange Hub': 'https://my-allin1.web.app/exchange',
+    '🛍️ New Mobiles': 'https://my-allin1.web.app/mobiles',
+    '🏠 App Home': 'https://my-allin1.web.app/',
+  };
 
   // ── Centre logo (Aug 13 2026 — Nizam: "qr generate pannurathulayum qr
   // center la logo image vachu build pannikuramari system venum") ─────
@@ -278,11 +286,13 @@ class _AdminAffiliateQrScreenState extends State<AdminAffiliateQrScreen> {
         return;
       }
 
-      String destination = 'https://erode-super-app.web.app/';
+      String destination = 'https://my-allin1.web.app/';
       if (_type == _AffiliateType.hero) {
         destination = 'https://hero-allin1.web.app/';
       } else if (_type == _AffiliateType.seller) {
         destination = 'https://grow-allin1.web.app/';
+      } else if (_type == _AffiliateType.customer) {
+        destination = _customerDestination;
       }
 
       final code = await AffiliateService.instance.createAffiliateCode(
@@ -604,15 +614,15 @@ class _AdminAffiliateQrScreenState extends State<AdminAffiliateQrScreen> {
     const double qrSize = 220;
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.surface,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'Affiliate QR Generator',
-          style: TextStyle(color: _text, fontWeight: FontWeight.w700),
+          style: TextStyle(color: context.colors.appBarForeground, fontWeight: FontWeight.w700),
         ),
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -643,6 +653,38 @@ class _AdminAffiliateQrScreenState extends State<AdminAffiliateQrScreen> {
                         _buildTypeChip(_AffiliateType.seller),
                       ],
                     ),
+                    if (_type == _AffiliateType.customer) ...[
+                      const SizedBox(height: 10),
+                      const Text(
+                        'DESTINATION PAGE',
+                        style: TextStyle(
+                          color: _muted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: _kCustomerDestinations.entries.map((e) {
+                          final isSel = _customerDestination == e.value;
+                          return ChoiceChip(
+                            label: Text(e.key),
+                            selected: isSel,
+                            onSelected: (_) => setState(() => _customerDestination = e.value),
+                            selectedColor: _pink,
+                            backgroundColor: _bg,
+                            labelStyle: TextStyle(
+                              color: isSel ? Colors.white : _muted,
+                              fontSize: 11,
+                              fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     TextField(
                       controller: _labelController,

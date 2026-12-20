@@ -54,13 +54,8 @@ const Color kRed     = Color(0xFFFF5252);
 /// the screen repaints whenever the customer changes theme in Settings.
 ///
 /// Some screens (login_screen.dart, settings_screen.dart) are shared
-/// across Customer/Hero AND Admin/Seller apps -- but ThemeService is
-/// only provided in the Customer + Hero app trees (Admin/Seller keep
-/// their own separate fixed dark palette, per Nizam's earlier scoping
-/// decision). So this is deliberately defensive: if ThemeService isn't
-/// found above this widget in the tree (Admin/Seller case), it silently
-/// does nothing and the screen just keeps its default palette values
-/// above -- no crash, no exception surfaced to the caller.
+/// across all four app flavors. The lookup remains defensive for isolated
+/// widget tests and boot/error surfaces that intentionally have no provider.
 void syncAppPalette(BuildContext context) {
   ThemeService ts;
   try {

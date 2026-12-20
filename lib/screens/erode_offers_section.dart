@@ -19,6 +19,7 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../models/mobile_models.dart' show youtubeVideoId;
 import '../services/cloudinary_upload_service.dart';
 import '../services/hive_cache.dart';
+import '../services/firestore_usage_tracking.dart';
 import '../services/migration_gate_service.dart';
 import '../widgets/cached_cloud_image.dart';
 import '../widgets/premium_theme.dart';
@@ -303,7 +304,7 @@ class _ErodeOffersSectionState extends State<ErodeOffersSection> {
         final snap = await FirebaseFirestore.instance
             .collection('erode_offers')
             .where('active', isEqualTo: true)
-            .get();
+            .trackedGet(screen: 'erode_offers', action: 'active_offers');
         // Stored as a plain List<Map> so it survives Hive serialization.
         // createdAt (a Timestamp) is converted to epoch millis for the
         // same reason, and used only for sorting.
@@ -312,8 +313,7 @@ class _ErodeOffersSectionState extends State<ErodeOffersSection> {
           final ts = data['createdAt'];
           return <String, dynamic>{
             '__id': d.id,
-            '__createdAtMs':
-                ts is Timestamp ? ts.millisecondsSinceEpoch : 0,
+            '__createdAtMs': ts is Timestamp ? ts.millisecondsSinceEpoch : 0,
             ...data..remove('createdAt'),
           };
         }).toList();
@@ -340,19 +340,21 @@ class _ErodeOffersSectionState extends State<ErodeOffersSection> {
 
     if (raw == null) return null;
 
-    final records = raw
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList()
-      ..sort((a, b) => ((b['__createdAtMs'] as int?) ?? 0)
-          .compareTo((a['__createdAtMs'] as int?) ?? 0),);
+    final records = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList()
+      ..sort(
+        (a, b) => ((b['__createdAtMs'] as int?) ?? 0)
+            .compareTo((a['__createdAtMs'] as int?) ?? 0),
+      );
 
     return records
-        .map((m) => _OfferRecord(
-              id: (m['__id'] as String?) ?? '',
-              data: Map<String, dynamic>.from(m)
-                ..remove('__id')
-                ..remove('__createdAtMs'),
-            ),)
+        .map(
+          (m) => _OfferRecord(
+            id: (m['__id'] as String?) ?? '',
+            data: Map<String, dynamic>.from(m)
+              ..remove('__id')
+              ..remove('__createdAtMs'),
+          ),
+        )
         .toList();
   }
 
@@ -526,8 +528,11 @@ class _ErodeOffersSectionState extends State<ErodeOffersSection> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.local_offer_rounded,
-                color: Colors.white, size: 26,),
+            const Icon(
+              Icons.local_offer_rounded,
+              color: Colors.white,
+              size: 26,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -636,13 +641,15 @@ class _ErodeOffersSectionState extends State<ErodeOffersSection> {
           const SizedBox(height: 12),
           Text(
             title,
-            style: GoogleFonts.outfit(color: _offerInk, fontSize: 14, fontWeight: FontWeight.w800),
+            style: GoogleFonts.outfit(
+                color: _offerInk, fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(color: _offerMuted, fontSize: 11, fontWeight: FontWeight.w600),
+            style: GoogleFonts.outfit(
+                color: _offerMuted, fontSize: 11, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -747,113 +754,128 @@ class _OfferCardState extends State<_OfferCard> {
                 child: inlineController != null
                     ? const SizedBox.shrink()
                     : Stack(
-                  fit: StackFit.expand,
-                  children: [
-                      if (hasImage)
-                        ColoredBox(
-                          color: const Color(0xFFF3E7EF), // Neutral backing for letterbox bars
-                          child: Image(
-                            image: CachedNetworkImageProvider(
-                              CloudinaryUploadService.optimizedUrl(imageUrl,
-                                  width: 720,),
-                            ),
-                            fit: BoxFit.contain, // Changed to contain to show full image
-                            errorBuilder: (_, __, ___) => _posterFallback(offerPercent),
-                          ),
-                        )
-                      else
-                        _posterFallback(offerPercent),
-
-                      // Scrim so white text stays readable over any photo.
-                      const DecoratedBox(
-                        decoration: BoxDecoration(gradient: kImageScrim),
-                        child: SizedBox.expand(),
-                      ),
-
-                      if (offerPercent != null)
-                        Positioned(
-                          top: 12,
-                          left: 12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 7,),
-                            decoration: BoxDecoration(
-                              gradient: kBrandGradient,
-                              borderRadius: BorderRadius.circular(kRadiusSm),
-                              boxShadow: glowShadow(kPremiumPink, strength: 0.7),
-                            ),
-                            child: Text(
-                              '$offerPercent% OFF',
-                              style: GoogleFonts.outfit(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                          ),
-                        ),
-
-                      // WATCH OFFER badge display ONLY here — the real tap
-                      // target for it lives in the outer Stack below (see the
-                      // "Aug 29 2026" note above _OfferCard.build), painted on
-                      // top of the whole-card InkWell so it wins that corner
-                      // without any Text in this box being able to swallow it.
-                      if (videoId != null)
-                        const Positioned(
-                          top: 12,
-                          right: 12,
-                          child: IgnorePointer(
-                            child: VideoGlowBadge(
-                                label: 'WATCH OFFER', compact: false,),
-                          ),
-                        ),
-
-                      Positioned(
-                        left: 16,
-                        right: 16,
-                        bottom: 14,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              shopName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.outfit(
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.3,
-                                shadows: const [
-                                  Shadow(color: Colors.black54, blurRadius: 8),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            GlassChip(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.schedule_rounded,
-                                      color: Colors.white, size: 12,),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    _formatValidTill(validTill),
-                                    style: GoogleFonts.outfit(
-                                      color: Colors.white,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                        fit: StackFit.expand,
+                        children: [
+                          if (hasImage)
+                            ColoredBox(
+                              color: const Color(
+                                  0xFFF3E7EF), // Neutral backing for letterbox bars
+                              child: Image(
+                                image: CachedNetworkImageProvider(
+                                  CloudinaryUploadService.optimizedUrl(
+                                    imageUrl,
+                                    width: 720,
                                   ),
-                                ],
+                                ),
+                                fit: BoxFit
+                                    .contain, // Changed to contain to show full image
+                                errorBuilder: (_, __, ___) =>
+                                    _posterFallback(offerPercent),
+                              ),
+                            )
+                          else
+                            _posterFallback(offerPercent),
+
+                          // Scrim so white text stays readable over any photo.
+                          const DecoratedBox(
+                            decoration: BoxDecoration(gradient: kImageScrim),
+                            child: SizedBox.expand(),
+                          ),
+
+                          if (offerPercent != null)
+                            Positioned(
+                              top: 12,
+                              left: 12,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  gradient: kBrandGradient,
+                                  borderRadius:
+                                      BorderRadius.circular(kRadiusSm),
+                                  boxShadow:
+                                      glowShadow(kPremiumPink, strength: 0.7),
+                                ),
+                                child: Text(
+                                  '$offerPercent% OFF',
+                                  style: GoogleFonts.outfit(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
                               ),
                             ),
-                          ],
-                        ),
+
+                          // WATCH OFFER badge display ONLY here — the real tap
+                          // target for it lives in the outer Stack below (see the
+                          // "Aug 29 2026" note above _OfferCard.build), painted on
+                          // top of the whole-card InkWell so it wins that corner
+                          // without any Text in this box being able to swallow it.
+                          if (videoId != null)
+                            const Positioned(
+                              top: 12,
+                              right: 12,
+                              child: IgnorePointer(
+                                child: VideoGlowBadge(
+                                  label: 'WATCH OFFER',
+                                  compact: false,
+                                ),
+                              ),
+                            ),
+
+                          Positioned(
+                            left: 16,
+                            right: 16,
+                            bottom: 14,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  shopName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.outfit(
+                                    color: Colors.white,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.3,
+                                    shadows: const [
+                                      Shadow(
+                                          color: Colors.black54, blurRadius: 8),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                GlassChip(
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.schedule_rounded,
+                                        color: Colors.white,
+                                        size: 12,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        _formatValidTill(validTill),
+                                        style: GoogleFonts.outfit(
+                                          color: Colors.white,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                  ],
-                ),
               ),
 
               // Footer strip — the "pass" tear-off edge.
@@ -863,8 +885,9 @@ class _OfferCardState extends State<_OfferCard> {
                   Navigator.push(
                     context,
                     MaterialPageRoute<void>(
-                        builder: (_) =>
-                            OfferDetailScreen(offerId: offerId, data: data),),
+                      builder: (_) =>
+                          OfferDetailScreen(offerId: offerId, data: data),
+                    ),
                   );
                 },
                 child: Padding(
@@ -878,8 +901,11 @@ class _OfferCardState extends State<_OfferCard> {
                           color: kPremiumPink.withValues(alpha: 0.10),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.local_offer_rounded,
-                            color: kPremiumPink, size: 13,),
+                        child: const Icon(
+                          Icons.local_offer_rounded,
+                          color: kPremiumPink,
+                          size: 13,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -899,8 +925,11 @@ class _OfferCardState extends State<_OfferCard> {
                           style: premiumBody(context, size: 9.5),
                         ),
                       ),
-                      Icon(Icons.arrow_forward_ios_rounded,
-                          color: context.premium.muted, size: 11,),
+                      Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        color: context.premium.muted,
+                        size: 11,
+                      ),
                     ],
                   ),
                 ),
@@ -923,8 +952,9 @@ class _OfferCardState extends State<_OfferCard> {
                   Navigator.push(
                     context,
                     MaterialPageRoute<void>(
-                        builder: (_) =>
-                            OfferDetailScreen(offerId: offerId, data: data),),
+                      builder: (_) =>
+                          OfferDetailScreen(offerId: offerId, data: data),
+                    ),
                   );
                 },
               ),
@@ -941,7 +971,9 @@ class _OfferCardState extends State<_OfferCard> {
               behavior: HitTestBehavior.opaque,
               onTap: onPlayTapped,
               child: const VideoGlowBadge(
-                  label: 'WATCH OFFER', compact: false,),
+                label: 'WATCH OFFER',
+                compact: false,
+              ),
             ),
           ),
         // FIX (Aug 31 2026 re-audit): the YoutubePlayer must NOT sit
@@ -983,8 +1015,11 @@ class _OfferCardState extends State<_OfferCard> {
                         color: Colors.black.withValues(alpha: 0.55),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.close_rounded,
-                          color: Colors.white, size: 16,),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      ),
                     ),
                   ),
                 ),
@@ -1030,7 +1065,8 @@ class OfferDetailScreen extends StatelessWidget {
   final String offerId;
   final Map<String, dynamic> data;
 
-  const OfferDetailScreen({required this.offerId, required this.data, super.key});
+  const OfferDetailScreen(
+      {required this.offerId, required this.data, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -1050,7 +1086,9 @@ class OfferDetailScreen extends StatelessWidget {
         backgroundColor: const Color(0xFFFFF6FA),
         elevation: 0,
         iconTheme: const IconThemeData(color: _offerInk),
-        title: Text('Offer Details', style: GoogleFonts.outfit(color: _offerInk, fontWeight: FontWeight.w800)),
+        title: Text('Offer Details',
+            style: GoogleFonts.outfit(
+                color: _offerInk, fontWeight: FontWeight.w800)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -1108,12 +1146,14 @@ class OfferDetailScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            if (imageUrl != null && imageUrl.isNotEmpty) const SizedBox(height: 16),
+            if (imageUrl != null && imageUrl.isNotEmpty)
+              const SizedBox(height: 16),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [_offerPurple, _offerPink]),
+                gradient:
+                    const LinearGradient(colors: [_offerPurple, _offerPink]),
                 borderRadius: BorderRadius.circular(26),
               ),
               child: Column(
@@ -1121,18 +1161,27 @@ class OfferDetailScreen extends StatelessWidget {
                 children: [
                   Text(
                     shopName,
-                    style: GoogleFonts.outfit(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
+                    style: GoogleFonts.outfit(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      offerPercent != null ? '$offerPercent% OFF' : 'SPECIAL OFFER',
-                      style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 9),
+                      offerPercent != null
+                          ? '$offerPercent% OFF'
+                          : 'SPECIAL OFFER',
+                      style: GoogleFonts.outfit(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 9),
                     ),
                   ),
                 ],
@@ -1162,7 +1211,8 @@ class OfferDetailScreen extends StatelessWidget {
                       onTap: () => _launchPhone(phone),
                     ),
                   ),
-                if (phone.isNotEmpty && lat != null && lng != null) const SizedBox(width: 12),
+                if (phone.isNotEmpty && lat != null && lng != null)
+                  const SizedBox(width: 12),
                 if (lat != null && lng != null)
                   Expanded(
                     child: _actionButton(
@@ -1189,7 +1239,8 @@ class OfferDetailScreen extends StatelessWidget {
     return 'Limited period offer';
   }
 
-  Widget _detailTile({required IconData icon, required String label, required String value}) {
+  Widget _detailTile(
+      {required IconData icon, required String label, required String value}) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -1206,9 +1257,17 @@ class OfferDetailScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: GoogleFonts.outfit(color: _offerMuted, fontSize: 7, fontWeight: FontWeight.w700)),
+                Text(label,
+                    style: GoogleFonts.outfit(
+                        color: _offerMuted,
+                        fontSize: 7,
+                        fontWeight: FontWeight.w700)),
                 const SizedBox(height: 3),
-                Text(value, style: GoogleFonts.outfit(color: _offerInk, fontSize: 9.5, fontWeight: FontWeight.w700)),
+                Text(value,
+                    style: GoogleFonts.outfit(
+                        color: _offerInk,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -1236,7 +1295,11 @@ class OfferDetailScreen extends StatelessWidget {
           children: [
             Icon(icon, color: Colors.white, size: 22),
             const SizedBox(height: 6),
-            Text(label, style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 8)),
+            Text(label,
+                style: GoogleFonts.outfit(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 8)),
           ],
         ),
       ),

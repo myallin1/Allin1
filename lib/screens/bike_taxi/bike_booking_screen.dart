@@ -18,6 +18,7 @@ import 'package:provider/provider.dart';
 import '../../app_navigator.dart' show chittiRouteObserver;
 import '../../config/fare_rates.dart';
 import '../../config/ride_catalog.dart';
+import '../../config/city_config.dart';
 import '../../models/ride_model.dart';
 import '../../services/app_minimizer_service.dart';
 import '../../services/auth_prompt_service.dart';
@@ -312,6 +313,12 @@ class _BikeBookingScreenState extends State<BikeBookingScreen>
   bool _isInitializingLocation = true;
   bool _locationPermissionRequired = false;
   String _startupStatus = 'Loading map and checking GPS...';
+  String _rideCity = kDefaultCity;
+
+  LatLng get _cityFallbackCenter {
+    final center = cityCenterCoordinates(_rideCity);
+    return LatLng(center.$1, center.$2);
+  }
 
   // ── Lifecycle ─────────────────────────────────────────────────
   @override
@@ -402,7 +409,7 @@ class _BikeBookingScreenState extends State<BikeBookingScreen>
         if (!mounted) {
           return;
         }
-        _moveMainMap(_myPositionLatLng ?? kErodeCenter, 15.5);
+        _moveMainMap(_myPositionLatLng ?? _cityFallbackCenter, 15.5);
         if (_searchMapCenter != null) {
           _moveSearchMap(_searchMapCenter!, 16);
         }
@@ -960,7 +967,7 @@ class _BikeBookingScreenState extends State<BikeBookingScreen>
 
   void _flushMainMapMove() {
     _mainMapReady = true;
-    final center = _pendingMainMapCenter ?? _mapCenter ?? kErodeCenter;
+    final center = _pendingMainMapCenter ?? _mapCenter ?? _cityFallbackCenter;
     final zoom = _pendingMainMapZoom ?? 15.5;
     _moveMainMap(center, zoom);
   }
@@ -1153,6 +1160,8 @@ class _BikeBookingScreenState extends State<BikeBookingScreen>
   /// Seeds the map immediately from local knowledge, then kicks GPS off
   /// in the background. Returns as soon as the seed is on screen.
   Future<void> _seedPickupInstantly() async {
+    // Resolve the selected city before applying the no-GPS fallback.
+    _rideCity = await CityService.getCurrentCity();
     // 1. Anything already in memory wins — the dashboard warms
     //    LocationService on app open, so this is often already here.
     final cachedPos = _locationService.currentPosition;
@@ -1193,7 +1202,7 @@ class _BikeBookingScreenState extends State<BikeBookingScreen>
     //    here — and critically still gets a working, bookable map
     //    rather than a spinner.
     _applySeed(
-      kErodeCenter,
+      _cityFallbackCenter,
       status: 'Set your pickup on the map, or wait for GPS',
     );
     unawaited(_refineLocationInBackground());
@@ -1858,7 +1867,7 @@ class _BikeBookingScreenState extends State<BikeBookingScreen>
         (_pickupLocation!['lng'] as num).toDouble(),
       );
     }
-    return _myPositionLatLng ?? _mapCenter ?? kErodeCenter;
+    return _myPositionLatLng ?? _mapCenter ?? _cityFallbackCenter;
   }
 
   void _primeSearchMap() {
@@ -2422,7 +2431,7 @@ class _BikeBookingScreenState extends State<BikeBookingScreen>
         (_dropLocation!['lng'] as num).toDouble(),
       );
     }
-    return kErodeCenter;
+    return _cityFallbackCenter;
   }
 
   Widget _buildLocationRequiredState() {
@@ -3002,8 +3011,8 @@ class _BikeBookingScreenState extends State<BikeBookingScreen>
         borderRadius: BorderRadius.circular(24),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
-          width: 76,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          width: 88,
+          padding: const EdgeInsets.fromLTRB(5, 4, 5, 6),
           decoration: BoxDecoration(
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(24),
@@ -3013,147 +3022,133 @@ class _BikeBookingScreenState extends State<BikeBookingScreen>
                   : _border,
             ),
           ),
-          child: Transform.scale(
-            scale: 0.9,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 34,
-                  height: 34,
-                  child: Builder(
-                    builder: (context) {
-                      // Same taxi pink slot mapping as the Home dashboard
-                      // and the confirm-ride sheet (vehicle_selection_
-                      // bottom_sheet.dart) — bike=1, auto=2, cab=3,
-                      // parcel=4, mini_truck/lorry=5. emergency_manpower
-                      // has no pink asset yet.
-                      const pinkSlots = {
-                        'bike': 1,
-                        'auto': 2,
-                        'cab': 3,
-                        'parcel': 4,
-                        'mini_truck': 5,
-                        'lorry': 5,
-                      };
-                      // Photo Realistic theme — covers 'emergency_manpower'
-                      // too, which has no pink asset yet, since a photo
-                      // needs no bespoke asset production.
-                      const photoUrls = {
-                        'bike':
-                            'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=200&q=80',
-                        'auto':
-                            'https://images.unsplash.com/photo-1601362840469-51e4d8d58785?w=200&q=80',
-                        'cab':
-                            'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=200&q=80',
-                        'parcel':
-                            'https://images.unsplash.com/photo-1595246140625-573b715d11dc?w=200&q=80',
-                        'mini_truck':
-                            'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=200&q=80',
-                        'lorry':
-                            'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=200&q=80',
-                        'emergency_manpower':
-                            'https://images.unsplash.com/photo-1600880292203-757bb62b4baf?w=200&q=80',
-                      };
-                      final iconTheme =
-                          context.watch<ThemeService>().iconThemeKey;
-                      final photoUrl = photoUrls[categoryKey];
-                      if (iconTheme == 'photo_realistic' && photoUrl != null) {
-                        // CHANGED (Nizam: "photo theme ah innum vera level la
-                        // set pannlam") — same shadow+ring elevated-tile
-                        // treatment used app-wide now.
-                        return DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.white, width: 1.5),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.18),
-                                blurRadius: 5,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8.5),
-                            child: CachedCloudImage(
-                              photoUrl,
-                              cacheWidth: 136,
-                              errorWidget: Image.asset(
-                                assetPath,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => Icon(
-                                  fallbackIcon,
-                                  color: _accentOrange,
-                                  size: 30,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-                      final pinkSlot = pinkSlots[categoryKey];
-                      final isPink =
-                          pinkSlot != null && iconTheme == 'pink_white_3d';
-                      if (isPink) {
-                        return Image.asset(
-                          'assets/images/pink_icons/taxi_${pinkSlot}_a.webp',
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => Image.asset(
-                            assetPath,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => Icon(
-                              fallbackIcon,
-                              color: _accentOrange,
-                              size: 30,
-                            ),
-                          ),
-                        );
-                      }
-                      return Image.asset(
-                        assetPath,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => Icon(
-                          fallbackIcon,
-                          color: _accentOrange,
-                          size: 30,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 4),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? const Color(0xFFFF4FA3)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: isSelected
-                        ? [
-                            BoxShadow(
-                              color: const Color(0xFFFF4FA3)
-                                  .withValues(alpha: 0.28),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                          ]
-                        : null,
-                  ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Keep the vehicle name in the open top area so the artwork
+              // gets the full visual slot below it. This is layout-only;
+              // category keys and selection callbacks remain unchanged.
+              SizedBox(
+                height: 20,
+                child: Center(
                   child: Text(
                     label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.outfit(
-                      color: isSelected ? Colors.white : _textPrimary,
+                      color: isSelected ? _accentOrange : _textPrimary,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 2),
+              SizedBox(
+                width: 52,
+                height: 52,
+                child: Builder(
+                  builder: (context) {
+                    // Same taxi pink slot mapping as the Home dashboard
+                    // and the confirm-ride sheet (vehicle_selection_
+                    // bottom_sheet.dart) — bike=1, auto=2, cab=3,
+                    // parcel=4, mini_truck/lorry=5. emergency_manpower
+                    // has no pink asset yet.
+                    const pinkSlots = {
+                      'bike': 1,
+                      'auto': 2,
+                      'cab': 3,
+                      'parcel': 4,
+                      'mini_truck': 5,
+                      'lorry': 5,
+                    };
+                    // Photo Realistic theme — covers 'emergency_manpower'
+                    // too, which has no pink asset yet, since a photo
+                    // needs no bespoke asset production.
+                    const photoUrls = {
+                      'bike':
+                          'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=200&q=80',
+                      'auto':
+                          'https://images.unsplash.com/photo-1601362840469-51e4d8d58785?w=200&q=80',
+                      'cab':
+                          'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=200&q=80',
+                      'parcel':
+                          'https://images.unsplash.com/photo-1595246140625-573b715d11dc?w=200&q=80',
+                      'mini_truck':
+                          'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=200&q=80',
+                      'lorry':
+                          'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=200&q=80',
+                      'emergency_manpower':
+                          'https://images.unsplash.com/photo-1600880292203-757bb62b4baf?w=200&q=80',
+                    };
+                    final iconTheme =
+                        context.watch<ThemeService>().iconThemeKey;
+                    final photoUrl = photoUrls[categoryKey];
+                    if (iconTheme == 'photo_realistic' && photoUrl != null) {
+                      // CHANGED (Nizam: "photo theme ah innum vera level la
+                      // set pannlam") — same shadow+ring elevated-tile
+                      // treatment used app-wide now.
+                      return DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white, width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.18),
+                              blurRadius: 5,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8.5),
+                          child: CachedCloudImage(
+                            photoUrl,
+                            cacheWidth: 136,
+                            errorWidget: Image.asset(
+                              assetPath,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => Icon(
+                                fallbackIcon,
+                                color: _accentOrange,
+                                size: 30,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    final pinkSlot = pinkSlots[categoryKey];
+                    final isPink =
+                        pinkSlot != null && iconTheme == 'pink_white_3d';
+                    if (isPink) {
+                      return Image.asset(
+                        'assets/images/pink_icons/taxi_${pinkSlot}_a.webp',
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => Image.asset(
+                          assetPath,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => Icon(
+                            fallbackIcon,
+                            color: _accentOrange,
+                            size: 30,
+                          ),
+                        ),
+                      );
+                    }
+                    return Image.asset(
+                      assetPath,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => Icon(
+                        fallbackIcon,
+                        color: _accentOrange,
+                        size: 30,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -3430,7 +3425,8 @@ class _BikeBookingScreenState extends State<BikeBookingScreen>
                         FlutterMap(
                           mapController: _searchMapController,
                           options: MapOptions(
-                            initialCenter: _searchMapCenter ?? kErodeCenter,
+                            initialCenter:
+                                _searchMapCenter ?? _cityFallbackCenter,
                             initialZoom: 16,
                             minZoom: 12,
                             maxZoom: 18,

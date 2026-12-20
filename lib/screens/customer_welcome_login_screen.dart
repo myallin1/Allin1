@@ -47,14 +47,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth_service.dart';
 import '../services/hive_cache.dart';
 import '../services/local_sync_service.dart';
+import '../services/city_service.dart';
+import '../services/session_service.dart';
 import '../services/localization_service.dart';
-
-const Color _kPink = Color(0xFFFF4FA3);
-const Color _kPinkLight = Color(0xFFFF92C8);
-const Color _kInk = Color(0xFF4A1236);
-const Color _kMuted = Color(0xFF8A4E72);
-const Color _kBorder = Color(0xFFF0DCE8);
-const Color _kFieldFill = Color(0xFFFFF6FA);
+import '../config/city_config.dart';
+import '../services/theme_context_extensions.dart';
 
 class CustomerWelcomeLoginScreen extends StatefulWidget {
   /// Where to go once the customer is done here (signed in, or chose
@@ -72,6 +69,13 @@ class CustomerWelcomeLoginScreen extends StatefulWidget {
 
 class _CustomerWelcomeLoginScreenState
     extends State<CustomerWelcomeLoginScreen> {
+  Color get _accent => context.colors.accent;
+  Color get _accentSecondary => context.colors.accentSecondary;
+  Color get _text => context.colors.text;
+  Color get _muted => context.colors.mutedText;
+  Color get _border => context.colors.border;
+  Color get _surface => context.colors.surface;
+
   static const String _googleWebClientId =
       '357526153693-02b0behmsf3k720jujg3e8j82frj04q7.apps.googleusercontent.com';
 
@@ -115,12 +119,17 @@ class _CustomerWelcomeLoginScreenState
 
   Future<void> _afterSignIn(String uid) async {
     await FirebaseAuth.instance.currentUser?.getIdToken(true);
-    unawaited(
-      LocalSyncService.instance.syncAll(
-        userId: uid,
-        city: 'Erode', // TODO: make dynamic when multi-city goes live
-      ),
-    );
+    final city = await CityService.getCurrentCity();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      await SessionService().saveSession(
+        userType: UserType.customer,
+        uid: user.uid,
+        email: user.email ?? '',
+        displayName: user.displayName,
+      );
+    }
+    unawaited(LocalSyncService.instance.syncAll(userId: uid, city: city));
     if (mounted) await _continueAsGuest();
   }
 
@@ -168,10 +177,10 @@ class _CustomerWelcomeLoginScreenState
         // Genuinely new account — bind the typed mobile number, same
         // field-naming convention used everywhere else in this app
         // ('phoneNumber' and 'phone' both kept in sync).
-        
+
         final prefs = await SharedPreferences.getInstance();
         final String? source = prefs.getString('campaign_source');
-        
+
         await userDocRef.set({
           'uid': user.uid,
           'email': user.email,
@@ -181,6 +190,8 @@ class _CustomerWelcomeLoginScreenState
           'phone': mobile,
           if (source != null) 'source': source,
           'isSetupComplete': true,
+          'city': citySlugFromName(await CityService.getCurrentCity()) ??
+              kDefaultCity,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
@@ -204,12 +215,14 @@ class _CustomerWelcomeLoginScreenState
       if (existingDoc.exists) {
         final data = existingDoc.data() ?? {};
         await HiveCache.cacheUserProfile({
+          'uid': user.uid,
           'name': data['name'] ?? user.displayName ?? '',
           'email': data['email'] ?? user.email ?? '',
           'phone': cachedPhone,
         });
       } else {
         await HiveCache.cacheUserProfile({
+          'uid': user.uid,
           'name': user.displayName ?? '',
           'email': user.email ?? '',
           'phone': cachedPhone,
@@ -235,7 +248,7 @@ class _CustomerWelcomeLoginScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.colors.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -251,15 +264,15 @@ class _CustomerWelcomeLoginScreenState
                       width: 74,
                       height: 74,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [_kPink, _kPinkLight],
+                        gradient: LinearGradient(
+                          colors: [_accent, _accentSecondary],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(22),
-                        boxShadow: const [
+                        boxShadow: [
                           BoxShadow(
-                            color: Color(0x24FF4FA3),
+                            color: _accent.withValues(alpha: 0.14),
                             blurRadius: 22,
                             offset: Offset(0, 12),
                           ),
@@ -278,21 +291,21 @@ class _CustomerWelcomeLoginScreenState
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     "That'll Bapx NJ Tech",
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: _kInk,
+                      color: _text,
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Order food, grocery, tech & book bike rides in Erode',
+                  Text(
+                    'Order food, grocery, tech & book bike rides near you',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: _kMuted,
+                      color: _muted,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       height: 1.4,
@@ -302,10 +315,10 @@ class _CustomerWelcomeLoginScreenState
                   const SizedBox(height: 26),
 
                   // ── Language selector ──────────────────────────
-                  const Text(
+                  Text(
                     'மொழி / Language',
                     style: TextStyle(
-                      color: _kInk,
+                      color: _text,
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
@@ -320,10 +333,10 @@ class _CustomerWelcomeLoginScreenState
                   const SizedBox(height: 22),
 
                   // ── Mobile number field ─────────────────────────
-                  const Text(
+                  Text(
                     'Mobile Number',
                     style: TextStyle(
-                      color: _kInk,
+                      color: _text,
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
@@ -332,7 +345,7 @@ class _CustomerWelcomeLoginScreenState
                   TextField(
                     controller: _mobileController,
                     keyboardType: TextInputType.phone,
-                    style: const TextStyle(color: _kInk, fontSize: 15),
+                    style: TextStyle(color: _text, fontSize: 15),
                     onChanged: (_) {
                       if (_mobileError != null) {
                         setState(() => _mobileError = null);
@@ -340,22 +353,24 @@ class _CustomerWelcomeLoginScreenState
                     },
                     decoration: InputDecoration(
                       hintText: 'Enter your mobile number',
-                      hintStyle: TextStyle(color: _kMuted.withValues(alpha: 0.6)),
-                      prefixIcon: const Icon(Icons.phone_iphone_rounded, color: _kMuted),
+                      hintStyle:
+                          TextStyle(color: _muted.withValues(alpha: 0.6)),
+                      prefixIcon: Icon(Icons.phone_iphone_rounded,
+                          color: _muted),
                       filled: true,
-                      fillColor: _kFieldFill,
+                      fillColor: _surface,
                       errorText: _mobileError,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: _kBorder),
+                        borderSide: BorderSide(color: _border),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: _kBorder),
+                        borderSide: BorderSide(color: _border),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: _kPink, width: 1.6),
+                        borderSide: BorderSide(color: _accent, width: 1.6),
                       ),
                     ),
                   ),
@@ -366,24 +381,26 @@ class _CustomerWelcomeLoginScreenState
                   SizedBox(
                     height: 54,
                     child: ElevatedButton(
-                      onPressed: _busy ? null : () => unawaited(_signInWithGoogle()),
+                      onPressed:
+                          _busy ? null : () => unawaited(_signInWithGoogle()),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
-                        foregroundColor: _kInk,
-                        disabledBackgroundColor: Colors.white.withValues(alpha: 0.6),
+                        foregroundColor: _text,
+                        disabledBackgroundColor:
+                            Colors.white.withValues(alpha: 0.6),
                         elevation: 0,
-                        side: const BorderSide(color: _kBorder, width: 1.2),
+                        side: BorderSide(color: _border, width: 1.2),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(15),
                         ),
                       ),
                       child: _busy
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.4,
-                                color: _kPink,
+                                color: _accent,
                               ),
                             )
                           : const _GoogleButtonLabel(),
@@ -392,8 +409,9 @@ class _CustomerWelcomeLoginScreenState
 
                   const SizedBox(height: 10),
                   TextButton(
-                    onPressed: _busy ? null : () => unawaited(_continueAsGuest()),
-                    style: TextButton.styleFrom(foregroundColor: _kMuted),
+                    onPressed:
+                        _busy ? null : () => unawaited(_continueAsGuest()),
+                    style: TextButton.styleFrom(foregroundColor: _muted),
                     child: const Text(
                       'Login Later  →',
                       style: TextStyle(
@@ -403,12 +421,12 @@ class _CustomerWelcomeLoginScreenState
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'You can look around freely.\n'
                     "We'll only ask you to sign in when you book.",
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: _kMuted,
+                      color: _muted,
                       fontSize: 11.5,
                       height: 1.5,
                     ),
@@ -433,10 +451,10 @@ class _CustomerWelcomeLoginScreenState
           padding: const EdgeInsets.symmetric(vertical: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFFFFF3F9) : _kFieldFill,
+            color: isSelected ? _accent.withValues(alpha: 0.10) : _surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isSelected ? _kPink : _kBorder,
+              color: isSelected ? _accent : _border,
               width: isSelected ? 1.8 : 1.2,
             ),
           ),
@@ -446,7 +464,7 @@ class _CustomerWelcomeLoginScreenState
               Text(
                 lang.label,
                 style: TextStyle(
-                  color: _kInk,
+                  color: _text,
                   fontSize: 13.5,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 ),
@@ -454,7 +472,7 @@ class _CustomerWelcomeLoginScreenState
               const SizedBox(height: 2),
               Icon(
                 isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                color: isSelected ? _kPink : _kBorder,
+                color: isSelected ? _accent : _border,
                 size: 15,
               ),
             ],
@@ -477,9 +495,9 @@ class _GoogleButtonLabel extends StatelessWidget {
           width: 22,
           height: 22,
           decoration: BoxDecoration(
-            color: _kFieldFill,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: _kBorder),
+            border: Border.all(color: context.colors.border),
           ),
           child: const Center(
             child: Text(
@@ -493,12 +511,12 @@ class _GoogleButtonLabel extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        const Text(
+        Text(
           'Continue with Google',
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w800,
-            color: _kInk,
+            color: context.colors.text,
           ),
         ),
       ],

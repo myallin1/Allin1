@@ -67,6 +67,8 @@ class DevTaskIssue {
     required this.state,
     required this.url,
     required this.updatedAt,
+    this.codexStage,
+    this.pullRequestUrl,
   });
 
   final int number;
@@ -76,6 +78,10 @@ class DevTaskIssue {
   final String state;
   final String url;
   final DateTime? updatedAt;
+
+  /// Null for existing Claude/Gemini issues.
+  final String? codexStage;
+  final String? pullRequestUrl;
 }
 
 /// One pull request against this repo — the "did Claude Code actually
@@ -232,15 +238,9 @@ class ChittiDevMonitorService {
     const empty = DevMonitorSnapshot(runs: [], issues: [], latestRelease: null);
 
     final token = await ChittiDevTaskService.readToken();
-    if (token == null || token.trim().isEmpty) {
-      return const DevMonitorSnapshot(
-        runs: [],
-        issues: [],
-        latestRelease: null,
-        error: 'No GitHub token saved yet — add it in Admin AI Configuration '
-            '(Developer Automation) first.',
-      );
-    }
+    // Public repositories can be monitored without credentials. Creating
+    // issues and approving plans still require the owner's GitHub token.
+    final hasToken = token != null && token.trim().isNotEmpty;
 
     final repo = await ChittiDevTaskService.readRepo();
     if (repo.owner.trim().isEmpty || repo.name.trim().isEmpty) {
@@ -248,13 +248,13 @@ class ChittiDevMonitorService {
         runs: [],
         issues: [],
         latestRelease: null,
-        error:
-            'GitHub owner/repo not set — add them in Admin AI Configuration.',
+        error: 'GitHub owner/repo not set — open Dev > Development Monitor '
+            '> Repo Configuration.',
       );
     }
 
     final headers = {
-      'Authorization': 'Bearer $token',
+      if (hasToken) 'Authorization': 'Bearer $token',
       'Accept': 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
     };
@@ -262,10 +262,16 @@ class ChittiDevMonitorService {
 
     try {
       final results = await Future.wait([
-        http.get(Uri.parse('$base/actions/runs?per_page=$limit'),
-            headers: headers,),
-        http.get(Uri.parse('$base/issues?state=all&per_page=$limit'),
-            headers: headers,),
+        http.get(
+          Uri.parse('$base/actions/runs?per_page=$limit'),
+          headers: headers,
+        ),
+        http.get(
+          Uri.parse(
+            '$base/issues?state=all&sort=updated&direction=desc&per_page=${limit < 30 ? 30 : limit}',
+          ),
+          headers: headers,
+        ),
         http.get(Uri.parse('$base/releases/latest'), headers: headers),
       ]);
 
@@ -278,8 +284,12 @@ class ChittiDevMonitorService {
           runs: const [],
           issues: const [],
           latestRelease: null,
-          error: 'GitHub rejected the token (${runsRes.statusCode}). It may be '
-              'expired, or missing the Actions/Contents read permission.',
+          error: hasToken
+              ? 'GitHub rejected the token (${runsRes.statusCode}). It may be '
+                  'expired, or missing the Actions/Contents read permission.'
+              : 'GitHub public read limit reached (${runsRes.statusCode}). '
+                  'Add a GitHub token in Dev > Development Monitor > '
+                  'Repo Configuration to continue.',
         );
       }
       if (runsRes.statusCode == 404) {
@@ -287,8 +297,9 @@ class ChittiDevMonitorService {
           runs: const [],
           issues: const [],
           latestRelease: null,
-          error: 'Repo ${repo.owner}/${repo.name} not found, or the token '
-              "can't see it. Check the owner/repo values.",
+          error: 'Repo ${repo.owner}/${repo.name} not found or private. '
+              'Check the repo, or add its GitHub token in Dev > '
+              'Development Monitor > Repo Configuration.',
         );
       }
 
@@ -297,32 +308,90 @@ class ChittiDevMonitorService {
         final body = jsonDecode(runsRes.body) as Map<String, dynamic>;
         for (final r in (body['workflow_runs'] as List<dynamic>? ?? [])) {
           final m = r as Map<String, dynamic>;
-          runs.add(DevWorkflowRun(
-            name: (m['name'] as String?) ?? 'Workflow',
-            status: (m['status'] as String?) ?? 'unknown',
-            conclusion: m['conclusion'] as String?,
-            branch: (m['head_branch'] as String?) ?? '',
-            url: (m['html_url'] as String?) ?? '',
-            updatedAt: DateTime.tryParse((m['updated_at'] as String?) ?? ''),
-          ),);
+          runs.add(
+            DevWorkflowRun(
+              name: (m['name'] as String?) ?? 'Workflow',
+              status: (m['status'] as String?) ?? 'unknown',
+              conclusion: m['conclusion'] as String?,
+              branch: (m['head_branch'] as String?) ?? '',
+              url: (m['html_url'] as String?) ?? '',
+              updatedAt: DateTime.tryParse((m['updated_at'] as String?) ?? ''),
+            ),
+          );
         }
       }
 
       final issues = <DevTaskIssue>[];
       if (issuesRes.statusCode == 200) {
+        var codexCount = 0;
         for (final i in (jsonDecode(issuesRes.body) as List<dynamic>)) {
           final m = i as Map<String, dynamic>;
           // GitHub's issues endpoint returns pull requests too; they
           // carry a "pull_request" key. Filtering them keeps this list
           // to actual dev tasks, which is what this screen is for.
           if (m.containsKey('pull_request')) continue;
-          issues.add(DevTaskIssue(
-            number: (m['number'] as num?)?.toInt() ?? 0,
-            title: (m['title'] as String?) ?? '(untitled)',
-            state: (m['state'] as String?) ?? 'open',
-            url: (m['html_url'] as String?) ?? '',
-            updatedAt: DateTime.tryParse((m['updated_at'] as String?) ?? ''),
-          ),);
+          final body = (m['body'] as String?) ?? '';
+          final isCodex = body.split(RegExp(r'\r?\n')).any(
+                (line) => line.trim() == '[chitti-codex]',
+              );
+          if (isCodex && codexCount >= 5) continue;
+          if (isCodex) codexCount++;
+          final labels = ((m['labels'] as List<dynamic>?) ?? [])
+              .whereType<Map<String, dynamic>>()
+              .map((label) => label['name'])
+              .whereType<String>()
+              .toSet();
+          String? codexStage;
+          if (isCodex) {
+            if (labels.contains('chitti:failed')) {
+              codexStage = 'Failed';
+            } else if (labels.contains('chitti:review-ready')) {
+              codexStage = 'PR ready';
+            } else if (labels.contains('chitti:coding')) {
+              codexStage = 'Approved · coding';
+            } else if (labels.contains('chitti:awaiting-approval')) {
+              codexStage = 'Plan ready · needs approval';
+            } else if (labels.contains('chitti:planning')) {
+              codexStage = 'Planning';
+            } else {
+              codexStage = 'Queued';
+            }
+          }
+          String? pullRequestUrl;
+          // Only a completed Codex issue needs an extra request. The worker
+          // posts the draft PR URL in a marked issue comment.
+          if (codexStage == 'PR ready') {
+            final commentsRes = await http.get(
+              Uri.parse('$base/issues/${m['number']}/comments?per_page=30'),
+              headers: headers,
+            );
+            if (commentsRes.statusCode == 200) {
+              final comments = jsonDecode(commentsRes.body) as List<dynamic>;
+              for (final comment in comments.reversed) {
+                final text =
+                    (comment as Map<String, dynamic>)['body'] as String? ?? '';
+                if (!text.startsWith('[chitti-codex-pr]')) continue;
+                final match = RegExp(
+                  r'https://github\.com/[^/\s]+/[^/\s]+/pull/\d+',
+                ).firstMatch(text);
+                if (match != null) {
+                  pullRequestUrl = match.group(0);
+                  break;
+                }
+              }
+            }
+          }
+          issues.add(
+            DevTaskIssue(
+              number: (m['number'] as num?)?.toInt() ?? 0,
+              title: (m['title'] as String?) ?? '(untitled)',
+              state: (m['state'] as String?) ?? 'open',
+              url: (m['html_url'] as String?) ?? '',
+              updatedAt: DateTime.tryParse((m['updated_at'] as String?) ?? ''),
+              codexStage: codexStage,
+              pullRequestUrl: pullRequestUrl,
+            ),
+          );
         }
       }
 
@@ -354,13 +423,15 @@ class ChittiDevMonitorService {
           final url = asset['browser_download_url'] as String?;
           if (url == null || !name.toLowerCase().endsWith('.apk')) continue;
           if (!name.startsWith('allin1-admin-')) continue;
-          apks.add(DevApkAsset(
-            name: name,
-            downloadUrl: url,
-            sizeBytes: (asset['size'] as num?)?.toInt() ?? 0,
-            updatedAt:
-                DateTime.tryParse((asset['updated_at'] as String?) ?? ''),
-          ),);
+          apks.add(
+            DevApkAsset(
+              name: name,
+              downloadUrl: url,
+              sizeBytes: (asset['size'] as num?)?.toInt() ?? 0,
+              updatedAt:
+                  DateTime.tryParse((asset['updated_at'] as String?) ?? ''),
+            ),
+          );
         }
         apks.sort((a, b) {
           final at = a.updatedAt;
@@ -382,7 +453,10 @@ class ChittiDevMonitorService {
       }
 
       return DevMonitorSnapshot(
-          runs: runs, issues: issues, latestRelease: latest,);
+        runs: runs,
+        issues: issues,
+        latestRelease: latest,
+      );
     } catch (e) {
       return DevMonitorSnapshot(
         runs: empty.runs,
@@ -405,25 +479,19 @@ class ChittiDevMonitorService {
   static Future<({List<DevPullRequest> pullRequests, String? error})>
       fetchPullRequests({int? prNumber, int limit = 5}) async {
     final token = await ChittiDevTaskService.readToken();
-    if (token == null || token.trim().isEmpty) {
-      return (
-        pullRequests: <DevPullRequest>[],
-        error: 'No GitHub token saved yet — add it in Admin AI '
-            'Configuration (Developer Automation) first.',
-      );
-    }
+    final hasToken = token != null && token.trim().isNotEmpty;
 
     final repo = await ChittiDevTaskService.readRepo();
     if (repo.owner.trim().isEmpty || repo.name.trim().isEmpty) {
       return (
         pullRequests: <DevPullRequest>[],
-        error:
-            'GitHub owner/repo not set — add them in Admin AI Configuration.',
+        error: 'GitHub owner/repo not set — open Dev > Development Monitor '
+            '> Repo Configuration.',
       );
     }
 
     final headers = {
-      'Authorization': 'Bearer $token',
+      if (hasToken) 'Authorization': 'Bearer $token',
       'Accept': 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
     };
@@ -443,8 +511,10 @@ class ChittiDevMonitorService {
 
     try {
       if (prNumber != null) {
-        final res = await http.get(Uri.parse('$base/pulls/$prNumber'),
-            headers: headers,);
+        final res = await http.get(
+          Uri.parse('$base/pulls/$prNumber'),
+          headers: headers,
+        );
         if (res.statusCode == 404) {
           return (
             pullRequests: <DevPullRequest>[],
@@ -455,7 +525,9 @@ class ChittiDevMonitorService {
         if (res.statusCode == 401 || res.statusCode == 403) {
           return (
             pullRequests: <DevPullRequest>[],
-            error: 'GitHub rejected the token (${res.statusCode}).',
+            error: hasToken
+                ? 'GitHub rejected the token (${res.statusCode}).'
+                : 'GitHub public read limit reached (${res.statusCode}).',
           );
         }
         if (res.statusCode != 200) {
@@ -472,13 +544,16 @@ class ChittiDevMonitorService {
 
       final res = await http.get(
         Uri.parse(
-            '$base/pulls?state=all&sort=updated&direction=desc&per_page=$limit',),
+          '$base/pulls?state=all&sort=updated&direction=desc&per_page=$limit',
+        ),
         headers: headers,
       );
       if (res.statusCode == 401 || res.statusCode == 403) {
         return (
           pullRequests: <DevPullRequest>[],
-          error: 'GitHub rejected the token (${res.statusCode}).',
+          error: hasToken
+              ? 'GitHub rejected the token (${res.statusCode}).'
+              : 'GitHub public read limit reached (${res.statusCode}).',
         );
       }
       if (res.statusCode != 200) {
@@ -506,23 +581,18 @@ class ChittiDevMonitorService {
   static Future<({DevTestBuild? build, String? error})>
       fetchLatestTestBuild() async {
     final token = await ChittiDevTaskService.readToken();
-    if (token == null || token.trim().isEmpty) {
-      return (
-        build: null,
-        error: 'No GitHub token saved yet — add it in Admin AI '
-            'Configuration (Developer Automation) first.',
-      );
-    }
+    final hasToken = token != null && token.trim().isNotEmpty;
     final repo = await ChittiDevTaskService.readRepo();
     if (repo.owner.trim().isEmpty || repo.name.trim().isEmpty) {
       return (
         build: null,
-        error: 'GitHub owner/repo not set — add them in Admin AI Configuration.'
+        error: 'GitHub owner/repo not set — open Dev > Development Monitor '
+            '> Repo Configuration.'
       );
     }
 
     final headers = {
-      'Authorization': 'Bearer $token',
+      if (hasToken) 'Authorization': 'Bearer $token',
       'Accept': 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
     };
@@ -530,7 +600,8 @@ class ChittiDevMonitorService {
     try {
       final res = await http.get(
         Uri.parse(
-            '$_apiBase/repos/${repo.owner}/${repo.name}/releases/tags/latest-admin-test',),
+          '$_apiBase/repos/${repo.owner}/${repo.name}/releases/tags/latest-admin-test',
+        ),
         headers: headers,
       );
       if (res.statusCode == 404) {
@@ -542,7 +613,9 @@ class ChittiDevMonitorService {
       if (res.statusCode == 401 || res.statusCode == 403) {
         return (
           build: null,
-          error: 'GitHub rejected the token (${res.statusCode}).'
+          error: hasToken
+              ? 'GitHub rejected the token (${res.statusCode}).'
+              : 'GitHub public read limit reached (${res.statusCode}).'
         );
       }
       if (res.statusCode != 200) {

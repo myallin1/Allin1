@@ -15,14 +15,15 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
+import '../../services/antigravity_bridge_service.dart';
 import '../../services/chitti/chitti_dev_monitor_service.dart';
 import '../../services/chitti/chitti_dev_task_service.dart';
 import '../../services/cloudinary_upload_service.dart';
+import '../../services/theme_context_extensions.dart';
 import 'admin_app_error_log_screen.dart';
 import 'admin_claude_dev_tabs_screen.dart';
 import 'chitti_dev_monitor_screen.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
 const Color _card = Color(0xFF141420);
 const Color _surface = Color(0xFF1B1B2C);
 const Color _text = Color(0xFFEEEEF5);
@@ -62,6 +63,7 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
   final TextEditingController _descCtrl = TextEditingController();
 
   String _selectedApp = 'Allin1 Super App';
+  String _selectedProjectId = 'allin1';
   String _selectedCategory = 'Bug Fix / UI Issue';
 
   Uint8List? _imageBytes;
@@ -251,8 +253,23 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
   }
 
   Future<void> _dispatchTask() async {
+    if (_isSubmitting) return;
+    final projectId = _selectedProjectId;
+    final selectedApp = _selectedApp;
+    final selectedCategory = _selectedCategory;
+    final selectedEngine = _selectedEngine;
+    final planFirst = _planFirst;
     final title = _titleCtrl.text.trim();
     final description = _descCtrl.text.trim();
+    if (projectId != 'allin1' &&
+        selectedEngine != ChittiDevEngine.antigravity) {
+      setState(() {
+        _statusMessage = 'Only the Antigravity laptop bridge is connected '
+            'for $projectId. Select Allin1 to use GitHub coding engines.';
+        _isStatusError = true;
+      });
+      return;
+    }
 
     if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -278,19 +295,31 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
         attempts++;
       }
     }
+    if (projectId != 'allin1' &&
+        _imageBytes != null &&
+        (_uploadedImageUrl == null || _uploadedImageUrl!.isEmpty)) {
+      setState(() {
+        _statusMessage = 'Screenshot upload did not finish. Retry the upload before queueing this task.';
+        _isStatusError = true;
+      });
+      return;
+    }
 
     setState(() {
       _isSubmitting = true;
       _statusMessage = null;
       _isStatusError = false;
+      _lastCreatedIssueUrl = null;
+      _lastCreatedIssueNumber = null;
     });
 
     // Build structured Markdown body
     final buffer = StringBuffer();
     buffer.writeln('### 📱 Target Application / Component');
-    buffer.writeln('**App:** $_selectedApp');
-    buffer.writeln('**Category:** $_selectedCategory');
-    buffer.writeln('**Target AI Engine:** ${_selectedEngine.label} (${_selectedEngine.mention})');
+    buffer.writeln('**Project:** $projectId');
+    if (projectId == 'allin1') buffer.writeln('**App:** $selectedApp');
+    buffer.writeln('**Category:** $selectedCategory');
+    buffer.writeln('**Target AI Engine:** ${selectedEngine.label} (${selectedEngine.mention})');
     buffer.writeln();
 
     buffer.writeln('### 📝 Problem Description & Requirements');
@@ -311,18 +340,54 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
 
     final finalDescription = buffer.toString();
 
+    if (projectId != 'allin1') {
+      try {
+        final task = await AntigravityBridgeService.instance.submitTask(
+          prompt: '$title\n\n$finalDescription',
+          projectId: projectId,
+          imageUrl: _uploadedImageUrl,
+          clientContext: {
+            'source': 'admin_ai_dev_studio',
+            'requestedEngine': selectedEngine.name,
+            'planFirst': planFirst,
+          },
+        );
+        if (!mounted) return;
+        setState(() {
+          _isSubmitting = false;
+          _lastCreatedIssueUrl = null;
+          _lastCreatedIssueNumber = null;
+          _statusMessage = 'Task ${task.id} queued for $projectId. The laptop bridge must be running to receive and process it. Queueing does not confirm delivery or a GitHub issue.';
+          _isStatusError = false;
+          _titleCtrl.clear();
+          _descCtrl.clear();
+          _clearImage();
+        });
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isSubmitting = false;
+          _lastCreatedIssueUrl = null;
+          _lastCreatedIssueNumber = null;
+          _statusMessage = 'Could not queue task for $projectId: $e';
+          _isStatusError = true;
+        });
+      }
+      return;
+    }
+
     ChittiDevTaskResult result;
-    if (_planFirst) {
+    if (planFirst || selectedEngine == ChittiDevEngine.codex) {
       result = await ChittiDevTaskService.createPlanIssue(
-        title: '[$_selectedApp] $title',
+        title: '[$selectedApp] $title',
         description: finalDescription,
-        engine: _selectedEngine,
+        engine: selectedEngine,
       );
     } else {
       result = await ChittiDevTaskService.createIssue(
-        title: '[$_selectedApp] $title',
+        title: '[$selectedApp] $title',
         description: finalDescription,
-        engine: _selectedEngine,
+        engine: selectedEngine,
       );
     }
 
@@ -333,7 +398,7 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
       if (result.success) {
         _lastCreatedIssueUrl = result.issueUrl;
         _lastCreatedIssueNumber = result.issueNumber;
-        _statusMessage = 'Task #${result.issueNumber ?? ''} created successfully and assigned to ${_selectedEngine.label}!';
+        _statusMessage = 'Task #${result.issueNumber ?? ''} created. ${selectedEngine.label} response is pending; check Dev Monitor for the plan, PR and build status.';
         _isStatusError = false;
         _titleCtrl.clear();
         _descCtrl.clear();
@@ -366,11 +431,11 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.surface,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Row(
           children: [
             Container(
@@ -415,7 +480,7 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
               ),
             ),
           ),
-          IconButton(
+          if (_selectedProjectId == 'allin1') IconButton(
             icon: const Icon(Icons.language_rounded, color: _text),
             tooltip: 'Open In-App Browser',
             onPressed: () => _openInAppBrowser('https://github.com/myallin1/Allin1/issues', title: 'GitHub Issues'),
@@ -435,7 +500,7 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
             const SizedBox(height: 16),
 
             // 2. Engine Info & Quick Launcher Card
-            _buildEngineStatusCard(),
+            if (_selectedProjectId == 'allin1') _buildEngineStatusCard(),
             const SizedBox(height: 16),
 
             // 3. Task Composer Form
@@ -449,7 +514,7 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
             ],
 
             // 5. Recent Active Dev Tasks Feed
-            _buildRecentTasksSection(),
+            if (_selectedProjectId == 'allin1') _buildRecentTasksSection(),
             const SizedBox(height: 30),
           ],
         ),
@@ -499,6 +564,16 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
               icon: Icons.rocket_launch_rounded,
             ),
           ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _buildEngineTabButton(
+              engine: ChittiDevEngine.codex,
+              label: 'Codex',
+              tag: '@codex',
+              color: _purple,
+              icon: Icons.auto_awesome_rounded,
+            ),
+          ),
         ],
       ),
     );
@@ -513,7 +588,10 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
   }) {
     final isSelected = _selectedEngine == engine;
     return InkWell(
-      onTap: () => setState(() => _selectedEngine = engine),
+      onTap: _selectedProjectId != 'allin1' &&
+              engine != ChittiDevEngine.antigravity
+          ? null
+          : () => setState(() => _selectedEngine = engine),
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -576,6 +654,11 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
         engineColor = _green;
         engineDesc = 'Antigravity autonomous developer pipeline with multi-agent verification and system audits.';
         consoleUrl = 'https://github.com/myallin1/Allin1/actions';
+        break;
+      case ChittiDevEngine.codex:
+        engineColor = _purple;
+        engineDesc = 'GitHub issue to local Codex CLI: plan, admin approval, draft PR. The laptop runner must be online.';
+        consoleUrl = 'https://github.com/myallin1/Allin1/issues';
         break;
     }
 
@@ -667,7 +750,62 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
           ),
           const SizedBox(height: 14),
 
+          Text('Target Project', style: GoogleFonts.outfit(color: _text, fontSize: 12, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: _surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _border),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _selectedProjectId,
+                isExpanded: true,
+                dropdownColor: _surface,
+                icon: const Icon(Icons.arrow_drop_down, color: _muted),
+                items: AntigravityBridgeService.registeredProjects.keys.map((id) =>
+                  DropdownMenuItem<String>(
+                    value: id,
+                    child: Text(id, style: const TextStyle(color: _text, fontSize: 13)),
+                  ),
+                ).toList(),
+                onChanged: _isSubmitting ? null : (id) {
+                  if (id != null) {
+                    AntigravityBridgeService.instance.setActiveProject(id);
+                    setState(() {
+                      _selectedProjectId = id;
+                      if (id != 'allin1') {
+                        _selectedEngine = ChittiDevEngine.antigravity;
+                      }
+                      _statusMessage = null;
+                      _lastCreatedIssueUrl = null;
+                      _lastCreatedIssueNumber = null;
+                    });
+                  }
+                },
+              ),
+            ),
+          ),
+          if (_selectedProjectId != 'allin1') ...[
+            const SizedBox(height: 8),
+            Text(
+              AntigravityBridgeService.isCloudReady(_selectedProjectId)
+                  ? 'Cloud-ready project: task can continue without this laptop.'
+                  : 'Laptop bridge only: publish this project to GitHub before laptop-free coding.',
+              style: TextStyle(
+                color: AntigravityBridgeService.isCloudReady(_selectedProjectId)
+                    ? _green
+                    : _amber,
+                fontSize: 12,
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+
           // App Selector Dropdown
+          if (_selectedProjectId == 'allin1') ...[
           Text('Target App / Module', style: GoogleFonts.outfit(color: _text, fontSize: 12, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Container(
@@ -696,6 +834,7 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
             ),
           ),
           const SizedBox(height: 14),
+          ],
 
           // Category Selector Dropdown
           Text('Task Category', style: GoogleFonts.outfit(color: _text, fontSize: 12, fontWeight: FontWeight.w600)),
@@ -932,7 +1071,9 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Plan First (AGENTS.md Safe Protocol)',
+                        _selectedEngine == ChittiDevEngine.codex
+                            ? 'Codex: plan approval required'
+                            : 'Plan First (AGENTS.md Safe Protocol)',
                         style: TextStyle(
                           color: _planFirst ? _green : _text,
                           fontWeight: FontWeight.w600,
@@ -947,9 +1088,11 @@ class _AdminAiDevStudioScreenState extends State<AdminAiDevStudioScreen> {
                   ),
                 ),
                 Switch(
-                  value: _planFirst,
+                  value: _planFirst || _selectedEngine == ChittiDevEngine.codex,
                   activeThumbColor: _green,
-                  onChanged: (val) => setState(() => _planFirst = val),
+                  onChanged: _selectedEngine == ChittiDevEngine.codex
+                      ? null
+                      : (val) => setState(() => _planFirst = val),
                 ),
               ],
             ),

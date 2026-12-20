@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/hero_premium_loader.dart';
 
 class HeroHistoryScreen extends StatefulWidget {
@@ -17,13 +18,6 @@ class HeroHistoryScreen extends StatefulWidget {
 
 class _HeroHistoryScreenState extends State<HeroHistoryScreen>
     with AutomaticKeepAliveClientMixin {
-  static const Color _bg = Color(0xFFFFFBFE);
-  static const Color _surface = Colors.white;
-  static const Color _pink = Color(0xFFFF4FA3);
-  static const Color _text = Color(0xFF3D1230);
-  static const Color _muted = Color(0xFF8F5A78);
-  static const Color _border = Color(0x33FF4FA3);
-
   final List<_HeroHistoryItem> _rides = <_HeroHistoryItem>[];
   bool _loading = true;
   bool _syncing = false;
@@ -268,17 +262,17 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
   Widget build(BuildContext context) {
     super.build(context);
     return ColoredBox(
-      color: _bg,
+      color: context.colors.background,
       child: SafeArea(
         child: Column(
           children: [
-            _buildHeader(),
-            _buildSummary(),
+            _buildHeader(context),
+            _buildSummary(context),
             Expanded(
               child: RefreshIndicator(
-                color: _pink,
+                color: context.colors.accent,
                 onRefresh: _refreshFromServer,
-                child: _buildContent(),
+                child: _buildContent(context),
               ),
             ),
           ],
@@ -287,11 +281,11 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
     );
   }
 
-  Widget _buildHeader() => Container(
+  Widget _buildHeader(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-        decoration: const BoxDecoration(
-          color: _surface,
-          border: Border(bottom: BorderSide(color: _border)),
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          border: Border(bottom: BorderSide(color: context.colors.border)),
         ),
         child: Row(
           children: [
@@ -299,8 +293,8 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_pink, Color(0xFFFF97C8)],
+                gradient: LinearGradient(
+                  colors: [context.colors.accent, context.colors.accentSecondary],
                 ),
                 borderRadius: BorderRadius.circular(16),
               ),
@@ -318,7 +312,7 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
                     'Earnings & History',
                     style: GoogleFonts.outfit(
                       fontSize: 18,
-                      color: _text,
+                      color: context.colors.text,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -328,7 +322,7 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
                         : 'Last synced ${_formatTime(_lastServerSyncAt!)}',
                     style: GoogleFonts.outfit(
                       fontSize: 12,
-                      color: _muted,
+                      color: context.colors.mutedText,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -336,24 +330,25 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
               ),
             ),
             if (_syncing)
-              const SizedBox(
+              SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.2,
-                  color: _pink,
+                  color: context.colors.accent,
                 ),
               ),
           ],
         ),
       );
 
-  Widget _buildSummary() => Padding(
+  Widget _buildSummary(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
         child: Row(
           children: [
             Expanded(
               child: _summaryCard(
+                context: context,
                 label: 'Completed Rides',
                 value: '$_totalRides',
                 icon: Icons.two_wheeler_rounded,
@@ -362,6 +357,7 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
             const SizedBox(width: 12),
             Expanded(
               child: _summaryCard(
+                context: context,
                 label: 'Total Earnings',
                 value: '₹${_totalEarnings.toStringAsFixed(0)}',
                 icon: Icons.currency_rupee_rounded,
@@ -370,6 +366,7 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
             const SizedBox(width: 12),
             Expanded(
               child: _summaryCard(
+                context: context,
                 label: 'Avg Rating',
                 value: _aggregateRating > 0 ? _aggregateRating.toStringAsFixed(1) : '0.0',
                 icon: Icons.star_rounded,
@@ -380,6 +377,7 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
       );
 
   Widget _summaryCard({
+    required BuildContext context,
     required String label,
     required String value,
     required IconData icon,
@@ -387,12 +385,12 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
       Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: _surface,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _border),
-          boxShadow: const [
+          border: Border.all(color: context.colors.border),
+          boxShadow: [
             BoxShadow(
-              color: Color(0x12FF4FA3),
+              color: context.colors.accent.withValues(alpha: 0.07),
               blurRadius: 20,
               offset: Offset(0, 10),
             ),
@@ -401,13 +399,13 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: _pink),
+            Icon(icon, color: context.colors.accent),
             const SizedBox(height: 12),
             Text(
               value,
               style: GoogleFonts.outfit(
                 fontSize: 22,
-                color: _text,
+                color: context.colors.text,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -416,7 +414,7 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
               label,
               style: GoogleFonts.outfit(
                 fontSize: 12,
-                color: _muted,
+                color: context.colors.mutedText,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -424,7 +422,7 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
         ),
       );
 
-  Widget _buildContent() {
+  Widget _buildContent(BuildContext context) {
     if (_loading && _rides.isEmpty) {
       return const HeroPremiumLoader(
         compact: true,
@@ -444,10 +442,10 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.cloud_off_rounded,
                     size: 52,
-                    color: _muted,
+                    color: context.colors.mutedText,
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -455,7 +453,7 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
                     textAlign: TextAlign.center,
                     style: GoogleFonts.outfit(
                       fontSize: 14,
-                      color: _text,
+                      color: context.colors.text,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -475,17 +473,17 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
           Center(
             child: Column(
               children: [
-                const Icon(
+                Icon(
                   Icons.receipt_long_rounded,
                   size: 54,
-                  color: _muted,
+                  color: context.colors.mutedText,
                 ),
                 const SizedBox(height: 16),
                 Text(
                   'No completed rides yet',
                   style: GoogleFonts.outfit(
                     fontSize: 16,
-                    color: _text,
+                    color: context.colors.text,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -494,7 +492,7 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
                   'Completed rides will appear here from cache first.',
                   style: GoogleFonts.outfit(
                     fontSize: 12,
-                    color: _muted,
+                    color: context.colors.mutedText,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -550,9 +548,9 @@ class _HeroHistoryScreenState extends State<HeroHistoryScreen>
         }
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Payment dispute reported to admin.'),
-          backgroundColor: _pink,
+          backgroundColor: context.colors.accent,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -719,29 +717,23 @@ class _HistoryCard extends StatelessWidget {
     required this.onReportIssue,
   });
 
-  static const Color _surface = Colors.white;
-  static const Color _pink = Color(0xFFFF4FA3);
   static const Color _green = Color(0xFF00A86B);
-  static const Color _text = Color(0xFF3D1230);
-  static const Color _muted = Color(0xFF8F5A78);
-  static const Color _border = Color(0x33FF4FA3);
-  static const Color _cardTint = Color(0xFFFFF1F8);
 
   final _HeroHistoryItem item;
   final VoidCallback onReportIssue;
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = item.status == 'paid' ? _green : _pink;
+    final statusColor = item.status == 'paid' ? _green : context.colors.accent;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _border),
-        boxShadow: const [
+        border: Border.all(color: context.colors.border),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x10FF4FA3),
+            color: context.colors.accent.withValues(alpha: 0.06),
             blurRadius: 18,
             offset: Offset(0, 8),
           ),
@@ -755,10 +747,10 @@ class _HistoryCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: _cardTint,
+                  color: context.colors.subtleFill,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Icon(Icons.route_rounded, color: _pink),
+                child: Icon(Icons.route_rounded, color: context.colors.accent),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -771,7 +763,7 @@ class _HistoryCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.outfit(
                         fontSize: 14,
-                        color: _text,
+                        color: context.colors.text,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -782,7 +774,7 @@ class _HistoryCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.outfit(
                         fontSize: 12,
-                        color: _muted,
+                        color: context.colors.mutedText,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -812,7 +804,7 @@ class _HistoryCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: _cardTint,
+              color: context.colors.subtleFill,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
@@ -827,7 +819,7 @@ class _HistoryCard extends StatelessWidget {
                             '₹${item.amount.toStringAsFixed(0)}',
                             style: GoogleFonts.outfit(
                               fontSize: 13,
-                              color: _pink,
+                              color: context.colors.accent,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -845,7 +837,7 @@ class _HistoryCard extends StatelessWidget {
                             '  =  ',
                             style: GoogleFonts.outfit(
                               fontSize: 12,
-                              color: _muted,
+                              color: context.colors.mutedText,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -864,7 +856,7 @@ class _HistoryCard extends StatelessWidget {
                         'Fare${item.tip > 0 ? ' + Tip' : ''} = Total',
                         style: GoogleFonts.outfit(
                           fontSize: 9,
-                          color: _muted,
+                          color: context.colors.mutedText,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -875,13 +867,13 @@ class _HistoryCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Icon(Icons.calendar_today_rounded, size: 12, color: _muted),
+                    Icon(Icons.calendar_today_rounded, size: 12, color: context.colors.mutedText),
                     const SizedBox(height: 2),
                     Text(
                       '${item.when.day}/${item.when.month}',
                       style: GoogleFonts.outfit(
                         fontSize: 10,
-                        color: _muted,
+                        color: context.colors.mutedText,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

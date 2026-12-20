@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../models/mobile_models.dart' show isValidYoutubeUrl;
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/cached_cloud_image.dart';
 
 class AdsManagementScreen extends StatefulWidget {
@@ -19,18 +20,11 @@ class AdsManagementScreen extends StatefulWidget {
 }
 
 class _AdsManagementScreenState extends State<AdsManagementScreen> {
-  // ── Theme ────────────────────────────────────────────────────
-  static const Color _bg = Color(0xFF0A0A12);
-  static const Color _surface = Color(0xFF12121E);
-  static const Color _card = Color(0xFF1A1A2A);
-  static const Color _purple = Color(0xFF6C63FF);
   static const Color _orange = Color(0xFFFF6B35);
+  static const Color _purple = Color(0xFF6C63FF);
   static const Color _green = Color(0xFF00C853);
   static const Color _gold = Color(0xFFFFBB00);
   static const Color _red = Color(0xFFFF5252);
-  static const Color _text = Color(0xFFEEEEF5);
-  static const Color _muted = Color(0xFF7777A0);
-  static const Color _border = Color(0x1AFFFFFF);
 
   // Form fields
   final _shopController = TextEditingController();
@@ -173,7 +167,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _surface,
+      backgroundColor: context.colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -197,12 +191,12 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                     style: GoogleFonts.outfit(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: _text,
+                      color: context.colors.text,
                     ),
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close, color: _muted),
+                    icon: Icon(Icons.close, color: context.colors.mutedText),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -212,16 +206,16 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
               // Image URL Input
               TextFormField(
                 controller: _imageUrlController,
-                style: const TextStyle(color: _text),
+                style: TextStyle(color: context.colors.text),
                 decoration: InputDecoration(
                   labelText: '🖼️ Image URL',
                   hintText: 'Paste: https://iili.io/xxxxx.jpg',
-                  prefixIcon: const Icon(Icons.image, color: _purple),
+                  prefixIcon: Icon(Icons.image, color: context.colors.accent),
                   filled: true,
-                  fillColor: _card,
+                  fillColor: context.colors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: _border),
+                    borderSide: BorderSide(color: context.colors.border),
                   ),
                 ),
               ),
@@ -230,27 +224,27 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
               // Action URL Input
               TextFormField(
                 controller: _actionUrlController,
-                style: const TextStyle(color: Color(0xFFEEEEF5)),
+                style: TextStyle(color: context.colors.text),
                 decoration: InputDecoration(
                   labelText: '🔗 Action / Affiliate URL',
                   hintText: 'Paste link: https://bitli.in/xxxxx',
-                  labelStyle: const TextStyle(color: Color(0xFF7777A0)),
-                  hintStyle: const TextStyle(color: Color(0xFF7777A0)),
-                  prefixIcon: const Icon(Icons.link, color: Color(0xFF6C63FF)),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
+                  hintStyle: TextStyle(color: context.colors.mutedText),
+                  prefixIcon: Icon(Icons.link, color: context.colors.accent),
                   filled: true,
-                  fillColor: const Color(0xFF1A1A2A),
+                  fillColor: context.colors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF6C63FF)),
+                    borderSide: BorderSide(color: context.colors.accent),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF7777A0)),
+                    borderSide: BorderSide(color: context.colors.border),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide:
-                        const BorderSide(color: Color(0xFF6C63FF), width: 2),
+                        BorderSide(color: context.colors.accent, width: 2),
                   ),
                 ),
               ),
@@ -262,18 +256,18 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
               // customer never has to leave Allin1 to watch the ad.
               TextFormField(
                 controller: _videoUrlController,
-                style: const TextStyle(color: _text),
+                style: TextStyle(color: context.colors.text),
                 decoration: InputDecoration(
                   labelText: '🎬 YouTube Video URL (optional)',
                   hintText: 'https://youtu.be/xxxxxxxxxxx',
-                  labelStyle: const TextStyle(color: _muted),
-                  hintStyle: const TextStyle(color: _muted),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
+                  hintStyle: TextStyle(color: context.colors.mutedText),
                   prefixIcon: const Icon(Icons.smart_display, color: _red),
                   filled: true,
-                  fillColor: _card,
+                  fillColor: context.colors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: _border),
+                    borderSide: BorderSide(color: context.colors.border),
                   ),
                 ),
               ),
@@ -283,17 +277,17 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
               TextFormField(
                 controller: _coinsController,
                 keyboardType: TextInputType.number,
-                style: const TextStyle(color: Color(0xFFEEEEF5)),
+                style: TextStyle(color: context.colors.text),
                 decoration: InputDecoration(
                   labelText: '🪙 Coins Reward',
                   hintText: '500',
-                  labelStyle: const TextStyle(color: Color(0xFF7777A0)),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
                   prefixIcon: const Icon(
                     Icons.monetization_on,
-                    color: Color(0xFFFFBB00),
+                    color: _gold,
                   ),
                   filled: true,
-                  fillColor: const Color(0xFF1A1A2A),
+                  fillColor: context.colors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -303,12 +297,14 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
 
               // Form Fields
               _buildTextField(
+                context: context,
                 controller: _shopController,
                 label: 'Shop/Brand Name',
                 icon: Icons.store,
               ),
               const SizedBox(height: 12),
               _buildTextField(
+                context: context,
                 controller: _offerController,
                 label: 'Offer Text',
                 icon: Icons.local_offer,
@@ -318,6 +314,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                 children: [
                   Expanded(
                     child: _buildTextField(
+                      context: context,
                       controller: _emojiController,
                       label: 'Emoji',
                       icon: Icons.emoji_emotions,
@@ -327,6 +324,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildTextField(
+                      context: context,
                       controller: _phoneController,
                       label: 'Phone',
                       icon: Icons.phone,
@@ -342,7 +340,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                 'Category',
                 style: GoogleFonts.outfit(
                   fontSize: 12,
-                  color: _muted,
+                  color: context.colors.mutedText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -350,17 +348,17 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  color: _card,
+                  color: context.colors.surface,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _border),
+                  border: Border.all(color: context.colors.border),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     value: _selectedCategory,
                     isExpanded: true,
-                    dropdownColor: _card,
-                    icon: const Icon(Icons.arrow_drop_down, color: _muted),
-                    style: const TextStyle(color: _text, fontSize: 14),
+                    dropdownColor: context.colors.surface,
+                    icon: Icon(Icons.arrow_drop_down, color: context.colors.mutedText),
+                    style: TextStyle(color: context.colors.text, fontSize: 14),
                     items: const [
                       DropdownMenuItem(value: 'food', child: Text('🍔 Food')),
                       DropdownMenuItem(
@@ -385,7 +383,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                 'Card Color',
                 style: GoogleFonts.outfit(
                   fontSize: 12,
-                  color: _muted,
+                  color: context.colors.mutedText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -393,17 +391,17 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  color: _card,
+                  color: context.colors.surface,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _border),
+                  border: Border.all(color: context.colors.border),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     value: _selectedColor,
                     isExpanded: true,
-                    dropdownColor: _card,
-                    icon: const Icon(Icons.arrow_drop_down, color: _muted),
-                    style: const TextStyle(color: _text, fontSize: 14),
+                    dropdownColor: context.colors.surface,
+                    icon: Icon(Icons.arrow_drop_down, color: context.colors.mutedText),
+                    style: TextStyle(color: context.colors.text, fontSize: 14),
                     items: const [
                       DropdownMenuItem(
                         value: 'ffff6b35',
@@ -458,9 +456,9 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
               // Active Toggle
               Row(
                 children: [
-                  const Text(
+                  Text(
                     'Active',
-                    style: TextStyle(color: _text, fontSize: 14),
+                    style: TextStyle(color: context.colors.text, fontSize: 14),
                   ),
                   const Spacer(),
                   Switch(
@@ -503,6 +501,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
   }
 
   Widget _buildTextField({
+    required BuildContext context,
     required TextEditingController controller,
     required String label,
     required IconData icon,
@@ -516,7 +515,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
           label,
           style: GoogleFonts.outfit(
             fontSize: 12,
-            color: _muted,
+            color: context.colors.mutedText,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -525,15 +524,15 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
           controller: controller,
           maxLength: maxLength,
           keyboardType: keyboardType,
-          style: const TextStyle(color: _text, fontSize: 14),
+          style: TextStyle(color: context.colors.text, fontSize: 14),
           decoration: InputDecoration(
-            prefixIcon: Icon(icon, color: _muted, size: 20),
+            prefixIcon: Icon(icon, color: context.colors.mutedText, size: 20),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: _border),
+              borderSide: BorderSide(color: context.colors.border),
             ),
             filled: true,
-            fillColor: _card,
+            fillColor: context.colors.surface,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           ),
@@ -545,12 +544,12 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: _text),
+          icon: Icon(Icons.arrow_back, color: context.colors.appBarForeground),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -558,7 +557,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
           style: GoogleFonts.outfit(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: _text,
+            color: context.colors.appBarForeground,
           ),
         ),
         actions: [
@@ -572,16 +571,16 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
       body: Column(
         children: [
           // Stats Row
-          _buildStatsRow(),
+          _buildStatsRow(context),
           const SizedBox(height: 12),
           // Ads List
-          Expanded(child: _buildAdsList()),
+          Expanded(child: _buildAdsList(context)),
         ],
       ),
     );
   }
 
-  Widget _buildStatsRow() {
+  Widget _buildStatsRow(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance.collection('ads').trackedSnapshots(),
       builder: (context, snapshot) {
@@ -604,16 +603,16 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
           padding: const EdgeInsets.all(12),
           margin: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: _card,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _border),
+            border: Border.all(color: context.colors.border),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _statItem('📊', 'Total', total.toString(), _purple),
-              _statItem('✅', 'Active', active.toString(), _green),
-              _statItem('👁️', 'Views', views.toString(), _gold),
+              _statItem(context, '📊', 'Total', total.toString(), context.colors.accent),
+              _statItem(context, '✅', 'Active', active.toString(), _green),
+              _statItem(context, '👁️', 'Views', views.toString(), _gold),
             ],
           ),
         );
@@ -621,7 +620,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
     );
   }
 
-  Widget _statItem(String emoji, String label, String value, Color color) {
+  Widget _statItem(BuildContext context, String emoji, String label, String value, Color color) {
     return Column(
       children: [
         Text(emoji, style: const TextStyle(fontSize: 20)),
@@ -636,13 +635,13 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
         ),
         Text(
           label,
-          style: GoogleFonts.outfit(fontSize: 10, color: _muted),
+          style: GoogleFonts.outfit(fontSize: 10, color: context.colors.mutedText),
         ),
       ],
     );
   }
 
-  Widget _buildAdsList() {
+  Widget _buildAdsList(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('ads')
@@ -664,7 +663,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                   'No ads yet',
                   style: GoogleFonts.outfit(
                     fontSize: 16,
-                    color: _muted,
+                    color: context.colors.mutedText,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -672,7 +671,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                   'Tap + to create your first ad',
                   style: GoogleFonts.outfit(
                     fontSize: 12,
-                    color: _muted,
+                    color: context.colors.mutedText,
                   ),
                 ),
               ],
@@ -699,10 +698,10 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(
-                color: _card,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isActive ? color.withValues(alpha: 0.3) : _border,
+                  color: isActive ? color.withValues(alpha: 0.3) : context.colors.border,
                   width: isActive ? 2 : 1,
                 ),
               ),
@@ -720,16 +719,16 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                         width: double.infinity,
                         errorBuilder: (_, __, ___) => Container(
                           height: 150,
-                          color: _surface,
-                          child: const Center(
-                            child: Icon(Icons.broken_image, color: _muted),
+                          color: context.colors.surface,
+                          child: Center(
+                            child: Icon(Icons.broken_image, color: context.colors.mutedText),
                           ),
                         ),
                         loadingBuilder: (_, child, progress) => progress == null
                             ? child
                             : Container(
                                 height: 150,
-                                color: _surface,
+                                color: context.colors.surface,
                                 child: const Center(
                                   child: CircularProgressIndicator(),
                                 ),
@@ -750,14 +749,14 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                               style: GoogleFonts.outfit(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: _text,
+                                color: context.colors.text,
                               ),
                             ),
                             const Spacer(),
                             // Active Toggle
                             Switch(
                               value: isActive,
-                              activeThumbColor: _green,
+                    activeThumbColor: context.colors.accent,
                               onChanged: (val) => _updateAd(ad.id, {
                                 'isActive': val,
                               }),
@@ -771,7 +770,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                           data['offer'] as String? ?? '',
                           style: GoogleFonts.outfit(
                             fontSize: 13,
-                            color: _muted,
+                            color: context.colors.mutedText,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -803,31 +802,31 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                             const Spacer(),
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.visibility,
                                   size: 14,
-                                  color: _muted,
+                                  color: context.colors.mutedText,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${data['views'] ?? 0}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: _muted,
+                                    color: context.colors.mutedText,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                const Icon(
-                                  Icons.touch_app,
-                                  size: 14,
-                                  color: _muted,
-                                ),
+                                  Icon(
+                                    Icons.touch_app,
+                                    size: 14,
+                                    color: context.colors.mutedText,
+                                  ),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${data['clicks'] ?? 0}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: _muted,
+                                    color: context.colors.mutedText,
                                   ),
                                 ),
                               ],
@@ -841,7 +840,7 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
                           children: [
                             // Edit
                             IconButton(
-                              icon: const Icon(Icons.edit, color: _purple),
+                              icon: Icon(Icons.edit, color: context.colors.accent),
                               tooltip: 'Edit',
                               onPressed: () => _showAddEditSheet(adData: ad),
                             ),
@@ -905,22 +904,22 @@ class _AdsManagementScreenState extends State<AdsManagementScreen> {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
-        title: const Text(
+        title: Text(
           'Delete Ad?',
-          style: TextStyle(color: _text, fontWeight: FontWeight.w700),
+          style: TextStyle(color: context.colors.text, fontWeight: FontWeight.w700),
         ),
-        content: const Text(
+        content: Text(
           'This will delete the ad permanently.',
-          style: TextStyle(color: _muted),
+          style: TextStyle(color: context.colors.mutedText),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: _muted)),
+            child: Text('Cancel', style: TextStyle(color: context.colors.mutedText)),
           ),
           TextButton(
             onPressed: () {

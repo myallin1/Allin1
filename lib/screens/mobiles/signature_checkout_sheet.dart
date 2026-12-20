@@ -9,25 +9,33 @@
 // ================================================================
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/signature_mobile_models.dart';
 import '../../services/auth_prompt_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/signature_mobile_service.dart';
+import '../../services/city_service.dart';
+import '../../config/city_config.dart';
+import '../../services/used_phone_valuation.dart' show formatRupees;
+import '../../services/theme_context_extensions.dart';
 import 'sell_your_phone_sheet.dart';
 import 'signature_order_tracking_sheet.dart';
+import 'signature_product_photo.dart';
+import 'mobile_theme.dart';
+import '../phonepe_checkout_screen.dart';
 
-const Color _bg = Color(0xFFFFF4F8);
-const Color _surface = Color(0xFFFFFFFF);
-const Color _card = Color(0xFFFFFFFF);
+const Color _bg = kMobTint;
+const Color _surface = kMobSurface;
+const Color _card = kMobSurface;
 // _card turned white in the light theme, so borders need their own colour.
-const Color _border = Color(0xFFF2D4E0);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _green = Color(0xFF10B981);
-const Color _gold = Color(0xFFF59E0B);
-const Color _text = Color(0xFF35101F);
-const Color _muted = Color(0xFF765060);
+const Color _border = kMobBorder;
+const Color _pink = kMobPink;
+const Color _green = kMobGreen;
+const Color _gold = kMobGold;
+const Color _text = kMobText;
+const Color _muted = kMobMuted;
 
 class SignatureCheckoutSheet extends StatefulWidget {
   final SignatureProduct product;
@@ -35,6 +43,13 @@ class SignatureCheckoutSheet extends StatefulWidget {
   const SignatureCheckoutSheet({super.key, required this.product});
 
   static void show(BuildContext context, {required SignatureProduct product}) {
+    if (!product.inStock || product.stockCount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('This product is currently out of stock.')),
+      );
+      return;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -61,6 +76,13 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
   String _paymentMethod = 'upi';
   int _quantity = 1;
   bool _isPlacing = false;
+  bool _authInProgress = false;
+  String? _checkoutOrderId;
+
+  /// The customer's evaluated trade-in, once they have run the wizard
+  /// from this sheet. Null until they do.
+  ExchangeQuote? _exchangeQuote;
+  String? _exchangeVerificationStatus;
 
   @override
   void initState() {
@@ -103,11 +125,78 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
   /// minimum drops the discount instead of keeping a stale one.
   double get _discount {
     final p = _promo;
-    if (p == null || p.rejectReason(_subtotal) != null) return 0;
+    if (p == null || p.rejectReason(_subtotal, product: widget.product) != null)
+      return 0;
     return p.discountFor(_subtotal);
   }
 
-  double get _totalAmount => _subtotal - _discount + _deliveryFee;
+  /// Trade-in credit applied to this order. Capped at what is left of the
+  /// order (so a credit can never push the payable amount below zero) and
+  /// pinned to the estimate's FLOOR, never its top — the shop confirms the
+  /// real value only when it inspects the phone, so the guaranteed number
+  /// is the one that may reduce what the customer owes today.
+  double get _exchangeCredit {
+    final q = _exchangeQuote;
+    if (q == null ||
+        q.minValue <= 0 ||
+        _exchangeVerificationStatus != 'verified') {
+      return 0;
+    }
+    final payable = _subtotal - _discount + _deliveryFee;
+    final credit = q.minValue.toDouble();
+    if (payable <= 0) return 0;
+    return credit > payable ? payable : credit;
+  }
+
+  double get _totalAmount =>
+      _subtotal - _discount + _deliveryFee - _exchangeCredit;
+
+  /// Runs the sell/exchange wizard in quote mode and keeps the result on
+  /// this sheet, so the value is applied to the order the customer is
+  /// standing in rather than only sent to the shop as an enquiry.
+  Future<void> _pickExchangePhone() async {
+    final quote = await showSellYourPhoneSheet(
+      context,
+      initialExchange: true,
+      returnQuote: true,
+    );
+    if (quote == null || !mounted) return;
+    if (quote.minValue <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'We could not price that model automatically — '
+            'our team will quote it after inspection.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _exchangeQuote = quote;
+      _exchangeVerificationStatus = 'pending_ceir';
+    });
+  }
+
+  Future<String?> _refreshExchangeVerification() async {
+    final requestId = _exchangeQuote?.requestId;
+    if (requestId == null || requestId.isEmpty) return null;
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('service_requests')
+          .doc(requestId)
+          .get(const GetOptions(source: Source.server));
+      final details = snapshot.data()?['details'];
+      final status =
+          details is Map ? details['imeiVerificationStatus'] as String? : null;
+      if (mounted && status != null) {
+        setState(() => _exchangeVerificationStatus = status);
+      }
+      return status;
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> _applyPromo() async {
     final code = _promoController.text.trim().toUpperCase();
@@ -122,7 +211,7 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
       if (!mounted) return;
       final reason = promo == null
           ? 'This code is not valid'
-          : promo.rejectReason(_subtotal);
+          : promo.rejectReason(_subtotal, product: widget.product);
       setState(() {
         _promo = reason == null ? promo : null;
         _promoError = reason;
@@ -142,6 +231,13 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
       });
 
   Future<void> _placeOrder() async {
+    if (_isPlacing || _authInProgress) return;
+    if (!widget.product.inStock || _quantity > widget.product.stockCount) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Requested quantity is not available.')),
+      );
+      return;
+    }
     final name = _nameController.text.trim();
     final phone = _phoneController.text.trim();
     final address = _addressController.text.trim();
@@ -166,11 +262,33 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
       return;
     }
 
+    if (_exchangeQuote != null) {
+      final status = await _refreshExchangeVerification();
+      if (status != 'verified') {
+        final message = status == 'rejected'
+            ? 'Exchange rejected after CEIR/KYM check. Remove it to continue.'
+            : 'Exchange is awaiting CEIR/KYM approval. Try again after admin verification.';
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(message), backgroundColor: Colors.orange),
+          );
+        }
+        return;
+      }
+    }
+
     // Guests are anonymous; the order doc and the hero-delivery request
     // both require a real account, and the delivery failure was being
     // swallowed — the order saved with no hero ever dispatched.
-    if (!await requireRealAuth(context,
-        reason: 'Sign in to place your order')) {
+    _authInProgress = true;
+    bool authenticated;
+    try {
+      authenticated =
+          await requireRealAuth(context, reason: 'Sign in to place your order');
+    } finally {
+      _authInProgress = false;
+    }
+    if (!authenticated) {
       return;
     }
     final user = FirebaseAuth.instance.currentUser;
@@ -192,34 +310,85 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
         imageUrl: widget.product.imageUrl,
       );
 
+      final retryExistingOrder = _checkoutOrderId != null;
+      final currentCity = await CityService.getCurrentCity();
       final order = await SignatureMobileService.instance.placeOrder(
+        clientOrderId: _checkoutOrderId ??=
+            SignatureMobileService.instance.reserveOrderId(),
+        checkExistingOrder: retryExistingOrder,
         customerId: customerId,
         customerName: name,
         customerPhone: phone,
         items: [item],
         deliveryFee: _deliveryFee,
         deliveryMode: _deliveryMode,
+        city: currentCity,
         deliveryAddress: _deliveryMode == SignatureDeliveryMode.storePickup
-            ? 'NJ Tech Service Center, Erode (Self-Pickup)'
+            ? 'NJ Tech Service Center, ${cityLabelFor(currentCity)} (Self-Pickup)'
             : address,
         paymentMethod: _paymentMethod,
         promoCode: _discount > 0 ? _promo?.code : null,
         discount: _discount,
+        // The evaluated trade-in, recorded on the order so the shop sees
+        // exactly what was promised before collecting payment.
+        exchangeCredit: _exchangeCredit,
+        exchangeDevice: _exchangeQuote?.deviceLabel,
+        exchangeEstimateMax: _exchangeQuote?.maxValue,
+        exchangeRequestId: _exchangeQuote?.requestId,
+        exchangeVerificationStatus: _exchangeVerificationStatus,
         // No payment gateway runs here, so nothing is paid yet — every
         // method is collected on delivery / at the counter.
         paymentStatus: 'pending',
       );
 
       if (!mounted) return;
-      Navigator.pop(context); // Close checkout sheet
+      if (_paymentMethod == 'upi' && order.totalAmount > 0) {
+        final paid = await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(
+            builder: (_) => PhonePeCheckoutScreen(
+              requestId: order.orderId,
+              amount: order.totalAmount,
+              collection: 'signature_orders',
+            ),
+          ),
+        );
+        if (!mounted) return;
+        if (paid != true) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Order saved, but payment is still pending. You can retry from order tracking.',
+              ),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+      }
+      final navigator = Navigator.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      navigator.pop();
+      SignatureOrderTrackingSheet.show(navigator.context,
+          orderId: order.orderId);
 
-      // Open tracking sheet
-      SignatureOrderTrackingSheet.show(context, orderId: order.orderId);
-
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(
           content: Text('Order placed with Signature Allin1!'),
           backgroundColor: _green,
+        ),
+      );
+    } on SignatureOrderDispatchException catch (e) {
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      navigator.pop();
+      SignatureOrderTrackingSheet.show(navigator.context,
+          orderId: e.order.orderId);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Order saved, but delivery dispatch needs staff attention. Track your order or contact the store.'),
+          backgroundColor: kMobRed,
+          duration: Duration(seconds: 8),
         ),
       );
     } catch (e) {
@@ -236,10 +405,11 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
     return Container(
-      height: MediaQuery.of(context).size.height * 0.9,
-      decoration: const BoxDecoration(
-        color: _bg,
+      height: media.size.height * 0.9,
+      decoration: BoxDecoration(
+        color: context.colors.background,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
@@ -304,10 +474,16 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
 
           const Divider(color: _border, height: 1),
 
-          // Scrollable Form
+          // Scrollable form with a keyboard-aware viewport.
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(
+                20,
+                20,
+                20,
+                20 + media.viewInsets.bottom,
+              ),
               children: [
                 // Product Summary Card
                 _buildProductItemCard(),
@@ -372,11 +548,11 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
               width: 60,
               height: 60,
               color: _card,
-              child: Image.network(
+              child: SignatureProductPhoto(
                 widget.product.imageUrl,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Center(
-                  child: Icon(Icons.phone_android_rounded, color: _pink),
+                fallbackAsset: SignatureProductPhoto.fallbackAssetFor(
+                  widget.product,
                 ),
               ),
             ),
@@ -423,7 +599,7 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
                           IconButton(
                             icon: const Icon(Icons.remove,
                                 color: _muted, size: 16),
-                            onPressed: _quantity > 1
+                            onPressed: !_isPlacing && _quantity > 1
                                 ? () => setState(() => _quantity--)
                                 : null,
                             constraints: const BoxConstraints(
@@ -435,7 +611,10 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
                                   color: _text, fontWeight: FontWeight.w700)),
                           IconButton(
                             icon: const Icon(Icons.add, color: _text, size: 16),
-                            onPressed: () => setState(() => _quantity++),
+                            onPressed: !_isPlacing &&
+                                    _quantity < widget.product.stockCount
+                                ? () => setState(() => _quantity++)
+                                : null,
                             constraints: const BoxConstraints(
                                 minWidth: 28, minHeight: 28),
                             padding: EdgeInsets.zero,
@@ -454,26 +633,35 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
   }
 
   Widget _buildExchangeCard() {
+    final q = _exchangeQuote;
+    final applied = q != null && q.minValue > 0;
     return InkWell(
       borderRadius: BorderRadius.circular(16),
-      onTap: () => showSellYourPhoneSheet(context, initialExchange: true),
+      onTap: _isPlacing ? null : _pickExchangePhone,
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: _card,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _pink.withValues(alpha: 0.4)),
+          border: Border.all(
+            color: applied
+                ? _green.withValues(alpha: 0.6)
+                : _pink.withValues(alpha: 0.4),
+          ),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: _pink.withValues(alpha: 0.12),
+                color: (applied ? _green : _pink).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child:
-                  const Icon(Icons.swap_horiz_rounded, color: _pink, size: 22),
+              child: Icon(
+                applied ? Icons.check_circle_rounded : Icons.swap_horiz_rounded,
+                color: applied ? _green : _pink,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -481,23 +669,38 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Have an old phone? Exchange it',
+                    applied
+                        ? 'Exchange applied — ${formatRupees(q.minValue)} off'
+                        : 'Have an old phone? Exchange it',
                     style: GoogleFonts.outfit(
-                      color: _text,
+                      color: applied ? _green : _text,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'See its exchange value instantly. The amount is '
-                    'adjusted at delivery after a quick check.',
+                    applied
+                        ? '${q.deviceLabel} • up to '
+                            '${formatRupees(q.maxValue)} after inspection. '
+                            'Tap to change.'
+                        : 'See its exchange value instantly and take it straight '
+                            'off this order.',
                     style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: _pink),
+            if (applied)
+              IconButton(
+                icon: const Icon(Icons.close_rounded, color: _muted, size: 18),
+                tooltip: 'Remove exchange value',
+                onPressed: _isPlacing
+                    ? null
+                    : () => setState(() => _exchangeQuote = null),
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, color: _pink),
           ],
         ),
       ),
@@ -696,29 +899,33 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
           final isSelected = _paymentMethod == opt['id'];
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              onTap: () => setState(() => _paymentMethod = opt['id'] as String),
-              tileColor: _surface,
+            child: Material(
+              color: _surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: isSelected ? _pink : _card),
               ),
-              leading:
-                  Icon(opt['icon'] as IconData, color: opt['color'] as Color),
-              title: Text(
-                opt['label'] as String,
-                style: GoogleFonts.inter(
-                  color: _text,
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                onTap: () =>
+                    setState(() => _paymentMethod = opt['id'] as String),
+                leading:
+                    Icon(opt['icon'] as IconData, color: opt['color'] as Color),
+                title: Text(
+                  opt['label'] as String,
+                  style: GoogleFonts.inter(
+                    color: _text,
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  ),
                 ),
-              ),
-              trailing: Icon(
-                isSelected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_unchecked_rounded,
-                color: isSelected ? _pink : _muted,
-                size: 20,
+                trailing: Icon(
+                  isSelected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  color: isSelected ? _pink : _muted,
+                  size: 20,
+                ),
               ),
             ),
           );
@@ -809,6 +1016,7 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
                 ),
                 const SizedBox(width: 10),
                 SizedBox(
+                  width: 92,
                   height: 44,
                   child: ElevatedButton(
                     onPressed: _checkingPromo ? null : _applyPromo,
@@ -891,6 +1099,27 @@ class _SignatureCheckoutSheetState extends State<SignatureCheckoutSheet> {
                 Text('Promo (${_promo!.code})',
                     style: GoogleFonts.inter(color: _green, fontSize: 12)),
                 Text('- ₹${_discount.toStringAsFixed(0)}',
+                    style: GoogleFonts.inter(
+                        color: _green,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ],
+          if (_exchangeCredit > 0) ...[
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Exchange (${_exchangeQuote!.deviceLabel})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(color: _green, fontSize: 12),
+                  ),
+                ),
+                Text('- ₹${_exchangeCredit.toStringAsFixed(0)}',
                     style: GoogleFonts.inter(
                         color: _green,
                         fontSize: 13,

@@ -42,14 +42,10 @@ import '../../models/ride_model.dart';
 import '../../services/firestore_usage_tracking.dart';
 import '../../services/hero_task_recovery_service.dart';
 import '../../services/service_request_service.dart';
+import '../../services/theme_context_extensions.dart';
 import 'hero_home_screen.dart' show HeroTaskDetailScreen;
 import 'hero_ride_screen.dart';
 
-const Color _bg = Color(0xFFFFF7FB);
-const Color _card = Colors.white;
-const Color _pink = Color(0xFFFF4FA3);
-const Color _text = Color(0xFF1A1A2E);
-const Color _muted = Color(0xFF8F5A78);
 const Color _red = Color(0xFFFF5252);
 const Color _green = Color(0xFF00C853);
 const Color _amber = Color(0xFFFFB347);
@@ -83,6 +79,12 @@ class HeroIncompleteTasksScreen extends StatefulWidget {
 
 class _HeroIncompleteTasksScreenState
     extends State<HeroIncompleteTasksScreen> {
+  Color get _bg => context.colors.background;
+  Color get _card => context.colors.surface;
+  Color get _pink => context.colors.accent;
+  Color get _text => context.colors.text;
+  Color get _muted => context.colors.mutedText;
+
   String? _busyId;
 
   @override
@@ -93,11 +95,11 @@ class _HeroIncompleteTasksScreenState
       appBar: AppBar(
         backgroundColor: _bg,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text(
           'Incomplete / Stuck Tasks',
           style: GoogleFonts.outfit(
-            color: _text,
+            color: context.colors.appBarForeground,
             fontWeight: FontWeight.w800,
             fontSize: 17,
           ),
@@ -165,7 +167,7 @@ class _HeroIncompleteTasksScreenState
           .trackedSnapshots(),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: SizedBox(
               height: 3,
@@ -193,7 +195,7 @@ class _HeroIncompleteTasksScreenState
           .trackedSnapshots(),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: SizedBox(
               height: 3,
@@ -290,7 +292,7 @@ class _HeroIncompleteTasksScreenState
       await HeroTaskRecoveryService.instance.releaseRide(rideId);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           backgroundColor: _pink,
           content: Text('Ride released — sent to admin, you can now '
               'receive new pings.'),
@@ -337,7 +339,7 @@ class _HeroIncompleteTasksScreenState
       await ServiceRequestService().releaseServiceRequest(requestId);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           backgroundColor: _pink,
           content: Text('Task released — sent to admin, you can now '
               'receive new pings.'),
@@ -417,7 +419,7 @@ class _HeroIncompleteTasksScreenState
           ),
           const SizedBox(height: 10),
           if (busy)
-            const Center(
+            Center(
               child: SizedBox(
                 height: 18,
                 width: 18,
@@ -431,7 +433,7 @@ class _HeroIncompleteTasksScreenState
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _pink,
-                      side: const BorderSide(color: _pink),
+                      side: BorderSide(color: _pink),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -446,7 +448,7 @@ class _HeroIncompleteTasksScreenState
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _red,
-                      side: const BorderSide(color: _red),
+                      side: BorderSide(color: _red),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -467,7 +469,7 @@ class _HeroIncompleteTasksScreenState
     final result = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.colors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Release this task?',
@@ -485,7 +487,7 @@ class _HeroIncompleteTasksScreenState
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Release', style: TextStyle(color: _red)),
+          child: Text('Release', style: TextStyle(color: _red)),
           ),
         ],
       ),

@@ -139,6 +139,13 @@ class ServiceRequestService {
     required Map<String, dynamic> details,
     String? preGeneratedRequestId,
 
+    /// Signature checkout uses this to commit its order and delivery request
+    /// together. All other callers retain the existing single-doc write.
+    Future<void> Function(
+      DocumentReference<Map<String, dynamic>> requestRef,
+      Map<String, dynamic> requestData,
+    )? persistWithRequest,
+
     /// Hold the hero broadcast back until the SELLER says the food is
     /// ready (Aug 17 2026 seller audit — Nizam: "food ready anathum
     /// 'book delivery partner' nu kaatanum, appo than heros-ku
@@ -179,7 +186,9 @@ class ServiceRequestService {
     // orders that upload an image to a Storage path keyed by requestId)
     // to reserve the ID up front via `reserveRequestId()`.
     final docRef = preGeneratedRequestId != null
-        ? FirebaseFirestore.instance.collection('service_requests').doc(preGeneratedRequestId)
+        ? FirebaseFirestore.instance
+            .collection('service_requests')
+            .doc(preGeneratedRequestId)
         : FirebaseFirestore.instance.collection('service_requests').doc();
     final requestId = docRef.id;
 
@@ -189,7 +198,7 @@ class ServiceRequestService {
     // customers.
     final requestCity = await CityService.getCurrentCity();
 
-    await docRef.set({
+    final requestData = <String, dynamic>{
       'requestId': requestId,
       'requestType': requestType,
       'customerId': customerId,
@@ -217,7 +226,12 @@ class ServiceRequestService {
       'earningsCredited': false,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
-    });
+    };
+    if (persistWithRequest == null) {
+      await docRef.set(requestData);
+    } else {
+      await persistWithRequest(docRef, requestData);
+    }
 
     // DEMAND TRACKING (Aug 11 2026 — Nizam's request): this is the single
     // creation point for ALL FOUR non-ride categories (Hero Booking,
@@ -236,7 +250,8 @@ class ServiceRequestService {
     if (vendorName != null) {
       unawaited(UsageTrackingService.instance.trackHotelOrdered(vendorName));
     }
-    final pickupPlace = (details['pickupAddress'] ?? details['pickup']) as String?;
+    final pickupPlace =
+        (details['pickupAddress'] ?? details['pickup']) as String?;
     final dropPlace = (details['dropAddress'] ?? details['drop']) as String?;
     if (pickupPlace != null) {
       unawaited(UsageTrackingService.instance.trackPlaceSearched(pickupPlace));
@@ -303,20 +318,29 @@ class ServiceRequestService {
     final sellerId = details['sellerId'] as String?;
     if (sellerId != null && sellerId.isNotEmpty) {
       final items = details['items'];
-      final itemsSummary = items is List
+      final itemListSummary = items is List
           ? items
               .whereType<Map<dynamic, dynamic>>()
-
               .take(3)
-              .map((it) => '${it['quantity'] ?? it['qty'] ?? 1} × ${it['name'] ?? 'Item'}')
+              .map((it) =>
+                  '${it['quantity'] ?? it['qty'] ?? 1} × ${it['name'] ?? 'Item'}')
               .join(', ')
           : '';
+      final phoneLabel = [
+        details['brand']?.toString().trim(),
+        details['model']?.toString().trim(),
+      ].where((s) => s != null && s.isNotEmpty).join(' ');
+      final issueFirstLine =
+          (details['issue']?.toString() ?? '').split('\n').first.trim();
+      final itemsSummary = itemListSummary.isNotEmpty
+          ? itemListSummary
+          : (phoneLabel.isNotEmpty ? phoneLabel : issueFirstLine);
       // Same "delete once consumed" contract as hero_pings — expiry here
       // is a long backstop (48h) for the case the seller never opens the
       // app at all, not the tight 90s ping window heroes use, since a
       // seller order can legitimately sit unopened overnight.
-      final sellerPingExpiresAt = DateTime.now().toUtc().millisecondsSinceEpoch +
-          (48 * 60 * 60 * 1000);
+      final sellerPingExpiresAt =
+          DateTime.now().toUtc().millisecondsSinceEpoch + (48 * 60 * 60 * 1000);
       unawaited(
         rtdb.FirebaseDatabase.instance
             .ref('seller_pings/$sellerId/$requestId')
@@ -328,7 +352,8 @@ class ServiceRequestService {
           'pingExpiresAt': sellerPingExpiresAt,
           'createdAt': rtdb.ServerValue.timestamp,
         }).catchError((Object e) {
-          debugPrint('[ServiceRequestService] seller_pings write failed (non-fatal): $e');
+          debugPrint(
+              '[ServiceRequestService] seller_pings write failed (non-fatal): $e');
         }),
       );
     }
@@ -379,7 +404,8 @@ class ServiceRequestService {
   /// idempotency layer enforced by firestore.rules itself (no `update`
   /// rule exists for wallet_transactions, so a second create attempt at
   /// the same id is rejected outright regardless of this Dart guard).
-  Future<void> advanceSellerStage(String requestId, String stage, {String? sellerId}) async {
+  Future<void> advanceSellerStage(String requestId, String stage,
+      {String? sellerId}) async {
     final reqRef = FirebaseFirestore.instance
         .collection('service_requests')
         .doc(requestId);
@@ -437,7 +463,8 @@ class ServiceRequestService {
             .ref('seller_pings/$sellerId/$requestId')
             .remove()
             .catchError((Object e) {
-          debugPrint('[ServiceRequestService] seller_pings cleanup failed (non-fatal): $e');
+          debugPrint(
+              '[ServiceRequestService] seller_pings cleanup failed (non-fatal): $e');
         }),
       );
     }
@@ -484,7 +511,8 @@ class ServiceRequestService {
         : null;
     final customerLat = (details['locationLat'] as num?)?.toDouble();
     final customerLng = (details['locationLng'] as num?)?.toDouble();
-    final requestCity = (data['city'] as String?) ?? kDefaultCity;
+    final requestCity =
+        citySlugFromName(data['city'] as String?) ?? kDefaultCity;
     final pingExpiresAt = DateTime.now().toUtc().millisecondsSinceEpoch +
         kServiceRequestPingExpirySeconds * 1000;
 
@@ -563,7 +591,7 @@ class ServiceRequestService {
           ? Map<String, dynamic>.from(node['details'] as Map)
           : <String, dynamic>{},
       pingExpiresAt: pingExpiresAt,
-      requestCity: (node['city'] as String?) ?? kDefaultCity,
+      requestCity: citySlugFromName(node['city'] as String?) ?? kDefaultCity,
     );
     return true;
   }
@@ -624,9 +652,8 @@ class ServiceRequestService {
       final isAvailable = heroData['isAvailable'] as bool?;
       if (isAvailable == false) return;
 
-      final heroCity = (heroData['city'] as String?)?.trim().toLowerCase().isNotEmpty ?? false
-          ? (heroData['city'] as String).trim().toLowerCase()
-          : kDefaultCity;
+      final heroCity =
+          citySlugFromName(heroData['city'] as String?) ?? kDefaultCity;
       if (heroCity != requestCity) return;
 
       // ── SKILL MATCH + 5 KM RADIUS (Aug 29 2026) ──────────────────
@@ -674,7 +701,10 @@ class ServiceRequestService {
           // lat/lng on every write, so a missing one means stale.
           if (heroLat == null || heroLng == null) return;
           final distanceKm = Geolocator.distanceBetween(
-                customerLat, customerLng, heroLat, heroLng,
+                customerLat,
+                customerLng,
+                heroLat,
+                heroLng,
               ) /
               1000.0;
           if (distanceKm > kSkillDispatchRadiusKm) return;
@@ -742,7 +772,9 @@ class ServiceRequestService {
       final data = Map<String, dynamic>.from(currentData as Map);
       final status = data['status'] as String? ?? '';
 
-      if (status == 'accepted' || status == 'cancelled' || status == 'timeout') {
+      if (status == 'accepted' ||
+          status == 'cancelled' ||
+          status == 'timeout') {
         return rtdb.Transaction.abort();
       }
 
@@ -829,8 +861,8 @@ class ServiceRequestService {
   Future<Map<String, dynamic>> _foldAndRemoveActiveServiceRequestNode(
     String requestId,
   ) async {
-    final activeRef =
-        rtdb.FirebaseDatabase.instance.ref('active_service_requests/$requestId');
+    final activeRef = rtdb.FirebaseDatabase.instance
+        .ref('active_service_requests/$requestId');
     Map<dynamic, dynamic>? rtdbData;
     try {
       final snap = await activeRef.get();
@@ -838,7 +870,8 @@ class ServiceRequestService {
         rtdbData = Map<dynamic, dynamic>.from(snap.value! as Map);
       }
     } catch (e) {
-      debugPrint('[ServiceRequestService] active_service_requests read failed (non-fatal): $e');
+      debugPrint(
+          '[ServiceRequestService] active_service_requests read failed (non-fatal): $e');
     }
 
     final inProgressAtMs = rtdbData?['in_progressAt'] as int?;
@@ -903,8 +936,9 @@ class ServiceRequestService {
     String requestId, {
     required Map<String, dynamic> requestFields,
   }) async {
-    final reqRef =
-        FirebaseFirestore.instance.collection('service_requests').doc(requestId);
+    final reqRef = FirebaseFirestore.instance
+        .collection('service_requests')
+        .doc(requestId);
 
     await FirebaseFirestore.instance.runTransaction((tx) async {
       final snap = await tx.get(reqRef);
@@ -1015,11 +1049,14 @@ class ServiceRequestService {
     if (newStatus == 'completed') {
       final timelineFields =
           await _foldAndRemoveActiveServiceRequestNode(requestId);
-      await _completeAndCreditSeller(requestId, requestFields: {
-        'status': newStatus,
-        'updatedAt': FieldValue.serverTimestamp(),
-        ...timelineFields,
-      },);
+      await _completeAndCreditSeller(
+        requestId,
+        requestFields: {
+          'status': newStatus,
+          'updatedAt': FieldValue.serverTimestamp(),
+          ...timelineFields,
+        },
+      );
       return;
     }
 
@@ -1163,13 +1200,16 @@ class ServiceRequestService {
     // advanceStatus()'s 'completed' branch above.
     final timelineFields =
         await _foldAndRemoveActiveServiceRequestNode(requestId);
-    await _completeAndCreditSeller(requestId, requestFields: {
-      'finalAmount': finalAmount,
-      'status': 'completed',
-      'paymentStatus': 'pending_collection',
-      'updatedAt': FieldValue.serverTimestamp(),
-      ...timelineFields,
-    },);
+    await _completeAndCreditSeller(
+      requestId,
+      requestFields: {
+        'finalAmount': finalAmount,
+        'status': 'completed',
+        'paymentStatus': 'pending_collection',
+        'updatedAt': FieldValue.serverTimestamp(),
+        ...timelineFields,
+      },
+    );
   }
 
   /// Customer-side: marks a completed service request as paid. This is
@@ -1214,8 +1254,9 @@ class ServiceRequestService {
     String requestId, {
     String method = 'cash',
   }) async {
-    final requestRef =
-        FirebaseFirestore.instance.collection('service_requests').doc(requestId);
+    final requestRef = FirebaseFirestore.instance
+        .collection('service_requests')
+        .doc(requestId);
 
     // FIX (food-order flow audit — "hero earnings never recorded for
     // food/grocery"): this used to be a bare update() that wrote only the
@@ -1363,7 +1404,8 @@ class ServiceRequestService {
         final orderAmount = (data?['finalAmount'] as num?)?.toDouble() ??
             (data?['estimatedAmount'] as num?)?.toDouble() ??
             0.0;
-        HeroUsageAccumulatorService().recordRideHandled(orderAmount: orderAmount);
+        HeroUsageAccumulatorService()
+            .recordRideHandled(orderAmount: orderAmount);
         // Close the billable-work clock (still tracked for the hero's
         // own "online time" stat, no longer read by billing).
         HeroUsageAccumulatorService().stopBillableWork();
@@ -1390,7 +1432,8 @@ class ServiceRequestService {
     }
   }
 
-  Future<void> _sweepClearPings(String requestId, {String? excludeHeroId}) async {
+  Future<void> _sweepClearPings(String requestId,
+      {String? excludeHeroId}) async {
     try {
       final onlineSnap =
           await rtdb.FirebaseDatabase.instance.ref('online_heroes').get();
@@ -1523,7 +1566,8 @@ class ServiceRequestService {
   // it exists for) completely untouched.
   Future<void> cancelServiceRequest(String requestId, {String? reason}) async {
     try {
-      final node = rtdb.FirebaseDatabase.instance.ref('active_service_requests/$requestId');
+      final node = rtdb.FirebaseDatabase.instance
+          .ref('active_service_requests/$requestId');
       await node.update({'status': 'cancelled'});
       // Delay to allow in-flight accept transactions to see the 'cancelled' status
       // and safely abort. Then completely remove the node to free RTDB storage.
@@ -1534,7 +1578,8 @@ class ServiceRequestService {
       // Best-effort — the RTDB node may already be gone (hero accepted
       // and it was cleaned up, or it timed out) — proceed to delete
       // the Firestore doc regardless.
-      debugPrint('[ServiceRequestService] RTDB cancel-mark failed (non-fatal): $e');
+      debugPrint(
+          '[ServiceRequestService] RTDB cancel-mark failed (non-fatal): $e');
     }
 
     await _sweepClearPings(requestId);
@@ -1566,7 +1611,8 @@ class ServiceRequestService {
     } catch (e) {
       // Best-effort — must never block the actual cancellation the
       // customer is waiting on.
-      debugPrint('[ServiceRequestService] seller_pings cancel-sweep failed (non-fatal): $e');
+      debugPrint(
+          '[ServiceRequestService] seller_pings cancel-sweep failed (non-fatal): $e');
     }
 
     if (reason != null && reason.trim().isNotEmpty) {
@@ -1584,7 +1630,8 @@ class ServiceRequestService {
       } catch (e) {
         // Best-effort — analytics must never block the actual
         // cancellation the customer is waiting on.
-        debugPrint('[ServiceRequestService] cancellation_analytics write failed (non-fatal): $e');
+        debugPrint(
+            '[ServiceRequestService] cancellation_analytics write failed (non-fatal): $e');
       }
     }
 
@@ -1610,7 +1657,8 @@ class ServiceRequestService {
   /// admin-manageable again.
   Future<void> releaseServiceRequest(String requestId) async {
     try {
-      final node = rtdb.FirebaseDatabase.instance.ref('active_service_requests/$requestId');
+      final node = rtdb.FirebaseDatabase.instance
+          .ref('active_service_requests/$requestId');
       await node.update({'status': 'timeout'});
       // Safely remove the node from RTDB after a short delay to free storage,
       // closing the abort window.
@@ -1618,7 +1666,8 @@ class ServiceRequestService {
         node.remove().catchError((_) {});
       });
     } catch (e) {
-      debugPrint('[ServiceRequestService] RTDB release-mark failed (non-fatal): $e');
+      debugPrint(
+          '[ServiceRequestService] RTDB release-mark failed (non-fatal): $e');
     }
 
     await _sweepClearPings(requestId);
@@ -1643,8 +1692,9 @@ class ServiceRequestService {
   /// request is still 'pending' (no hero accepted), routes it to the
   /// admin "New Orders" tab for manual follow-up.
   Future<void> markTimeoutIfStillPending(String requestId) async {
-    final docRef =
-        FirebaseFirestore.instance.collection('service_requests').doc(requestId);
+    final docRef = FirebaseFirestore.instance
+        .collection('service_requests')
+        .doc(requestId);
     final doc = await docRef.get();
     if (!doc.exists) return;
 

@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/theme_context_extensions.dart';
+
 const Color _quizPink = Color(0xFFFF4FA3);
 const Color _paytmBlue = Color(0xFF00B9F1);
 const Color _quizWhite = Color(0xFFFFFFFF);
@@ -379,25 +381,25 @@ class _MegaQuizScreenState extends State<MegaQuizScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text(
           'Mega Quiz',
           style: GoogleFonts.outfit(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: Colors.white,
+            color: context.colors.appBarForeground,
           ),
         ),
       ),
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [
               _paytmBlue,
-              _quizWhite,
-              _quizPink,
+              context.colors.background,
+              context.colors.accent,
             ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,

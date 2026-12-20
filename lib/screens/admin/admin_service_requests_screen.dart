@@ -26,20 +26,15 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/service_request_model.dart';
 import '../../services/admin_deletion_service.dart';
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../utils/service_request_labels.dart';
+import '../../widgets/admin/admin_diagnostic_report_card.dart';
 import '../../widgets/admin/admin_selection_mixin.dart';
 import '../../widgets/order_photo_gallery.dart';
 import '../service_request_tracking_screen.dart';
 import 'admin_new_orders_screen.dart' show AssignHeroSheet, requestSummary;
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _green = Color(0xFF00C853);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _border = Color(0x1AFFFFFF);
 
 class AdminServiceRequestsScreen extends StatefulWidget {
   /// The single requestType this list shows ('hero_booking',
@@ -49,9 +44,14 @@ class AdminServiceRequestsScreen extends StatefulWidget {
   /// Screen title, e.g. 'Hero Needs' or 'Electronics Requests'.
   final String title;
 
+  /// Optional seller ID filter — when opened from Mobile Sellers tab, narrows
+  /// the merged list client-side to `details['sellerId'] == sellerIdFilter`.
+  final String? sellerIdFilter;
+
   const AdminServiceRequestsScreen({
     required this.requestType,
     required this.title,
+    this.sellerIdFilter,
     super.key,
   });
 
@@ -64,6 +64,7 @@ class AdminServiceRequestsScreen extends StatefulWidget {
     super.debugFillProperties(properties);
     properties.add(StringProperty('requestType', requestType));
     properties.add(StringProperty('title', title));
+    properties.add(StringProperty('sellerIdFilter', sellerIdFilter));
   }
 }
 
@@ -137,12 +138,15 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
   }
 
   List<ServiceRequestModel> _mapAndSort(
-      QuerySnapshot<Map<String, dynamic>> snap,) {
+    QuerySnapshot<Map<String, dynamic>> snap,
+  ) {
     return snap.docs
         .map((d) => ServiceRequestModel.fromFirestore(d.data(), d.id))
         .toList()
-      ..sort((a, b) => (b.createdAt ?? DateTime(0))
-          .compareTo(a.createdAt ?? DateTime(0)),);
+      ..sort(
+        (a, b) =>
+            (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
+      );
   }
 
   void _listen() {
@@ -214,6 +218,65 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
     if (await canLaunchUrl(uri)) await launchUrl(uri);
   }
 
+  Future<void> _setCeirStatus(
+    String requestId,
+    String status,
+  ) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('service_requests')
+          .doc(requestId)
+          .update({
+        'details.imeiVerificationStatus': status,
+        'details.imeiVerifiedAt': FieldValue.serverTimestamp(),
+        'details.imeiVerifiedBy': 'admin',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('CEIR/KYM status updated: $status')),
+        );
+      }
+    } catch (e) {
+      debugPrint('[AdminServiceRequests] CEIR status update failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not update CEIR/KYM status. Try again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmCeirStatus(String requestId, String status) async {
+    if (status != 'rejected') {
+      await _setCeirStatus(requestId, status);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reject exchange?'),
+        content: const Text(
+          'This IMEI will be marked as rejected and exchange credit must not be applied.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Reject'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await _setCeirStatus(requestId, status);
+  }
+
   void _openTracking(String requestId) {
     Navigator.push(
       context,
@@ -238,7 +301,8 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
 
   // ── Test Data Cleanup (Aug 11 2026) ──────────────────────────────
   Future<void> _deleteOne(ServiceRequestModel request) async {
-    final confirmed = await confirmSingleDelete(context, subject: 'Test Request');
+    final confirmed =
+        await confirmSingleDelete(context, subject: 'Test Request');
     if (!confirmed || !mounted) return;
     await AdminDeletionService.instance.deleteServiceRequest(
       DeletableRequest(
@@ -274,10 +338,12 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
     if (!confirmed || !mounted) return;
     await AdminDeletionService.instance.bulkDeleteServiceRequests(
       targets
-          .map((r) => DeletableRequest(
-                id: r.requestId,
-                assignedHeroId: r.assignedHeroId,
-              ),)
+          .map(
+            (r) => DeletableRequest(
+              id: r.requestId,
+              assignedHeroId: r.assignedHeroId,
+            ),
+          )
           .toList(),
     );
     // FIX (Sep 8 2026 — offline-DB split): same reasoning as
@@ -301,33 +367,52 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
     // existing consumer below (the "N Total" badge, the selection
     // toolbar, the empty-state check, bulk delete) reads this merged
     // list and is otherwise completely unchanged.
-    final requests = <ServiceRequestModel>[..._activeRequests, ..._completedRequests]
-      ..sort((a, b) =>
-          (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),);
+    final sellerFilter = widget.sellerIdFilter;
+    final allRequests = <ServiceRequestModel>[
+      ..._activeRequests,
+      ..._completedRequests
+    ];
+    final requests = (sellerFilter == null
+            ? allRequests
+            : allRequests
+                .where(
+                  (r) => r.rawDetails['sellerId']?.toString() == sellerFilter,
+                )
+                .toList())
+      ..sort(
+        (a, b) =>
+            (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
+      );
     // Test Data Cleanup (Aug 11 2026): client-side filter on the
     // already-loaded, already-paid-for page — never a second query.
-    final visible = requests
-        .where((r) => matchesPhoneFilter(r.customerPhone))
-        .toList();
+    final visible =
+        requests.where((r) => matchesPhoneFilter(r.customerPhone)).toList();
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
-        title: Text(widget.title,
-            style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800),),
+        backgroundColor: context.colors.surface,
+        title: Text(
+          widget.title,
+          style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w800),
+        ),
         actions: [
           Container(
             margin: const EdgeInsets.only(right: 12),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: _pink.withValues(alpha: 0.2),
+              color: context.colors.accent.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _pink.withValues(alpha: 0.4)),
+              border: Border.all(color: context.colors.accent.withValues(alpha: 0.4)),
             ),
-            child: Text('${requests.length} Total',
-                style: const TextStyle(
-                    color: _pink, fontSize: 12, fontWeight: FontWeight.bold,),),
+            child: Text(
+              '${requests.length} Total',
+              style: TextStyle(
+                color: context.colors.accent,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
         bottom: PreferredSize(
@@ -345,13 +430,16 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
       body: visible.isEmpty
           ? Center(
               child: Text(
-                requests.isEmpty ? 'No requests yet' : 'No matches for that number',
-                style: const TextStyle(color: _muted),
-              ),)
+                requests.isEmpty
+                    ? 'No requests yet'
+                    : 'No matches for that number',
+                style: TextStyle(color: context.colors.mutedText),
+              ),
+            )
           : ListView.builder(
               padding: const EdgeInsets.all(12),
               itemCount: visible.length,
-              itemBuilder: (context, i) => _buildCard(visible[i]),
+              itemBuilder: (context, i) => _buildCard(context, visible[i]),
             ),
       bottomNavigationBar: buildDeleteBar(
         subjectPlural: 'Test Requests',
@@ -360,10 +448,12 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
     );
   }
 
-  Widget _buildCard(ServiceRequestModel request) {
-    final customerName = request.customerName.isNotEmpty ? request.customerName : 'Customer';
+  Widget _buildCard(BuildContext context, ServiceRequestModel request) {
+    final customerName =
+        request.customerName.isNotEmpty ? request.customerName : 'Customer';
     final customerPhone = request.customerPhone;
-    final firestoreStatus = request.status.isNotEmpty ? request.status : 'pending';
+    final firestoreStatus =
+        request.status.isNotEmpty ? request.status : 'pending';
     final assignedHeroName = request.assignedHeroName;
     // Legacy fallback respected here too: rawDetails preserves every
     // field an older document wrote (listText/items-as-String/
@@ -396,6 +486,7 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
     final needsAssignment = status == 'pending' || status == 'admin_review';
 
     return _buildCardContent(
+      context: context,
       request: request,
       requestId: request.requestId,
       customerName: customerName,
@@ -410,6 +501,7 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
   }
 
   Widget _buildCardContent({
+    required BuildContext context,
     required ServiceRequestModel request,
     required String requestId,
     required String customerName,
@@ -422,11 +514,12 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
     required bool needsAssignment,
   }) {
     return Card(
-      color: _card,
+      color: context.colors.surface,
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: _border),),
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: context.colors.border),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         // Test Data Cleanup (Aug 11 2026): in select mode, tapping the
@@ -448,29 +541,40 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
                 Row(
                   children: [
                     buildSelectionCheckbox(requestId),
-                    const Text('Select this request',
-                        style: TextStyle(color: _muted, fontSize: 11.5),),
+                    Text(
+                      'Select this request',
+                      style: TextStyle(color: context.colors.mutedText, fontSize: 11.5),
+                    ),
                   ],
                 ),
               Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4,),
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),),
-                    child: Text(statusLabel,
-                        style: TextStyle(
-                            color: statusColor,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,),),
+                      color: statusColor.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      statusLabel,
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   const Spacer(),
                   IconButton(
                     onPressed: () => _call(customerPhone),
-                    icon: const Icon(Icons.call_rounded,
-                        color: _green, size: 20,),
+                    icon: const Icon(
+                      Icons.call_rounded,
+                      color: _green,
+                      size: 20,
+                    ),
                   ),
                   // Test Data Cleanup (Aug 11 2026): individual delete,
                   // always available regardless of select mode — a
@@ -479,31 +583,125 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
                   IconButton(
                     onPressed: () => unawaited(_deleteOne(request)),
                     tooltip: 'Delete this request',
-                    icon: const Icon(Icons.delete_outline_rounded,
-                        color: Color(0xFFFF5252), size: 20,),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: Color(0xFFFF5252),
+                      size: 20,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
-              Text(customerName,
-                  style: const TextStyle(
-                      color: _text,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,),),
+              Text(
+                customerName,
+                style: TextStyle(
+                  color: context.colors.text,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
               if (customerPhone.isNotEmpty)
-                Text(customerPhone,
-                    style: const TextStyle(color: _muted, fontSize: 11),),
+                Text(
+                  customerPhone,
+                  style: TextStyle(color: context.colors.mutedText, fontSize: 11),
+                ),
               if (assignedHeroName != null && assignedHeroName.isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text('Hero: $assignedHeroName',
-                    style: const TextStyle(color: _muted, fontSize: 11),),
+                Text(
+                  'Hero: $assignedHeroName',
+                  style: TextStyle(color: context.colors.mutedText, fontSize: 11),
+                ),
               ],
               if (summary.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text(summary,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _muted, fontSize: 12),),
+                Text(
+                  summary,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: context.colors.mutedText, fontSize: 12),
+                ),
+              ],
+              if (details['intent'] == 'exchange_used_mobile' &&
+                  (details['imei'] as String? ?? '').isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: context.colors.subtleFill,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: context.colors.accent.withValues(alpha: 0.35)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.verified_user_outlined,
+                              color: context.colors.accent, size: 19),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'IMEI: ${details['imei']}\nCEIR/KYM: ${(details['imeiVerificationStatus'] as String?) ?? 'pending_ceir'}',
+                              style:
+                                  TextStyle(color: context.colors.text, fontSize: 12),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => launchUrl(
+                              Uri.parse('https://sancharsaathi.gov.in/'),
+                              mode: LaunchMode.externalApplication,
+                            ),
+                            child: const Text('Open CEIR/KYM'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () => _confirmCeirStatus(
+                              requestId,
+                              'verified',
+                            ),
+                            icon: const Icon(Icons.check_circle_outline,
+                                size: 16),
+                            label: const Text('Mark verified'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _green,
+                              side: const BorderSide(color: _green),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _confirmCeirStatus(
+                              requestId,
+                              'needs_review',
+                            ),
+                            icon: const Icon(Icons.help_outline, size: 16),
+                            label: const Text('Needs review'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.amber,
+                              side: const BorderSide(color: Colors.amber),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _confirmCeirStatus(
+                              requestId,
+                              'rejected',
+                            ),
+                            icon: const Icon(Icons.block_outlined, size: 16),
+                            label: const Text('Reject'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.redAccent,
+                              side: const BorderSide(color: Colors.redAccent),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ],
               // NEW (per Nizam's DMart-cart-screenshot workflow): same
               // photo evidence shown to the hero, so admin can review it
@@ -511,7 +709,16 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
               if (widget.requestType == 'grocery_order' &&
                   orderPhotoUrlsFromDetails(details).isNotEmpty) ...[
                 const SizedBox(height: 8),
-                OrderPhotoGallery(imageUrls: orderPhotoUrlsFromDetails(details)),
+                OrderPhotoGallery(
+                    imageUrls: orderPhotoUrlsFromDetails(details)),
+              ],
+              if (details['intent'] == 'smart_exchange_diagnostic') ...[
+                const SizedBox(height: 8),
+                AdminDiagnosticReportCard(
+                  details: details,
+                  customerName: customerName,
+                  customerPhone: customerPhone,
+                ),
               ],
               const SizedBox(height: 10),
               Row(
@@ -519,13 +726,16 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
                   if (needsAssignment)
                     Expanded(
                       child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: _pink),
+                        style: ElevatedButton.styleFrom(backgroundColor: context.colors.accent),
                         onPressed: () =>
                             _showAssignSheet(requestId, customerName),
-                        child: const Text('Assign to Hero',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,),),
+                        child: const Text(
+                          'Assign to Hero',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     )
                   else
@@ -533,8 +743,8 @@ class _AdminServiceRequestsScreenState extends State<AdminServiceRequestsScreen>
                       child: OutlinedButton.icon(
                         onPressed: () => _openTracking(requestId),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: _pink,
-                          side: const BorderSide(color: _pink),
+                          foregroundColor: context.colors.accent,
+                          side: BorderSide(color: context.colors.accent),
                         ),
                         icon: const Icon(Icons.timeline_rounded, size: 16),
                         label: const Text('View Progress'),

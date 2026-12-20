@@ -28,7 +28,6 @@ import '../services/app_update_checker.dart';
 import '../services/auth_prompt_service.dart';
 // GUEST MODE: sign-in shortcut chip in AppBar — same sheet, voluntary tap.
 import '../widgets/auth/auth_gate_sheet.dart';
-import '../services/auth_service.dart';
 import '../services/chitti/chitti_screen_tracker.dart';
 import '../services/chitti_nudge_service.dart';
 import '../services/chitti_order_memory_service.dart';
@@ -59,6 +58,7 @@ import '../widgets/banner_slider.dart';
 import '../widgets/cached_cloud_image.dart';
 import '../widgets/chitti_companion.dart';
 import '../widgets/coach_mark_overlay.dart';
+import '../widgets/diwali_decoration.dart';
 // Real embedded browser view — WebView on native, <iframe> on the PWA.
 // Named for DMart (its first use, in Grocery) but URL-generic; the
 // Internet/Broadband page now renders through the exact same widget so
@@ -67,7 +67,9 @@ import '../widgets/dmart_embedded_view_web.dart'
     if (dart.library.io) '../widgets/dmart_embedded_view_native.dart';
 import '../widgets/download_app_banner.dart';
 import '../widgets/economic_vision_banner.dart';
+import '../widgets/on_screen.dart';
 import '../widgets/promo_overlay.dart';
+import 'a1_department_screen.dart';
 import 'bike_taxi/bike_booking_screen.dart';
 import 'car_wash_screen.dart';
 import 'coming_soon_screen.dart';
@@ -149,6 +151,10 @@ void _syncDashboardPalette(ThemeService ts) {
 // ================================================================
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
+
+  // Shared by detail-route shells so their bottom navigation can return to
+  // the already-mounted dashboard without creating a second dashboard tree.
+  static final dashboardKey = GlobalKey<_DashboardScreenState>();
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
@@ -182,7 +188,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   // "visited" too, so it renders for real instead of a placeholder.
   final Set<int> _visitedTabs = {0};
   final _scaffoldKey = GlobalKey<ScaffoldState>();
-  final _user = FirebaseAuth.instance.currentUser;
+  User? _user = FirebaseAuth.instance.currentUser;
+  StreamSubscription<User?>? _dashboardAuthSub;
 
   // NAME FETCHING FIX (Aug 19 2026 — Nizam: "customer app la name
   // fetching problem iruku"). ROOT CAUSE: the header and drawer both
@@ -208,18 +215,29 @@ class _DashboardScreenState extends State<DashboardScreen>
   // read this instead of the frozen `_user.displayName`.
   String? _resolvedName;
 
-  Future<void> _loadResolvedName() async {
-    final user = _user;
+  Future<void> _loadResolvedName([User? user]) async {
+    user ??= _user;
     if (user == null) return;
     try {
       final cached = await HiveCache.getCachedUserProfile();
+      // The profile cache is shared by the app installation. Never show a
+      // previous customer's name after account switching; older cache
+      // entries without a UID are intentionally treated as unusable.
+      final cachedUid = (cached?['uid'] as String?)?.trim();
+      final isCurrentUserCache = cachedUid == user.uid;
       final cachedName = (cached?['name'] as String?)?.trim();
-      if (cachedName != null && cachedName.isNotEmpty && mounted) {
+      if (isCurrentUserCache &&
+          cachedName != null &&
+          cachedName.isNotEmpty &&
+          mounted) {
         setState(() => _resolvedName = cachedName);
       }
       // If Hive cache is fresh (<30 mins TTL), skip the network read to prevent DB consumption.
       final isFresh = await HiveCache.isFresh(HiveCache.kUserProfile);
-      if (isFresh && cachedName != null && cachedName.isNotEmpty) {
+      if (isCurrentUserCache &&
+          isFresh &&
+          cachedName != null &&
+          cachedName.isNotEmpty) {
         return;
       }
       // Always refresh in the background — cheap single .get(), and it
@@ -228,7 +246,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       final doc = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
-          .get();
+          .trackedGet(screen: 'dashboard', action: 'customer_profile');
       final data = doc.data();
       final freshName = (data?['name'] as String?)?.trim();
       if (freshName != null && freshName.isNotEmpty) {
@@ -237,6 +255,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         }
         unawaited(
           HiveCache.cacheUserProfile({
+            'uid': user.uid,
             'name': freshName,
             'email': (data?['email'] as String?) ?? user.email ?? '',
             'phone': (data?['phoneNumber'] as String?) ??
@@ -245,7 +264,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                 '',
           }),
         );
-      } else if (cachedName == null || cachedName.isEmpty) {
+      } else if (!isCurrentUserCache ||
+          cachedName == null ||
+          cachedName.isEmpty) {
         // Nothing in Firestore either — fall back to whatever Auth has,
         // so a genuinely name-less guest still doesn't get stuck with
         // "User" if a display name exists on the Auth object itself.
@@ -376,6 +397,17 @@ class _DashboardScreenState extends State<DashboardScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // The dashboard can be mounted with the anonymous guest while the auth
+    // sheet is open. Keep the user/profile data in sync when that guest is
+    // upgraded or an existing Google account is restored.
+    _dashboardAuthSub = FirebaseAuth.instance.userChanges().listen((user) {
+      if (!mounted || user?.uid == _user?.uid) return;
+      setState(() {
+        _user = user;
+        _resolvedName = null;
+      });
+      unawaited(_loadResolvedName(user));
+    });
     // Deep link (Aug 19 2026 — WhatsApp shop-share flow) takes priority
     // over both tab restore and breadcrumb restore: if a customer opened
     // the app via a shared /shop/<id> or /pshop/<name> link, that's an
@@ -567,11 +599,30 @@ class _DashboardScreenState extends State<DashboardScreen>
   // formats produced by the Part 3 share buttons:
   //   /shop/<sellerId>        -> '/food_shop_detail' (SellerDetailScreen)
   //   /pshop/<shopName>       -> '/partner_shop_detail' (PartnerShopOrderScreen)
+  //   /mobiles                -> '/mobiles' (MobileHubScreen initialTab: 0)
+  //   /exchange               -> '/exchange' (MobileHubScreen initialTab: 1)
+  //   /diagnostics            -> '/diagnostics' (DeviceDiagnosticsScreen)
   // Returns null if the path doesn't match either pattern.
   ({String route, Map<String, dynamic> args})? _parseDeepLinkPath(String path) {
     final segments = path.split('/').where((s) => s.isNotEmpty).toList();
+    if (segments.isEmpty) return null;
+    final first = segments[0].toLowerCase();
+    if (first == 'mobiles' || first == 'new-mobiles' || first == 'mobile-hub') {
+      return (route: '/mobiles', args: <String, dynamic>{'initialTab': 0});
+    }
+    if (first == 'exchange' ||
+        first == 'used-mobiles' ||
+        first == 'mobile-exchange') {
+      return (route: '/exchange', args: <String, dynamic>{'initialTab': 1});
+    }
+    if (first == 'diagnostics' ||
+        first == 'device-test' ||
+        first == 'mobile-test' ||
+        first == 'evaluation') {
+      return (route: '/diagnostics', args: <String, dynamic>{});
+    }
     if (segments.length < 2) return null;
-    if (segments[0] == 'shop') {
+    if (first == 'shop') {
       final sellerId = Uri.decodeComponent(segments[1]);
       if (sellerId.isEmpty) return null;
       return (
@@ -579,7 +630,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         args: {'sellerId': sellerId, 'categoryName': 'food'},
       );
     }
-    if (segments[0] == 'pshop') {
+    if (first == 'pshop') {
       final shopName = Uri.decodeComponent(segments[1]);
       if (shopName.isEmpty) return null;
       return (route: '/partner_shop_detail', args: {'shopName': shopName});
@@ -665,6 +716,10 @@ class _DashboardScreenState extends State<DashboardScreen>
         if (!mounted) return;
         try {
           Navigator.of(context).pushNamed(crumb.route, arguments: crumb.args);
+          // A breadcrumb is a one-shot cold-start recovery hint.  Clear it
+          // after scheduling the restore so a later relaunch does not reopen
+          // the same screen indefinitely.
+          unawaited(PrefsCache.clearBreadcrumb());
         } catch (e) {
           debugPrint('[Dashboard] deep breadcrumb push failed: $e');
         }
@@ -703,6 +758,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     WidgetsBinding.instance.removeObserver(this);
     _pwaUpdatePollTimer?.cancel();
     _deepLinkSub?.cancel();
+    _dashboardAuthSub?.cancel();
     // GUEST MODE: kill the pending 30s timer — without this it would
     // fire against a disposed context if the customer leaves Home
     // within 30 seconds of opening the app.
@@ -992,7 +1048,17 @@ class _DashboardScreenState extends State<DashboardScreen>
   // "what is this page?" about wherever the CUSTOMER navigated, not
   // just where Chitti sent them. Behaviour is otherwise identical to
   // the Navigator.push it replaces.
-  void _navigate(Widget screen) => ChittiNav.push<void>(context, screen);
+  void _navigate(Widget screen) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        settings: RouteSettings(
+          arguments: ChittiRouteLabel(ChittiNav.labelFor(screen)),
+        ),
+        builder: (_) => _CustomerDetailShell(child: screen),
+      ),
+    );
+  }
 
   Future<void> _launchBroadband() async {
     _navigate(const NjTechBroadbandWebView());
@@ -1036,22 +1102,10 @@ class _DashboardScreenState extends State<DashboardScreen>
         _navigate(const CarWashScreen());
         break;
       case 'puncture':
-        Navigator.push<void>(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) =>
-                const HeroBookingScreen(initialCategory: 'puncture'),
-          ),
-        );
+        _navigate(const HeroBookingScreen(initialCategory: 'puncture'));
         break;
       case 'electrician':
-        Navigator.push<void>(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) =>
-                const HeroBookingScreen(initialCategory: 'electrician'),
-          ),
-        );
+        _navigate(const HeroBookingScreen(initialCategory: 'electrician'));
         break;
       case 'construction':
         _navigate(const ConstructionScreen());
@@ -1063,7 +1117,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         _navigate(const HeroBookingScreen(initialCategory: 'custom_order'));
         break;
       case 'mobile':
-        _navigate(const NjTechServiceScreen());
+      case 'mobile_hub':
+      case 'mobiles':
+        _navigate(const MobileHubScreen());
         break;
       case 'spares':
         _navigate(const NjTechServiceScreen());
@@ -1144,39 +1200,71 @@ class _DashboardScreenState extends State<DashboardScreen>
           children: [
             IndexedStack(
               index: _navIndex,
+              // PERF (Oct 10 2026 — "app semma speed ah work aganum"): each
+              // tab is wrapped in TickerMode so the INACTIVE ones are muted.
+              // IndexedStack keeps every visited tab mounted (that is what
+              // makes switching instant), but it also keeps every timer and
+              // AnimationController inside them alive — the home tab alone
+              // builds ~71 auto-sliding tiles. Muting a tab you are not
+              // looking at stops all of that; the running tab is unaffected.
               children: [
-                KeepAliveTab(
-                  child: _HomeTab(
-                    onTileTap: _tap,
-                    onNavigateTool: _navigate,
-                    onGoTab: _goTab,
-                    user: _user,
-                    userStream: const Stream.empty(),
+                TickerMode(
+                  enabled: _navIndex == 0,
+                  child: KeepAliveTab(
+                    child: _HomeTab(
+                      onTileTap: _tap,
+                      onNavigateTool: _navigate,
+                      onGoTab: _goTab,
+                      user: _user,
+                      userStream: const Stream.empty(),
+                    ),
                   ),
                 ),
-                if (_visitedTabs.contains(1))
-                  KeepAliveTab(
-                    child: RewardsScreen(
-                      promoOffers: _promoOffers!,
-                      onClaimPromo: _claimPromo,
-                    ),
-                  )
-                else
-                  const SizedBox.shrink(),
-                if (_visitedTabs.contains(2))
-                  const KeepAliveTab(child: PlayZoneScreen())
-                else
-                  const SizedBox.shrink(),
-                if (_visitedTabs.contains(3))
-                  const KeepAliveTab(child: GuruChatScreen())
-                else
-                  const SizedBox.shrink(),
-                if (_visitedTabs.contains(4))
-                  const KeepAliveTab(child: SosScreen())
-                else
-                  const SizedBox.shrink(),
+                TickerMode(
+                  enabled: _navIndex == 1,
+                  child: _visitedTabs.contains(1)
+                      ? KeepAliveTab(
+                          child: RewardsScreen(
+                            promoOffers: _promoOffers!,
+                            onClaimPromo: _claimPromo,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                TickerMode(
+                  enabled: _navIndex == 2,
+                  child: _visitedTabs.contains(2)
+                      ? const KeepAliveTab(child: PlayZoneScreen())
+                      : const SizedBox.shrink(),
+                ),
+                TickerMode(
+                  enabled: _navIndex == 3,
+                  child: _visitedTabs.contains(3)
+                      ? const KeepAliveTab(child: GuruChatScreen())
+                      : const SizedBox.shrink(),
+                ),
+                TickerMode(
+                  enabled: _navIndex == 4,
+                  child: _visitedTabs.contains(4)
+                      ? const KeepAliveTab(child: SosScreen())
+                      : const SizedBox.shrink(),
+                ),
               ],
             ),
+            // Festive speckles, Home tab only. Wrapped in IgnorePointer
+            // internally, so it can never swallow a tap meant for a tile.
+            if (_navIndex == 0)
+              const Positioned.fill(child: DiwaliSparkleLayer()),
+            if (_navIndex == 0)
+              const Positioned.fill(child: DiwaliFireworksLayer()),
+            if (_navIndex == 0)
+              const Positioned.fill(child: ChittiFestivalEntrance()),
+            // Campaign flowers drift across the home sections with the same
+            // pink/gold glow as the Diwali treatment. Decorative only.
+            if (_navIndex == 0)
+              const Positioned.fill(
+                child: IgnorePointer(child: MagicFlowerLayer()),
+              ),
           ],
         ),
         bottomNavigationBar: _buildBottomNav(),
@@ -1198,7 +1286,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       // 56 the third line overflows on smaller phones. Set explicitly
       // rather than left to chance so the layout is not one font-scale
       // setting away from a yellow-stripe overflow.
-      toolbarHeight: 66,
+      toolbarHeight: 72,
       leading: IconButton(
         // FIX (UI standardization, Aug 11 2026): every other screen's
         // leading nav icon (back button etc.) is size 20 — this hamburger
@@ -1208,19 +1296,6 @@ class _DashboardScreenState extends State<DashboardScreen>
       ),
       title: Row(
         children: [
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: kPink,
-            child: Text(
-              firstName.isNotEmpty ? firstName[0].toUpperCase() : 'U',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1241,7 +1316,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   style: GoogleFonts.outfit(
                     color: kText,
                     fontWeight: FontWeight.w700,
-                    fontSize: 13,
+                    fontSize: 16,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1256,22 +1331,33 @@ class _DashboardScreenState extends State<DashboardScreen>
                 // One line only, ellipsised rather than wrapped: this
                 // is an AppBar title, and letting it wrap to two lines
                 // would push the city out of the fixed toolbar height.
-                Text(
-                  DailyQuoteService.instance.forCustomer(
-                    context.watch<LocalizationService>().languageCode,
+                Container(
+                  margin: const EdgeInsets.only(top: 2, bottom: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
                   ),
-                  // Location is 9, so this is 10 — one point larger, per
-                  // Nizam. Italic and muted-but-warmer than the city so
-                  // it reads as an aside, not as data.
-                  style: GoogleFonts.outfit(
-                    color: kPink.withValues(alpha: 0.85),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    fontStyle: FontStyle.italic,
-                    height: 1.25,
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: kPink.withValues(alpha: 0.58),
+                      width: 1,
+                    ),
+                    borderRadius: BorderRadius.circular(5),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  child: Text(
+                    DailyQuoteService.instance.forCustomer(
+                      context.watch<LocalizationService>().languageCode,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.outfit(
+                      color: kPink.withValues(alpha: 0.95),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      fontStyle: FontStyle.italic,
+                      height: 1.25,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 1),
 
@@ -1284,7 +1370,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         '${cityLabelFor(_displayCity)}, TN',
                         style: TextStyle(
                           color: kMuted,
-                          fontSize: 9,
+                          fontSize: 10,
                           letterSpacing: 0.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1316,50 +1402,56 @@ class _DashboardScreenState extends State<DashboardScreen>
             },
           ),
         // GUEST MODE SIGN-IN SHORTCUT (Sep 2026)
-        // Visible ONLY when the customer is a guest (anonymous / not yet
-        // signed in). Taps open the same showAuthGateSheet used everywhere
-        // else — no second auth path is introduced. Auto-hides the moment
-        // the customer signs in (AuthService().isRealUser flips to true
-        // and the next rebuild drops this widget from the tree entirely).
+        // Visible only while the customer is anonymous or signed out. The
+        // auth stream keeps this chip in sync after signup/sign-in without
+        // depending on an unrelated dashboard rebuild.
         // Zero disruption: sits between the update button and the wallet
         // chip; no existing widget is moved, resized or removed.
-        if (!AuthService().isRealUser)
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: GestureDetector(
-              onTap: () => unawaited(
-                showAuthGateSheet(
-                  context,
-                  reason: 'Sign in to track orders, earn coins & book faster',
-                  showLaterButton: true,
+        StreamBuilder<User?>(
+          stream: FirebaseAuth.instance.userChanges(),
+          builder: (context, snapshot) {
+            final user = snapshot.data ?? FirebaseAuth.instance.currentUser;
+            if (user != null && !user.isAnonymous) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: GestureDetector(
+                onTap: () => unawaited(
+                  showAuthGateSheet(
+                    context,
+                    reason: 'Sign in to track orders, earn coins & book faster',
+                    showLaterButton: true,
+                  ),
                 ),
-              ),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: kPink,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.person_rounded,
-                        size: 13, color: Colors.white),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Sign In',
-                      style: GoogleFonts.outfit(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: kPink,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.person_rounded,
+                          size: 13, color: Colors.white),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Sign In',
+                        style: GoogleFonts.outfit(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
+        ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
@@ -1393,6 +1485,12 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         const SizedBox(width: 16),
       ],
+      // ── Diwali festival skin: decoration only ──────────────────
+      // flexibleSpace paints BEHIND the title and changes no height, so the
+      // toolbarHeight tuning above is untouched. bottom adds its own fixed
+      // 34px strip. Both switch themselves off outside the festive window.
+      flexibleSpace: const DiwaliAppBarBackground(),
+      bottom: const DiwaliGreetingBar(),
     );
   }
 
@@ -1783,7 +1881,7 @@ class _HomeBannerOffersSectionState extends State<_HomeBannerOffersSection> {
         final snap = await FirebaseFirestore.instance
             .collection('home_banner_offers')
             .where('isActive', isEqualTo: true)
-            .get();
+            .trackedGet(screen: 'dashboard', action: 'home_banner_offers');
         return snap.docs.map((d) {
           final data = Map<String, dynamic>.from(d.data());
           final ts = data['createdAt'];
@@ -2151,6 +2249,8 @@ const Map<String, String> kCategoryPhotoUrl = {
       'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=200&q=80',
   'food':
       'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=200&q=80',
+  'meat':
+      'https://images.unsplash.com/photo-1603048297172-c92544798d5a?w=200&q=80',
   'grocery':
       'https://images.unsplash.com/photo-1542838132-92c53300491e?w=200&q=80',
   'mobile':
@@ -2218,6 +2318,18 @@ const Map<String, String> kSlotPhotoUrl = {
       'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=200&q=80',
   'grocery_5':
       'https://images.unsplash.com/photo-1553546895-531931aa1aa8?w=200&q=80',
+  // Meat & butcher: cuts, grill, butcher counter, chicken and seafood.
+  // These use the same CachedCloudImage path as every other category.
+  'meat_1':
+      'https://images.unsplash.com/photo-1603048297172-c92544798d5a?w=200&q=80',
+  'meat_2':
+      'https://images.unsplash.com/photo-1544025162-d76694265947?w=200&q=80',
+  'meat_3':
+      'https://images.unsplash.com/photo-1588347818036-558601350947?w=200&q=80',
+  'meat_4':
+      'https://images.unsplash.com/photo-1604503468506-a8da13d82791?w=200&q=80',
+  'meat_5':
+      'https://images.unsplash.com/photo-1510130387422-82bed34b37e9?w=200&q=80',
   // Mobiles: phone+battery, repair tools, sim/network, phone shop shelf, phone in hand
   'mobile_1':
       'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=200&q=80',
@@ -2462,10 +2574,24 @@ List<_SearchTarget> _buildSearchTargets({
     ),
     _SearchTarget(
       label: 'Mobile Hub',
-      keywords: const ['mobile', 'phone', 'recharge'],
+      keywords: const ['mobile', 'phone', 'recharge', 'smartphones'],
       icon: Icons.smartphone_rounded,
       color: kBlue,
       onTap: () => onTileTap('mobile'),
+    ),
+    _SearchTarget(
+      label: 'Mobile Exchange',
+      keywords: const [
+        'exchange',
+        'sell phone',
+        'old phone',
+        'diwali',
+        'valuation',
+        'trade in'
+      ],
+      icon: Icons.swap_horiz_rounded,
+      color: kPink,
+      onTap: () => onNavigateTool(const MobileHubScreen(initialTab: 1)),
     ),
     _SearchTarget(
       label: 'Spares',
@@ -2576,7 +2702,7 @@ List<_SearchTarget> _buildSearchTargets({
 /// The tappable pill on the home screen (does not itself filter
 /// anything — tapping it opens [_HomeSearchScreen], which owns the
 /// text field and the live filtering).
-class _HomeSearchBar extends StatelessWidget {
+class _HomeSearchBar extends StatefulWidget {
   final void Function(String) onTileTap;
   final void Function(Widget) onNavigateTool;
   final void Function(int) onGoTab;
@@ -2588,17 +2714,69 @@ class _HomeSearchBar extends StatelessWidget {
   });
 
   @override
+  State<_HomeSearchBar> createState() => _HomeSearchBarState();
+}
+
+class _HomeSearchBarState extends State<_HomeSearchBar> {
+  static const _animatedHints = [
+    'Mobile Hub',
+    'New mobiles',
+    'Used mobiles',
+    'Accessories',
+    'Genuine parts',
+    'Mobile service',
+    'Order status',
+  ];
+
+  Timer? _hintTimer;
+  int _hintWord = 0;
+  int _hintLength = 0;
+  bool _hintDeleting = false;
+  int _hintHoldTicks = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _hintTimer = Timer.periodic(const Duration(milliseconds: 120), (_) {
+      if (!mounted) return;
+      final word = _animatedHints[_hintWord];
+      if (!_hintDeleting) {
+        if (_hintLength < word.length) {
+          setState(() => _hintLength++);
+        } else {
+          if (_hintHoldTicks < 8) {
+            _hintHoldTicks++;
+            return;
+          }
+          _hintDeleting = true;
+        }
+      } else if (_hintLength > 0) {
+        setState(() => _hintLength--);
+      } else {
+        _hintDeleting = false;
+        _hintHoldTicks = 0;
+        _hintWord = (_hintWord + 1) % _animatedHints.length;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _hintTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final t = context.watch<LocalizationService>().t;
     return GestureDetector(
       onTap: () {
         Navigator.push<void>(
           context,
           MaterialPageRoute<void>(
             builder: (_) => _HomeSearchScreen(
-              onTileTap: onTileTap,
-              onNavigateTool: onNavigateTool,
-              onGoTab: onGoTab,
+              onTileTap: widget.onTileTap,
+              onNavigateTool: widget.onNavigateTool,
+              onGoTab: widget.onGoTab,
             ),
           ),
         );
@@ -2627,7 +2805,9 @@ class _HomeSearchBar extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                t('search_hint'),
+                _hintLength == 0
+                    ? ''
+                    : _animatedHints[_hintWord].substring(0, _hintLength),
                 style: GoogleFonts.outfit(
                   color: kMuted,
                   fontSize: 13,
@@ -2659,6 +2839,20 @@ class _HomeSearchScreen extends StatefulWidget {
 
 class _HomeSearchScreenState extends State<_HomeSearchScreen> {
   final _controller = TextEditingController();
+  static const _animatedHints = [
+    'Mobile Hub',
+    'New mobiles',
+    'Used mobiles',
+    'Accessories',
+    'Genuine parts',
+    'Mobile service',
+    'Order status',
+  ];
+  Timer? _hintTimer;
+  int _hintWord = 0;
+  int _hintLength = 0;
+  bool _hintDeleting = false;
+  int _hintHoldTicks = 0;
   late final List<_SearchTarget> _targets = _buildSearchTargets(
     onTileTap: widget.onTileTap,
     onNavigateTool: widget.onNavigateTool,
@@ -2667,7 +2861,34 @@ class _HomeSearchScreenState extends State<_HomeSearchScreen> {
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    _hintTimer = Timer.periodic(const Duration(milliseconds: 120), (_) {
+      if (!mounted || _query.isNotEmpty) return;
+      final word = _animatedHints[_hintWord];
+      if (!_hintDeleting) {
+        if (_hintLength < word.length) {
+          setState(() => _hintLength++);
+        } else {
+          if (_hintHoldTicks < 8) {
+            _hintHoldTicks++;
+            return;
+          }
+          _hintDeleting = true;
+        }
+      } else if (_hintLength > 0) {
+        setState(() => _hintLength--);
+      } else {
+        _hintDeleting = false;
+        _hintHoldTicks = 0;
+        _hintWord = (_hintWord + 1) % _animatedHints.length;
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _hintTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -2709,7 +2930,9 @@ class _HomeSearchScreenState extends State<_HomeSearchScreen> {
                   autofocus: true,
                   style: GoogleFonts.outfit(color: kText, fontSize: 14),
                   decoration: InputDecoration(
-                    hintText: t('search_hint'),
+                    hintText: _query.isEmpty
+                        ? _animatedHints[_hintWord].substring(0, _hintLength)
+                        : t('search_hint'),
                     hintStyle: GoogleFonts.outfit(color: kMuted, fontSize: 14),
                     border: InputBorder.none,
                     isDense: true,
@@ -2827,6 +3050,7 @@ class _HomeTab extends StatelessWidget {
               onGoTab: onGoTab,
             ),
           ),
+          const _HomeBannerOffersSection(),
           const SizedBox(height: 14),
           // NEW (Sep 22 2026 — long-press-to-pin shortcuts). Placed right
           // under the search bar, above every promo/carousel, since a
@@ -2843,14 +3067,7 @@ class _HomeTab extends StatelessWidget {
           // worse than no campaign message. Sits above the carousel so it is
           // the first thing on the home screen, and taps through to the full
           // data breakdown in EconomicVisionScreen.
-          const EconomicVisionBanner(),
-          // NEW (Aug 19 2026 — Nizam's "home page banner offer" request).
-          // Own section, own Firestore collection (home_banner_offers),
-          // own cache key/version — see _HomeBannerOffersSection below.
-          // Renders nothing at all (not even a SizedBox gap) when there
-          // are no active banners, so a quiet day never leaves a hole on
-          // the home screen.
-          const _HomeBannerOffersSection(),
+          const EconomicVisionBanner(customerHome: true),
           const SizedBox(height: 14),
           _CategorySlidingBanner(onTileTap: onTileTap),
           const SizedBox(height: 20),
@@ -2877,6 +3094,7 @@ class _HomeTab extends StatelessWidget {
           _buildMobilesMegaCard(context),
           const SizedBox(height: 12),
           _buildFoodMegaCard(context),
+          const _HomeBannerOffersSection(),
           const SizedBox(height: 12),
           _buildGroceryMegaCard(context),
           const SizedBox(height: 12),
@@ -2901,6 +3119,7 @@ class _HomeTab extends StatelessWidget {
           _buildOtherServicesMegaCard(context),
           // ───────────────────────────────────────────────────
 
+          const _HomeBannerOffersSection(),
           const SizedBox(height: 12),
           _buildFeaturedShop(context),
           const SizedBox(height: 10),
@@ -3029,7 +3248,8 @@ class _HomeTab extends StatelessWidget {
             ],
             imageUrls: const [],
           ),
-          const SizedBox(height: 100),
+          // Keep the last offer card clear of the persistent bottom nav.
+          const SizedBox(height: 140),
         ],
       ),
     );
@@ -3412,6 +3632,17 @@ class _HomeTab extends StatelessWidget {
         ),
       );
     }
+    // The generated category-benefit artwork is the primary visual for the
+    // branded 3D theme too. Keep the theme-specific pink icon as a graceful
+    // fallback inside the tile, but do not bypass the generated WebP atlas.
+    // This keeps the local, fast-loading artwork visible on every category.
+    if (iconTheme == 'pink_white_3d' || iconTheme == 'default') {
+      return _CategoryTilePoster(
+        category: category,
+        slot: slot,
+        child: defaultSlot,
+      );
+    }
     if (iconTheme == 'pink_white_3d' && !_kNoPinkRender.contains(category)) {
       // No ClipOval: these are already background-removed transparent
       // cutouts (bg-removed at asset-prep time), so a circular clip just
@@ -3435,7 +3666,11 @@ class _HomeTab extends StatelessWidget {
         fallback: defaultSlot,
       );
     }
-    return defaultSlot;
+    return _CategoryTilePoster(
+      category: category,
+      slot: slot,
+      child: defaultSlot,
+    );
   }
 
   // ── FOOD MEGA CARD ────────────────────────────────────────────────
@@ -3805,6 +4040,278 @@ class _HomeTab extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  // A1 Department demo surface. This is intentionally customer-facing only;
+  // seller catalogue/order wiring can be connected after the demo is approved.
+  Widget _buildA1DepartmentMegaCard(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: GestureDetector(
+        key: const Key('dashboard_tile_a1_department'),
+        onTap: () => onNavigateTool(const A1DepartmentScreen()),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF7B1FA2), Color(0xFFE91E63)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFE91E63).withValues(alpha: 0.24),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: const Icon(
+                  Icons.storefront_rounded,
+                  color: Colors.white,
+                  size: 31,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'A1 Department',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text(
+                            'DEMO',
+                            style: TextStyle(
+                              color: Color(0xFFE91E63),
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    const Text(
+                      'D-Mart style shopping, coming to Allin1',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Groceries  •  Home Needs  •  Personal Care',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward_ios_rounded,
+                  color: Colors.white, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showA1DepartmentDemo(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final departments = <Map<String, dynamic>>[
+          {
+            'icon': Icons.local_grocery_store_rounded,
+            'title': 'Groceries',
+            'subtitle': 'Rice, dhal, oil and daily essentials'
+          },
+          {
+            'icon': Icons.eco_rounded,
+            'title': 'Fresh Picks',
+            'subtitle': 'Fruits and vegetables from nearby stores'
+          },
+          {
+            'icon': Icons.home_work_rounded,
+            'title': 'Home Essentials',
+            'subtitle': 'Cleaning, kitchen and household needs'
+          },
+          {
+            'icon': Icons.health_and_safety_rounded,
+            'title': 'Personal Care',
+            'subtitle': 'Everyday wellness and personal care'
+          },
+        ];
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheetContext).size.height * 0.82,
+          ),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: kBorder,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Container(
+                        width: 50,
+                        height: 50,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [Color(0xFF7B1FA2), Color(0xFFE91E63)],
+                          ),
+                        ),
+                        child: const Icon(Icons.storefront_rounded,
+                            color: Colors.white),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'A1 Department',
+                              style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF2B123C)),
+                            ),
+                            SizedBox(height: 3),
+                            Text(
+                              'Your neighbourhood super store',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF8A4E72),
+                                  fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF0F7),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0x33E91E63)),
+                    ),
+                    child: const Text(
+                      'Demo preview for our upcoming D-Mart style shopping experience in Erode.',
+                      style: TextStyle(
+                          color: Color(0xFF6D3157), fontSize: 12, height: 1.35),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ...departments.map(
+                    (department) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 2),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16)),
+                        tileColor: const Color(0xFFF9F3FB),
+                        leading: CircleAvatar(
+                          backgroundColor: const Color(0xFFE91E63),
+                          child: Icon(department['icon'] as IconData,
+                              color: Colors.white, size: 20),
+                        ),
+                        title: Text(
+                          department['title'] as String,
+                          style: const TextStyle(
+                              color: Color(0xFF2B123C),
+                              fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: Text(
+                          department['subtitle'] as String,
+                          style: const TextStyle(
+                              color: Color(0xFF8A4E72), fontSize: 11),
+                        ),
+                        trailing: const Icon(Icons.lock_outline_rounded,
+                            color: Color(0xFFE91E63), size: 18),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFE91E63),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: const Text('Notify me when A1 launches',
+                          style: TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -4193,6 +4700,91 @@ class _HomeTab extends StatelessWidget {
               ),
             ),
           ),
+          DiwaliVisibility(
+              child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: GestureDetector(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const MobileHubScreen(initialTab: 1),
+                  ),
+                );
+              },
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF2A1060), Color(0xFF6B114D)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFFFFD700).withValues(alpha: 0.6),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF6B114D).withValues(alpha: 0.25),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text('🪔', style: TextStyle(fontSize: 16)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Diwali Mobile Exchange Mela',
+                                style: GoogleFonts.outfit(
+                                  color: const Color(0xFFFFD700),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            'Exchange old phone for best price & instant payout',
+                            style: GoogleFonts.outfit(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              fontSize: 10.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      color: Color(0xFFFFD700),
+                      size: 13,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )),
         ],
       ),
     );
@@ -7565,55 +8157,24 @@ class _NjTechBroadbandWebViewState extends State<NjTechBroadbandWebView> {
 // defaults to whatever ThemeService already has (pink_white /
 // pink_white_3d), and "Continue" works immediately with no selection
 // required — a customer who just wants in can tap through in one tap.
-// NOT const: kPink is a mutable top-level `Color` (re-synced from the
-// live ColorScheme elsewhere in this file), not a compile-time
-// constant, so a `const` list literal referencing it fails to compile.
-List<({String key, String label, Color swatch})>
-    get _kPersonalizeThemeOptions => [
-          (key: 'pink_white', label: 'Pink & White', swatch: kPink),
-          (
-            key: 'dark_purple',
-            label: 'Dark Purple',
-            swatch: const Color(0xFF2D1B4E)
-          ),
-          (
-            key: 'system_dark',
-            label: 'System Dark',
-            swatch: const Color(0xFF121212)
-          ),
-          (
-            key: 'system_light',
-            label: 'System Light',
-            swatch: const Color(0xFFF5F5F5)
-          ),
-          (
-            key: 'multicolor',
-            label: 'Multicolor',
-            swatch: const Color(0xFF00C853)
-          ),
-        ];
+Color _personalizeThemeSwatch(String key) => switch (key) {
+      'pink_white' => kPink,
+      'dark_purple' => const Color(0xFF2D1B4E),
+      'system_dark' => const Color(0xFF121212),
+      'system_light' => const Color(0xFFF5F5F5),
+      'multicolor' => const Color(0xFF00C853),
+      'pink_gradient' => const Color(0xFFF83488),
+      _ => kPink,
+    };
 
-const List<({String key, String label, String hint, IconData icon})>
-    _kPersonalizeIconThemeOptions = [
-  (
-    key: 'pink_white_3d',
-    label: 'Pink & White 3D',
-    hint: 'Soft 3D renders',
-    icon: Icons.view_in_ar_rounded,
-  ),
-  (
-    key: 'multicolor',
-    label: 'Multicolor',
-    hint: 'Flat colorful icons',
-    icon: Icons.palette_rounded,
-  ),
-  (
-    key: 'photo_realistic',
-    label: 'Photo Realistic',
+const Map<String, ({String hint, IconData icon})> _iconThemePresentation = {
+  'pink_white_3d': (hint: 'Soft 3D renders', icon: Icons.view_in_ar_rounded),
+  'multicolor': (hint: 'Flat colorful icons', icon: Icons.palette_rounded),
+  'photo_realistic': (
     hint: 'Real photos everywhere',
     icon: Icons.photo_camera_rounded,
   ),
-];
+};
 
 class _PersonalizeModal extends StatelessWidget {
   final VoidCallback onContinue;
@@ -7668,10 +8229,12 @@ class _PersonalizeModal extends StatelessWidget {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: _kPersonalizeThemeOptions.map((opt) {
-                final selected = themeService.themeKey == opt.key;
+              children: ThemeService.themeOptions.map((option) {
+                final key = option['key']!;
+                final label = option['label']!;
+                final selected = themeService.themeKey == key;
                 return GestureDetector(
-                  onTap: () => themeService.setTheme(opt.key),
+                  onTap: () => themeService.setTheme(key),
                   child: Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -7692,14 +8255,14 @@ class _PersonalizeModal extends StatelessWidget {
                           width: 14,
                           height: 14,
                           decoration: BoxDecoration(
-                            color: opt.swatch,
+                            color: _personalizeThemeSwatch(key),
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.black12),
                           ),
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          opt.label,
+                          label,
                           style: GoogleFonts.outfit(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -7723,10 +8286,12 @@ class _PersonalizeModal extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            ..._kPersonalizeIconThemeOptions.map((opt) {
-              final selected = themeService.iconThemeKey == opt.key;
+            ...ThemeService.iconThemeOptions.map((option) {
+              final key = option['key']!;
+              final presentation = _iconThemePresentation[key]!;
+              final selected = themeService.iconThemeKey == key;
               return GestureDetector(
-                onTap: () => themeService.setIconTheme(opt.key),
+                onTap: () => themeService.setIconTheme(key),
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding:
@@ -7744,7 +8309,7 @@ class _PersonalizeModal extends StatelessWidget {
                   child: Row(
                     children: [
                       Icon(
-                        opt.icon,
+                        presentation.icon,
                         color: selected ? kPink : kMuted,
                         size: 22,
                       ),
@@ -7754,7 +8319,7 @@ class _PersonalizeModal extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              opt.label,
+                              option['label']!,
                               style: GoogleFonts.outfit(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -7762,7 +8327,7 @@ class _PersonalizeModal extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              opt.hint,
+                              presentation.hint,
                               style: GoogleFonts.outfit(
                                 fontSize: 11,
                                 color: kMuted,
@@ -8506,6 +9071,12 @@ class _CategorySlidingBannerState extends State<_CategorySlidingBanner> {
           MaterialPageRoute(builder: (_) => const HeroBookingScreen()),
         );
         break;
+      case 'route:mobile_hub':
+        Navigator.push<void>(
+          context,
+          MaterialPageRoute(builder: (_) => const MobileHubScreen()),
+        );
+        break;
       default:
         widget.onTileTap(tapId);
     }
@@ -8535,6 +9106,9 @@ class _CategorySlidingBannerState extends State<_CategorySlidingBanner> {
   void initState() {
     super.initState();
     _autoScrollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      // Do not page a banner the customer cannot see (scrolled away or in
+      // a muted tab) — see widgets/on_screen.dart.
+      if (!mounted || !widgetIsOnScreen(context)) return;
       if (_pageController.hasClients) {
         final nextPage = (_currentIndex + 1) % _slideCount;
         _pageController.animateToPage(
@@ -8559,7 +9133,7 @@ class _CategorySlidingBannerState extends State<_CategorySlidingBanner> {
     return Column(
       children: [
         Container(
-          height: 140,
+          height: 132,
           margin: const EdgeInsets.all(16),
           child: PageView.builder(
             controller: _pageController,
@@ -8574,146 +9148,165 @@ class _CategorySlidingBannerState extends State<_CategorySlidingBanner> {
                 // tap-to-navigate behavior above is completely
                 // untouched, this only reacts to a DIFFERENT gesture.
                 onLongPress: () => unawaited(_togglePin(context, slide)),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        kPink.withValues(alpha: 0.15),
-                        kPink.withValues(alpha: 0.05),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: _CategoryPosterBackground(index: i),
                     ),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: kPink.withValues(alpha: 0.2)),
-                  ),
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-                  // Every slide now always shows title + 3 benefit points —
-                  // that never changes with theme. Only the single icon on
-                  // the left switches: the category's own pink_icons render
-                  // in pink theme (for the 4 categories that have one
-                  // today), or its flat FluentEmoji glyph otherwise. No more
-                  // scrolling multicolor marquee — that was the "just
-                  // running, means nothing" look this replaces.
-                  child: Builder(
-                    builder: (context) {
-                      final iconTheme =
-                          context.watch<ThemeService>().iconThemeKey;
-                      final isPink = iconTheme == 'pink_white_3d' &&
-                          slide.pinkCategory != null;
-                      final photoUrl = iconTheme == 'photo_realistic'
-                          ? kCategoryPhotoUrl[slide.pinkCategory]
-                          : null;
-                      return Row(
-                        children: [
-                          SizedBox(
-                            width: 56,
-                            height: 56,
-                            child: photoUrl != null
-                                // CHANGED (Nizam: "photo theme ah innum vera
-                                // level la set pannlam") — same premium
-                                // shadow+ring treatment as the mega-card slot
-                                // photos, so the carousel's photo matches the
-                                // "elevated card" look instead of a flat image.
-                                ? DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: Colors.white,
-                                        width: 1.5,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black
-                                              .withValues(alpha: 0.18),
-                                          blurRadius: 6,
-                                          offset: const Offset(0, 3),
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            const Color(0xFF2A1060).withValues(alpha: 0.78),
+                            const Color(0xFF8B124C).withValues(alpha: 0.62),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: kPink.withValues(alpha: 0.2)),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 12,
+                        horizontal: 14,
+                      ),
+                      // Every slide now always shows title + 3 benefit points —
+                      // that never changes with theme. Only the single icon on
+                      // the left switches: the category's own pink_icons render
+                      // in pink theme (for the 4 categories that have one
+                      // today), or its flat FluentEmoji glyph otherwise. No more
+                      // scrolling multicolor marquee — that was the "just
+                      // running, means nothing" look this replaces.
+                      child: Builder(
+                        builder: (context) {
+                          final iconTheme =
+                              context.watch<ThemeService>().iconThemeKey;
+                          final isPink = iconTheme == 'pink_white_3d' &&
+                              slide.pinkCategory != null;
+                          final photoUrl = iconTheme == 'photo_realistic'
+                              ? kCategoryPhotoUrl[slide.pinkCategory]
+                              : null;
+                          return Row(
+                            children: [
+                              SizedBox(
+                                width: 64,
+                                height: 64,
+                                child: photoUrl != null
+                                    // CHANGED (Nizam: "photo theme ah innum vera
+                                    // level la set pannlam") — same premium
+                                    // shadow+ring treatment as the mega-card slot
+                                    // photos, so the carousel's photo matches the
+                                    // "elevated card" look instead of a flat image.
+                                    ? DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: Colors.white,
+                                            width: 1.5,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.18),
+                                              blurRadius: 6,
+                                              offset: const Offset(0, 3),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(12.5),
-                                      child: CachedCloudImage(
-                                        photoUrl,
-                                        cacheWidth: 112,
-                                        errorWidget: SvgPicture.string(
-                                          slide.icons.first,
-                                          width: 44,
-                                          height: 44,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                : isPink
-                                    ? Image.asset(
-                                        'assets/images/pink_icons/${slide.pinkCategory}_1_a.webp',
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (_, __, ___) =>
-                                            SvgPicture.string(
-                                          slide.icons.first,
-                                          width: 44,
-                                          height: 44,
-                                        ),
-                                      )
-                                    : Center(
-                                        child: SvgPicture.string(
-                                          slide.icons.first,
-                                          width: 44,
-                                          height: 44,
-                                        ),
-                                      ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  slide.title,
-                                  style: GoogleFonts.outfit(
-                                    color: kText,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                ...slide.benefits.map(
-                                  (point) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 2),
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Icon(
-                                          Icons.check_circle_rounded,
-                                          color: kPink,
-                                          size: 12,
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Expanded(
-                                          child: Text(
-                                            point,
-                                            style: GoogleFonts.outfit(
-                                              color: kMuted,
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w500,
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(12.5),
+                                          child: CachedCloudImage(
+                                            photoUrl,
+                                            cacheWidth: 112,
+                                            errorWidget: SvgPicture.string(
+                                              slide.icons.first,
+                                              width: 44,
+                                              height: 44,
                                             ),
                                           ),
                                         ),
-                                      ],
+                                      )
+                                    : isPink
+                                        ? Image.asset(
+                                            'assets/images/pink_icons/${slide.pinkCategory}_1_a.webp',
+                                            fit: BoxFit.contain,
+                                            errorBuilder: (_, __, ___) =>
+                                                SvgPicture.string(
+                                              slide.icons.first,
+                                              width: 44,
+                                              height: 44,
+                                            ),
+                                          )
+                                        : Center(
+                                            child: SvgPicture.string(
+                                              slide.icons.first,
+                                              width: 44,
+                                              height: 44,
+                                            ),
+                                          ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      slide.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.outfit(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w900,
+                                      ),
                                     ),
-                                  ),
+                                    const SizedBox(height: 6),
+                                    ...slide.benefits.map(
+                                      (point) => Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 2),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Icon(
+                                              Icons.check_circle_rounded,
+                                              color: kPink,
+                                              size: 12,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Expanded(
+                                              child: Text(
+                                                point,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GoogleFonts.outfit(
+                                                  color:
+                                                      Colors.white.withValues(
+                                                    alpha: 0.94,
+                                                  ),
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               );
             },
@@ -8737,6 +9330,134 @@ class _CategorySlidingBannerState extends State<_CategorySlidingBanner> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _CategoryPosterBackground extends StatelessWidget {
+  const _CategoryPosterBackground({required this.index});
+
+  final int index;
+
+  static const _panelAssets = <String>[
+    'eseva',
+    'printing',
+    'electronics',
+    'broadband',
+    'construction',
+    'carwash',
+    'hero',
+    'grocery',
+    'food',
+    'taxi',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = _panelAssets[index % _panelAssets.length];
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: ColoredBox(
+        color: const Color(0xFF2A1060),
+        child: Image.asset(
+          'assets/images/dark_pink_icons/$asset.webp',
+          fit: BoxFit.cover,
+          color: Colors.black.withValues(alpha: 0.25),
+          colorBlendMode: BlendMode.darken,
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryTilePoster extends StatelessWidget {
+  const _CategoryTilePoster({
+    required this.category,
+    required this.slot,
+    required this.child,
+  });
+
+  final String category;
+  final int slot;
+  final Widget child;
+
+  static const _categoryPanel = <String, String>{
+    'hero': 'hero',
+    'taxi': 'taxi',
+    'mobiles': 'electronics',
+    'mobile': 'electronics',
+    'food': 'food',
+    'grocery': 'grocery',
+    'meat': 'food',
+    'electronics': 'electronics',
+    'carwash': 'carwash',
+    'construction': 'construction',
+    'electrician': 'construction',
+    'puncture': 'carwash',
+    'broadband': 'broadband',
+    'printing': 'printing',
+    'eseva': 'eseva',
+    'other_services': 'hero',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    // Never borrow another category's artwork. Slot variation only changes
+    // the focal crop, so Hero stays Hero, Taxi stays Taxi, and so on.
+    final panel = _categoryPanel[category];
+    if (panel == null) return child;
+    // Keep the five tiles visually distinct while using the same category
+    // artwork: each slot gets a slightly different focal crop instead of
+    // rendering five identical centred thumbnails.
+    final alignment = switch (slot) {
+      1 => Alignment.centerLeft,
+      2 => Alignment.topCenter,
+      3 => Alignment.center,
+      4 => Alignment.bottomCenter,
+      _ => Alignment.centerRight,
+    };
+    return SizedBox(
+      width: 58,
+      height: 58,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Image.asset(
+              'assets/images/dark_pink_icons/${category}_$slot.webp',
+              width: 58,
+              height: 58,
+              fit: BoxFit.cover,
+              alignment: alignment,
+              color: Colors.black.withValues(alpha: 0.22),
+              colorBlendMode: BlendMode.darken,
+              errorBuilder: (_, __, ___) => Image.asset(
+                'assets/images/dark_pink_icons/$panel.webp',
+                width: 58,
+                height: 58,
+                fit: BoxFit.cover,
+                alignment: alignment,
+                color: Colors.black.withValues(alpha: 0.22),
+                colorBlendMode: BlendMode.darken,
+              ),
+            ),
+            IgnorePointer(
+              child: Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.7),
+                    width: 1.2,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -8824,6 +9545,12 @@ class _MyShortcutsBarState extends State<_MyShortcutsBar> {
         Navigator.push<void>(
           context,
           MaterialPageRoute(builder: (_) => const HeroBookingScreen()),
+        );
+        break;
+      case 'route:mobile_hub':
+        Navigator.push<void>(
+          context,
+          MaterialPageRoute(builder: (_) => const MobileHubScreen()),
         );
         break;
       default:
@@ -8961,6 +9688,59 @@ class _IconMarqueeState extends State<_IconMarquee>
       itemBuilder: (_, i) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: SvgPicture.string(doubled[i], width: 36, height: 36),
+      ),
+    );
+  }
+}
+
+/// Keeps customer navigation reachable while a service detail route is open.
+class _CustomerDetailShell extends StatelessWidget {
+  const _CustomerDetailShell({required this.child});
+
+  final Widget child;
+
+  static const _items = <(IconData, String)>[
+    (Icons.home_rounded, 'Home'),
+    (Icons.card_giftcard_rounded, 'Rewards'),
+    (Icons.sports_esports_rounded, 'Play Zone'),
+    (Icons.smart_toy_rounded, 'Guru AI'),
+    (Icons.shield_rounded, 'Safety'),
+  ];
+
+  void _select(BuildContext context, int index) {
+    final dashboard = DashboardScreen.dashboardKey.currentState;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    dashboard?._goTab(index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const pink = Color(0xFFFF4FA3);
+    return Scaffold(
+      body: child,
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          indicatorColor: pink.withValues(alpha: 0.12),
+          labelTextStyle: const WidgetStatePropertyAll(
+            TextStyle(
+              color: pink,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          iconTheme: const WidgetStatePropertyAll(
+            IconThemeData(color: pink, size: 22),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: 0,
+          onDestinationSelected: (index) => _select(context, index),
+          destinations: [
+            for (final item in _items)
+              NavigationDestination(icon: Icon(item.$1), label: item.$2),
+          ],
+        ),
       ),
     );
   }

@@ -10,16 +10,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/firestore_usage_tracking.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 const Color _orange = Color(0xFFFF6B35);
 const Color _red = Color(0xFFFF5252);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x1AFFFFFF);
 
 class CustomerRidesScreen extends StatefulWidget {
   const CustomerRidesScreen({super.key});
@@ -31,6 +25,13 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
   final _searchCtrl = TextEditingController();
   String _query = '';
   Timer? _debounce;
+
+  Color get _bg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _card => Theme.of(context).cardColor;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _border => Theme.of(context).colorScheme.outlineVariant;
 
   // Cached stream — created once in initState() so typing in the search
   // box only re-filters the already-streamed snapshot client-side and
@@ -88,7 +89,7 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: TextField(
               controller: _searchCtrl,
-              style: const TextStyle(color: _text),
+              style: TextStyle(color: _text),
               onChanged: (v) {
                 _debounce?.cancel();
                 _debounce = Timer(const Duration(milliseconds: 400), () {
@@ -99,8 +100,8 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
               },
               decoration: InputDecoration(
                 hintText: 'Search by customer name or phone…',
-                hintStyle: const TextStyle(color: _muted, fontSize: 13),
-                prefixIcon: const Icon(Icons.search, color: _muted, size: 18),
+                hintStyle: TextStyle(color: _muted, fontSize: 13),
+                prefixIcon: Icon(Icons.search, color: _muted, size: 18),
                 filled: true,
                 fillColor: _card,
                 border: OutlineInputBorder(
@@ -109,7 +110,7 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
                 ),
                 suffixIcon: _query.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear, color: _muted, size: 16),
+                        icon: Icon(Icons.clear, color: _muted, size: 16),
                         onPressed: () {
                           _debounce?.cancel();
                           setState(() {
@@ -235,7 +236,7 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
             ),
             title: Text(
               name,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 color: _text,
                 fontWeight: FontWeight.w700,
@@ -243,7 +244,7 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
             ),
             subtitle: Text(
               '$phone  •  ${rides.length} rides  •  ₹${total.toInt()} total',
-              style: const TextStyle(fontSize: 10, color: _muted),
+              style: TextStyle(fontSize: 10, color: _muted),
             ),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -291,7 +292,7 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
                         Expanded(
                           child: Text(
                             time,
-                            style: const TextStyle(fontSize: 10, color: _muted),
+                            style: TextStyle(fontSize: 10, color: _muted),
                           ),
                         ),
                         Container(
@@ -325,7 +326,7 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
                             if (tip > 0)
                               Text(
                                 '+ ₹$tip tip',
-                                style: const TextStyle(
+                                 style: TextStyle(
                                   fontSize: 8,
                                   color: _muted,
                                 ),
@@ -337,7 +338,7 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
                     const SizedBox(height: 6),
                     Text(
                       '🔴 $pickup',
-                      style: const TextStyle(
+                       style: TextStyle(
                         fontSize: 11,
                         color: _text,
                       ),
@@ -345,7 +346,7 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
                     ),
                     Text(
                       '🟢 $drop',
-                      style: const TextStyle(
+                       style: TextStyle(
                         fontSize: 11,
                         color: _text,
                       ),
@@ -357,7 +358,7 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
                         children: [
                           Text(
                             '🏍️ $captain',
-                            style: const TextStyle(
+                             style: TextStyle(
                               fontSize: 10,
                               color: _muted,
                             ),
@@ -366,7 +367,7 @@ class _CustomerRidesScreenState extends State<CustomerRidesScreen> {
                           if (tip > 0)
                             Text(
                               'Fare: ₹$fare',
-                              style: const TextStyle(
+                               style: TextStyle(
                                 fontSize: 8,
                                 color: _muted,
                               ),

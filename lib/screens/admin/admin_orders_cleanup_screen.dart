@@ -27,12 +27,6 @@ import '../../services/admin_deletion_service.dart';
 import '../../widgets/admin/admin_selection_mixin.dart';
 import '../../widgets/admin/cached_analytics_view.dart';
 
-const Color _bg = Color(0xFF0A0A12);
-const Color _card = Color(0xFF141420);
-const Color _border = Color(0xFF262636);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-
 class AdminOrdersCleanupScreen extends StatefulWidget {
   const AdminOrdersCleanupScreen({super.key});
 
@@ -43,6 +37,13 @@ class AdminOrdersCleanupScreen extends StatefulWidget {
 
 class _AdminOrdersCleanupScreenState extends State<AdminOrdersCleanupScreen>
     with AdminSelectionMixin {
+  Color get _background => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _border => Theme.of(context).dividerColor;
+  Color get _muted => Theme.of(context).textTheme.bodyMedium?.color ??
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+
   // Same externalData-patch pattern used in service_flow_monitor_screen.dart
   // — this screen is fetch-on-demand + Hive-cached, not a live listener, so
   // a delete must explicitly patch the cached snapshot or the row will
@@ -127,11 +128,11 @@ class _AdminOrdersCleanupScreenState extends State<AdminOrdersCleanupScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: _background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: _background,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: _text),
         title: Text(
           'Orders Cleanup',
           style: GoogleFonts.outfit(
@@ -205,7 +206,7 @@ class _AdminOrdersCleanupScreenState extends State<AdminOrdersCleanupScreen>
         margin: const EdgeInsets.only(bottom: 9),
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
-          color: _card,
+          color: _surface,
           borderRadius: BorderRadius.circular(11),
           border: Border.all(color: _border),
         ),

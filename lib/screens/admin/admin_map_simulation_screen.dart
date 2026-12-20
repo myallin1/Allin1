@@ -21,11 +21,6 @@ import 'package:flutter/material.dart';
 import '../../services/map_simulation_service.dart';
 import '../../widgets/allin1_map_widget.dart';
 
-const Color _bg = Color(0xFF0A0A12);
-const Color _card = Color(0xFF141420);
-const Color _border = Color(0xFF262636);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _pink = Color(0xFFFF4FA3);
 const Color _red = Color(0xFFFF3B30);
 
@@ -49,16 +44,21 @@ class _AdminMapSimulationScreenState extends State<AdminMapSimulationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
+    final card = theme.colorScheme.surface;
+    final border = theme.dividerColor;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'Map Load-Test (Internal)',
-          style: TextStyle(color: _text, fontWeight: FontWeight.w700),
+          style: TextStyle(color: text, fontWeight: FontWeight.w700),
         ),
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: text),
       ),
       body: SafeArea(
         child: Column(
@@ -86,12 +86,12 @@ class _AdminMapSimulationScreenState extends State<AdminMapSimulationScreen> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(14),
-              decoration: const BoxDecoration(color: _card, border: Border(bottom: BorderSide(color: _border))),
-              child: const Text(
+              decoration: BoxDecoration(color: card, border: Border(bottom: BorderSide(color: border))),
+              child: Text(
                 'This map is 100% fake, generated on-device with zero network calls. It exists only to stress-test '
                 'rendering performance with 40 moving markers. It is never shown to customers, heroes, or investors — '
                 'this screen is Admin-only and not linked from any other app.',
-                style: TextStyle(color: _muted, fontSize: 11.5, height: 1.5),
+                style: TextStyle(color: muted, fontSize: 11.5, height: 1.5),
               ),
             ),
             Expanded(
@@ -132,7 +132,7 @@ class _AdminMapSimulationScreenState extends State<AdminMapSimulationScreen> {
             ),
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(color: _card, border: Border(top: BorderSide(color: _border))),
+              decoration: BoxDecoration(color: card, border: Border(top: BorderSide(color: border))),
               child: ListenableBuilder(
                 listenable: _sim,
                 builder: (context, _) {
@@ -140,16 +140,16 @@ class _AdminMapSimulationScreenState extends State<AdminMapSimulationScreen> {
                     children: [
                       Row(
                         children: [
-                          const Text('Density:', style: TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text('Density:', style: TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w600)),
                           const SizedBox(width: 12),
                           Expanded(
                             child: SegmentedButton<SimulationDensity>(
                               style: SegmentedButton.styleFrom(
                                 backgroundColor: Colors.transparent,
                                 selectedBackgroundColor: _pink.withValues(alpha: 0.2),
-                                foregroundColor: _text,
+                                foregroundColor: text,
                                 selectedForegroundColor: _pink,
-                                side: const BorderSide(color: _border),
+                                side: BorderSide(color: border),
                               ),
                               segments: const [
                                 ButtonSegment(value: SimulationDensity.normal, label: Text('Normal', style: TextStyle(fontSize: 12))),
@@ -183,7 +183,7 @@ class _AdminMapSimulationScreenState extends State<AdminMapSimulationScreen> {
                               _sim.isActive
                                   ? '${_sim.simulatedMarkers.length} markers rendering'
                                   : 'Simulation stopped',
-                              style: const TextStyle(color: _text, fontSize: 12.5, fontWeight: FontWeight.w700),
+                              style: TextStyle(color: text, fontSize: 12.5, fontWeight: FontWeight.w700),
                             ),
                           ),
                           ElevatedButton.icon(

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'on_screen.dart';
 
 class AutoImageSlider extends StatefulWidget {
   final List<String> imagePaths;
@@ -51,11 +52,12 @@ class _AutoImageSliderState extends State<AutoImageSlider> {
 
   void _startTimer() {
     _timer = Timer.periodic(widget.duration, (timer) {
-      if (mounted && widget.imagePaths.isNotEmpty) {
-        setState(() {
-          _currentIndex = (_currentIndex + 1) % widget.imagePaths.length;
-        });
-      }
+      // Off-screen or muted-tab tiles must not tick — see on_screen.dart.
+      if (!mounted || widget.imagePaths.isEmpty) return;
+      if (!widgetIsOnScreen(context)) return;
+      setState(() {
+        _currentIndex = (_currentIndex + 1) % widget.imagePaths.length;
+      });
     });
   }
 

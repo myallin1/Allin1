@@ -7,20 +7,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/theme_context_extensions.dart';
 import '../widgets/cached_cloud_image.dart';
 
 // ── Brand constants (mirrors dashboard) ─────────────────────────
 const Color _kPink     = Color(0xFFFF4FA3);
-const Color _kDark     = Color(0xFF130B28);
-const Color _kDark2    = Color(0xFF1E0E3E);
-const Color _kCard     = Color(0xFF1E1040);
-const Color _kMuted    = Color(0xFF9999BB);
 const Color _kGold     = Color(0xFFFFBB00);
 const Color _kGreen    = Color(0xFF00C853);
 
 // FIX (per Nizam/CTO's approved feature batch): Car Services direct
 // contact number set to the CTO-provided number for Call + WhatsApp.
-const String _phone    = '+919092031090';
 const String _telUri   = 'tel:+919092031090';
 const String _waUri    = 'https://wa.me/919092031090';
 
@@ -105,7 +101,7 @@ class _CarWashScreenState extends State<CarWashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _kDark,
+      backgroundColor: context.colors.background,
       body: CustomScrollView(
         controller: _scrollController,
         physics: const BouncingScrollPhysics(),
@@ -137,10 +133,10 @@ class _CarWashScreenState extends State<CarWashScreen> {
     return SliverAppBar(
       expandedHeight: 200,
       pinned: true,
-      backgroundColor: _kDark,
+      backgroundColor: context.colors.background,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new_rounded,
-            color: Colors.white, size: 20,),
+        icon: Icon(Icons.arrow_back_ios_new_rounded,
+            color: context.colors.appBarForeground, size: 20,),
         onPressed: () => Navigator.pop(context),
       ),
       flexibleSpace: FlexibleSpaceBar(
@@ -153,12 +149,12 @@ class _CarWashScreenState extends State<CarWashScreen> {
                 style: GoogleFonts.outfit(
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
-                    color: Colors.white,),),
+                    color: context.colors.appBarForeground,),),
             Text('Water Wash 🚗',
                 style: GoogleFonts.outfit(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: _kPink,),),
+                    color: context.colors.accent,),),
           ],
         ),
         background: Stack(
@@ -166,7 +162,7 @@ class _CarWashScreenState extends State<CarWashScreen> {
           children: [
             CachedCloudImage(
               'https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?w=800&q=80',
-              errorBuilder: (_, __, ___) => Container(color: _kDark2),
+              errorBuilder: (_, __, ___) => Container(color: context.colors.surface),
             ),
             Container(
               decoration: BoxDecoration(
@@ -175,7 +171,7 @@ class _CarWashScreenState extends State<CarWashScreen> {
                   end: Alignment.bottomCenter,
                   colors: [
                     Colors.transparent,
-                    _kDark.withValues(alpha: 0.95),
+                    context.colors.background.withValues(alpha: 0.95),
                   ],
                 ),
               ),
@@ -187,10 +183,10 @@ class _CarWashScreenState extends State<CarWashScreen> {
                 width: 80, height: 80,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _kPink.withValues(alpha: 0.15),
+                  color: context.colors.accent.withValues(alpha: 0.15),
                   boxShadow: [
                     BoxShadow(
-                      color: _kPink.withValues(alpha: 0.3),
+                      color: context.colors.accent.withValues(alpha: 0.3),
                       blurRadius: 40, spreadRadius: 10,),
                   ],
                 ),
@@ -216,12 +212,12 @@ class _ServiceCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       decoration: BoxDecoration(
-        color: _kCard,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _kPink.withValues(alpha: 0.18)),
+        border: Border.all(color: context.colors.accent.withValues(alpha: 0.18)),
         boxShadow: [
           BoxShadow(
-              color: _kPink.withValues(alpha: 0.08),
+              color: context.colors.accent.withValues(alpha: 0.08),
               blurRadius: 20, offset: const Offset(0, 6),),
         ],
       ),
@@ -242,15 +238,15 @@ class _ServiceCard extends StatelessWidget {
                       ? child
                       : Container(
                           height: 190,
-                          color: _kDark2,
-                          child: const Center(
+                          color: context.colors.surface,
+                          child: Center(
                               child: CircularProgressIndicator(
-                                  color: _kPink, strokeWidth: 2,),),),
+                                  color: context.colors.accent, strokeWidth: 2,),),),
                   errorBuilder: (_, __, ___) => Container(
-                    height: 190, color: _kDark2,
-                    child: const Center(
+                    height: 190, color: context.colors.surface,
+                    child: Center(
                         child: Icon(Icons.local_car_wash_rounded,
-                            color: _kPink, size: 48,),),),
+                            color: context.colors.accent, size: 48,),),),
                 ),
               ),
               // Badge
@@ -282,14 +278,14 @@ class _ServiceCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 12, vertical: 6,),
                   decoration: BoxDecoration(
-                    color: _kDark.withValues(alpha: 0.85),
+                    color: context.colors.background.withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                        color: _kPink.withValues(alpha: 0.5),),
+                        color: context.colors.accent.withValues(alpha: 0.5),),
                   ),
                   child: Text(service.price,
                       style: GoogleFonts.outfit(
-                          color: _kPink,
+                          color: context.colors.accent,
                           fontSize: 13,
                           fontWeight: FontWeight.w800,),),
                 ),
@@ -305,7 +301,7 @@ class _ServiceCard extends StatelessWidget {
                       end: Alignment.bottomCenter,
                       colors: [
                         Colors.transparent,
-                        _kCard.withValues(alpha: 0.7),
+                        context.colors.surface.withValues(alpha: 0.7),
                       ],
                       stops: const [0.55, 1.0],
                     ),
@@ -322,13 +318,15 @@ class _ServiceCard extends StatelessWidget {
               children: [
                 Text(service.title,
                     style: GoogleFonts.outfit(
-                        color: Colors.white,
+                        color: context.colors.text,
                         fontSize: 18,
                         fontWeight: FontWeight.w800,),),
                 const SizedBox(height: 4),
                 Text(service.subtitle,
-                    style: const TextStyle(
-                        color: _kMuted, fontSize: 12, height: 1.4,),),
+                    style: TextStyle(
+                        color: context.colors.mutedText,
+                        fontSize: 12,
+                        height: 1.4,),),
                 const SizedBox(height: 12),
                 // Feature chips
                 Wrap(
@@ -337,14 +335,14 @@ class _ServiceCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 10, vertical: 4,),
                     decoration: BoxDecoration(
-                      color: _kPink.withValues(alpha: 0.1),
+                      color: context.colors.accent.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                          color: _kPink.withValues(alpha: 0.3),),
+                          color: context.colors.accent.withValues(alpha: 0.3),),
                     ),
                     child: Text(f,
-                        style: const TextStyle(
-                            color: _kPink,
+                        style: TextStyle(
+                            color: context.colors.accent,
                             fontSize: 10,
                             fontWeight: FontWeight.w600,),),
                   ),).toList(),
@@ -356,7 +354,7 @@ class _ServiceCard extends StatelessWidget {
                     Expanded(
                       child: _ActionButton(
                         label: '📞  Call Now',
-                        color: _kPink,
+                        color: context.colors.accent,
                         onTap: () => _launch(_telUri),
                       ),
                     ),
@@ -452,8 +450,8 @@ class _BottomActionBar extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(
           10, 10, 10, 10 + MediaQuery.paddingOf(context).bottom,),
       decoration: BoxDecoration(
-        color: _kCard,
-        border: Border(top: BorderSide(color: _kPink.withValues(alpha: 0.2))),
+        color: context.colors.surface,
+        border: Border(top: BorderSide(color: context.colors.accent.withValues(alpha: 0.2))),
         boxShadow: [
           BoxShadow(color: Colors.black.withValues(alpha: 0.3),
               blurRadius: 20, offset: const Offset(0, -4),),
@@ -464,7 +462,7 @@ class _BottomActionBar extends StatelessWidget {
           child: _BottomBarButton(
             icon: Icons.build_rounded,
             label: 'Service',
-            color: _kPink,
+            color: context.colors.accent,
             onTap: onServiceTap,
           ),
         ),

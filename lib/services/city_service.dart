@@ -30,21 +30,23 @@ class CityService {
 
   static Future<String> getCurrentCity() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_prefsKey) ?? kDefaultCity;
+    return citySlugFromName(prefs.getString(_prefsKey)) ?? kDefaultCity;
   }
 
   /// Explicit manual pick (from the city-picker UI). Marks the flag so
   /// detectAndUpdateCity() won't silently override this later.
   static Future<void> setCurrentCityManually(String citySlug) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, citySlug);
+    await prefs.setString(
+        _prefsKey, citySlugFromName(citySlug) ?? kDefaultCity);
     await prefs.setBool(_manualFlagKey, true);
   }
 
   /// Internal/auto-detect write path -- does NOT set the manual flag.
   static Future<void> setCurrentCity(String citySlug) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, citySlug);
+    await prefs.setString(
+        _prefsKey, citySlugFromName(citySlug) ?? kDefaultCity);
   }
 
   static Future<bool> isManuallySet() async {
@@ -88,7 +90,7 @@ class CityService {
       );
       if (cityName == null || cityName.trim().isEmpty) return fallback;
 
-      final matched = _matchSupportedCity(cityName);
+      final matched = citySlugFromName(cityName);
       final resolved = matched ?? fallback;
       await setCurrentCity(resolved);
       return resolved;
@@ -103,13 +105,4 @@ class CityService {
   /// silently mis-tagging someone in an unlaunched city as the wrong
   /// one, we keep them on the previously cached/default value until
   /// their city is actually onboarded.
-  static String? _matchSupportedCity(String rawPlaceName) {
-    final normalized = rawPlaceName.trim().toLowerCase();
-    for (final city in kSupportedCities) {
-      if (normalized.contains(city.slug) || city.slug.contains(normalized)) {
-        return city.slug;
-      }
-    }
-    return null;
-  }
 }

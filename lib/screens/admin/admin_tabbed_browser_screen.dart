@@ -16,10 +16,11 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../services/admin_in_app_browser_service.dart';
 import '../../services/admin_webview_power.dart';
+import '../../services/admin_webview_session.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/admin_apk_download_progress_sheet.dart';
 
 const Color _bg = Color(0xFF0A0A1A);
@@ -62,7 +63,25 @@ class AdminTabbedBrowserScreen extends StatefulWidget {
     super.key,
     this.defaultUrl = 'https://github.com/myallin1/Allin1',
     this.defaultTitle = 'Allin1 GitHub',
+    this.embedded = false,
   });
+
+  final bool embedded;
+
+  /// Steps the active tab's WebView back one page if it has history.
+  static Future<bool> goBackIfPossible() async {
+    if (_tabs.isEmpty) return false;
+    final index = _activeTabIndex.clamp(0, _tabs.length - 1);
+    final tab = _tabs[index];
+    if (tab.isOffline) return false;
+    try {
+      if (await tab.controller.canGoBack()) {
+        await tab.controller.goBack();
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
 
   // NEW (Sep 22 2026 — embedding this browser directly as the "Claude"
   // bottom-nav segment, not just behind a tap-to-open tile). The tabs
@@ -145,7 +164,7 @@ class AdminTabbedBrowserScreen extends StatefulWidget {
         );
         _tabs.add(tab);
         _setupTabController(tab);
-        unawaited(controller.loadRequest(Uri.parse(url)));
+        unawaited(_configureAndLoadUrl(controller, url));
       }
       if (_tabs.isEmpty) return false;
 
@@ -204,8 +223,9 @@ class AdminTabbedBrowserScreen extends StatefulWidget {
 
     _setupTabController(newTab);
 
-    // Load URL
-    unawaited(controller.loadRequest(Uri.parse(cleanUrl)));
+    // Ensure User-Agent and third-party cookie settings complete BEFORE the
+    // very first HTTP request leaves the WebView.
+    unawaited(_configureAndLoadUrl(controller, cleanUrl));
     unawaited(_persistTabs());
 
     if (_live != null && _live!.mounted) {
@@ -222,27 +242,10 @@ class AdminTabbedBrowserScreen extends StatefulWidget {
   static void _setupTabController(BrowserTabItem tab) {
     final c = tab.controller;
     c.setJavaScriptMode(JavaScriptMode.unrestricted);
-    // FIX (Sep 21 2026 — Nizam: embedded Claude/GitHub access, "finishing
-    // touch" gap found auditing the Dev Studio's "Open Web Console"
-    // button). webview_flutter's default Android WebView user-agent
-    // carries a "; wv)" marker that Google's own sign-in flow actively
-    // detects and blocks with "This browser or app may not be secure" —
-    // this is a deliberate Google anti-embedded-webview policy, not a
-    // bug in this app, and it would have silently broken logging into
-    // claude.ai or GitHub's Google-SSO option inside this browser no
-    // matter how correct everything else here is. Presenting as a
-    // normal mobile Chrome UA (no "wv" token) is the standard, widely
-    // documented way apps that legitimately need embedded authenticated
-    // browsing for their OWN admin's OWN account work around this —
-    // not a way to impersonate someone else or bypass a real security
-    // boundary.
-    unawaited(
-      c.setUserAgent(
-        'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) '
-        'Chrome/124.0.0.0 Mobile Safari/537.36',
-      ),
-    );
-
+    // Note: third-party cookies and non-wv mobile Chrome User-Agent are
+    // configured via AdminWebViewSession.configureController before the
+    // initial loadRequest in openInNewTab() and _restoreTabs(), preserving
+    // the device's real Chromium version while stripping the "; wv" token.
     c.setNavigationDelegate(
       NavigationDelegate(
         onPageStarted: (url) {
@@ -331,14 +334,19 @@ class AdminTabbedBrowserScreen extends StatefulWidget {
       ),
     );
 
-    final platform = c.platform;
-    if (platform is AndroidWebViewController) {
-      unawaited(
-        AndroidWebViewCookieManager(
-          const PlatformWebViewCookieManagerCreationParams(),
-        ).setAcceptThirdPartyCookies(platform, true),
-      );
-    }
+    // Navigation setup already awaited before loadRequest in _configureAndLoadUrl,
+    // except if a caller constructs a tab without _configureAndLoadUrl.
+  }
+
+  static Future<void> _configureAndLoadUrl(
+    WebViewController controller,
+    String url,
+  ) async {
+    await AdminWebViewSession.configureController(
+      controller,
+      useChromeUserAgent: true,
+    );
+    await controller.loadRequest(Uri.parse(url));
   }
 
   static String _cleanJsString(String raw) {
@@ -363,6 +371,7 @@ class AdminTabbedBrowserScreen extends StatefulWidget {
 class _AdminTabbedBrowserScreenState extends State<AdminTabbedBrowserScreen>
     with WidgetsBindingObserver {
   bool _foreground = true;
+  bool _restoringTabs = false;
 
   @override
   void initState() {
@@ -375,44 +384,59 @@ class _AdminTabbedBrowserScreenState extends State<AdminTabbedBrowserScreen>
     // list doesn't survive a real close), try restoring the last
     // session before falling back to the GitHub default.
     if (AdminTabbedBrowserScreen._tabs.isEmpty) {
+      _restoringTabs = true;
       unawaited(_restoreOrDefault());
     }
   }
 
+  @override
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     if (AdminTabbedBrowserScreen._live == this) {
       AdminTabbedBrowserScreen._live = null;
     }
-    unawaited(AdminWebViewPower.setActive(active: false));
+    if (!widget.embedded) {
+      unawaited(
+        AdminWebViewPower.setSourceActive('tabbed_browser', active: false),
+      );
+    }
     super.dispose();
   }
 
   void _syncPower() {
-    unawaited(AdminWebViewPower.setActive(active: _foreground));
+    if (widget.embedded) return;
+    unawaited(AdminWebViewPower.setForeground(foreground: _foreground));
+    unawaited(
+      AdminWebViewPower.setSourceActive('tabbed_browser', active: true),
+    );
   }
 
   Future<void> _restoreOrDefault() async {
-    final restored = await AdminTabbedBrowserScreen._restoreTabs(context);
-    if (!mounted) return;
-    if (restored) {
-      setState(() {});
-      return;
-    }
-    unawaited(
-      AdminTabbedBrowserScreen.openInNewTab(
+    try {
+      final restored = await AdminTabbedBrowserScreen._restoreTabs(context);
+      if (!mounted) return;
+      if (restored) {
+        _restoringTabs = false;
+        setState(() {});
+        return;
+      }
+      await AdminTabbedBrowserScreen.openInNewTab(
         context,
         widget.defaultUrl,
         title: widget.defaultTitle,
-      ),
-    );
+      );
+    } finally {
+      if (mounted && _restoringTabs) {
+        setState(() => _restoringTabs = false);
+      }
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    _foreground = state == AppLifecycleState.resumed;
+    _foreground = AdminWebViewSession.isForegroundLifecycle(state);
     _syncPower();
   }
 
@@ -452,7 +476,7 @@ class _AdminTabbedBrowserScreenState extends State<AdminTabbedBrowserScreen>
       }
     });
 
-    if (AdminTabbedBrowserScreen._tabs.isEmpty) {
+    if (!widget.embedded && AdminTabbedBrowserScreen._tabs.isEmpty) {
       Navigator.of(context).maybePop();
     }
   }
@@ -514,7 +538,7 @@ class _AdminTabbedBrowserScreenState extends State<AdminTabbedBrowserScreen>
   Future<void> _openOfflineHistorySheet() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -547,6 +571,58 @@ class _AdminTabbedBrowserScreenState extends State<AdminTabbedBrowserScreen>
     final tabs = AdminTabbedBrowserScreen._tabs;
     final activeTab = _activeTab;
 
+    final scaffold = Scaffold(
+      backgroundColor: _bg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Top App & Navigation Bar
+            _topNavigationRow(activeTab),
+            // Tab Strip
+            _tabStrip(tabs),
+            // Loading Progress Bar
+            if (activeTab != null && activeTab.isLoading)
+              LinearProgressIndicator(
+                value: activeTab.progress > 0 ? activeTab.progress / 100 : null,
+                color: _purple,
+                backgroundColor: context.colors.surface,
+                minHeight: 2.5,
+              ),
+            // Web View Stack or Offline Reader Card
+            Expanded(
+              child: tabs.isEmpty
+                  ? (_restoringTabs
+                      ? const Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: _purple,
+                          ),
+                        )
+                      : _emptyTabsView())
+                  : Stack(
+                      children: [
+                        for (int i = 0; i < tabs.length; i++)
+                          Offstage(
+                            offstage:
+                                i != AdminTabbedBrowserScreen._activeTabIndex,
+                            child: tabs[i].isOffline &&
+                                    tabs[i].offlineSnapshot != null
+                                ? _offlineReaderView(tabs[i])
+                                : WebViewWidget(
+                                    key: ValueKey(tabs[i].id),
+                                    controller: tabs[i].controller,
+                                  ),
+                          ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (widget.embedded) return scaffold;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -564,49 +640,7 @@ class _AdminTabbedBrowserScreenState extends State<AdminTabbedBrowserScreen>
           Navigator.of(context).pop();
         }
       },
-      child: Scaffold(
-        backgroundColor: _bg,
-        body: SafeArea(
-          child: Column(
-            children: [
-              // Top App & Navigation Bar
-              _topNavigationRow(activeTab),
-              // Tab Strip
-              _tabStrip(tabs),
-              // Loading Progress Bar
-              if (activeTab != null && activeTab.isLoading)
-                LinearProgressIndicator(
-                  value:
-                      activeTab.progress > 0 ? activeTab.progress / 100 : null,
-                  color: _purple,
-                  backgroundColor: _card,
-                  minHeight: 2.5,
-                ),
-              // Web View Stack or Offline Reader Card
-              Expanded(
-                child: tabs.isEmpty
-                    ? _emptyTabsView()
-                    : Stack(
-                        children: [
-                          for (int i = 0; i < tabs.length; i++)
-                            Offstage(
-                              offstage:
-                                  i != AdminTabbedBrowserScreen._activeTabIndex,
-                              child: tabs[i].isOffline &&
-                                      tabs[i].offlineSnapshot != null
-                                  ? _offlineReaderView(tabs[i])
-                                  : WebViewWidget(
-                                      key: ValueKey(tabs[i].id),
-                                      controller: tabs[i].controller,
-                                    ),
-                            ),
-                        ],
-                      ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: scaffold,
     );
   }
 
@@ -616,11 +650,12 @@ class _AdminTabbedBrowserScreenState extends State<AdminTabbedBrowserScreen>
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Row(
         children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_back_rounded, color: _text, size: 20),
-            tooltip: 'Back to Dev Monitor',
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
+          if (!widget.embedded)
+            IconButton(
+              icon: const Icon(Icons.arrow_back_rounded, color: _text, size: 20),
+              tooltip: 'Back to Dev Monitor',
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
           IconButton(
             icon: const Icon(Icons.chevron_left_rounded, color: _text, size: 22),
             tooltip: 'Web Page Back',
@@ -805,35 +840,46 @@ class _AdminTabbedBrowserScreenState extends State<AdminTabbedBrowserScreen>
   }
 
   Widget _emptyTabsView() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.tab_unselected_rounded,
-            color: _muted,
-            size: 48,
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight:
+                (constraints.maxHeight - 24).clamp(0.0, double.infinity),
           ),
-          const SizedBox(height: 12),
-          Text(
-            'All browser tabs closed',
-            style: GoogleFonts.outfit(
-              color: _text,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.tab_unselected_rounded,
+                  color: _muted,
+                  size: 48,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'All browser tabs closed',
+                  style: GoogleFonts.outfit(
+                    color: _text,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: _openNewBlankTab,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _purple,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: const Text('Open New Tab'),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          ElevatedButton.icon(
-            onPressed: _openNewBlankTab,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _purple,
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.add_rounded, size: 16),
-            label: const Text('Open New Tab'),
-          ),
-        ],
+        ),
       ),
     );
   }

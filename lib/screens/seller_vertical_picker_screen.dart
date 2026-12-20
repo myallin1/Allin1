@@ -25,22 +25,18 @@ import 'seller_meat_onboarding_screen.dart';
 import 'seller_mobile_onboarding_screen.dart';
 import 'seller_onboarding_screen.dart';
 
-const Color _bg = Color(0xFFF7FAF8);
-const Color _card = Color(0xFFFFFFFF);
-const Color _card2 = Color(0xFFF1F6F3);
-const Color _teal = Color(0xFF11998E);
 const Color _tealLight = Color(0xFF38EF7D);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
 
 class SellerVerticalPickerScreen extends StatelessWidget {
   const SellerVerticalPickerScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -51,7 +47,7 @@ class SellerVerticalPickerScreen extends StatelessWidget {
               Text(
                 'Welcome to Allin1 Partner!',
                 style: GoogleFonts.outfit(
-                  color: _text,
+                  color: text,
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                 ),
@@ -59,7 +55,7 @@ class SellerVerticalPickerScreen extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'What kind of business are you registering?',
-                style: GoogleFonts.outfit(color: _muted, fontSize: 14),
+                style: GoogleFonts.outfit(color: muted, fontSize: 14),
               ),
               const SizedBox(height: 28),
               _VerticalTile(
@@ -155,15 +151,18 @@ class _VerticalTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: _card,
+          color: theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _border),
+          border: Border.all(color: theme.dividerColor),
         ),
         child: Row(
           children: [
@@ -172,7 +171,7 @@ class _VerticalTile extends StatelessWidget {
               height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: _card2,
+                color: theme.colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(emoji, style: const TextStyle(fontSize: 24)),
@@ -185,7 +184,7 @@ class _VerticalTile extends StatelessWidget {
                   Text(
                     title,
                     style: GoogleFonts.outfit(
-                      color: _text,
+                      color: text,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
@@ -193,7 +192,7 @@ class _VerticalTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                    style: GoogleFonts.outfit(color: muted, fontSize: 12),
                   ),
                 ],
               ),

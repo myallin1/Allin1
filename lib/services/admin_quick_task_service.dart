@@ -44,6 +44,7 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../app_navigator.dart';
 import '../screens/admin/admin_dashboard_screen.dart';
+import '../screens/admin/admin_ai_dev_studio_screen.dart';
 import '../screens/admin/admin_db_usage_screen.dart';
 import '../screens/admin/admin_new_orders_screen.dart';
 import '../screens/admin/admin_seller_approval_screen.dart';
@@ -60,7 +61,8 @@ import 'guru_admin_api_service.dart';
 import 'voice_booking_intent_service.dart';
 
 class AdminChatTurn {
-  const AdminChatTurn({required this.role, required this.text, this.suggestions = const []});
+  const AdminChatTurn(
+      {required this.role, required this.text, this.suggestions = const []});
   final String role; // 'user' | 'assistant'
   final String text;
   final List<String> suggestions;
@@ -101,7 +103,11 @@ class AdminQuickTaskService extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedAgent = prefs.getString('chitti_model_id');
-      if (savedAgent != null && (savedAgent == 'groq' || savedAgent == 'gemini' || savedAgent == 'deepseek')) {
+      if (savedAgent != null &&
+          (savedAgent == 'groq' ||
+              savedAgent == 'gemini' ||
+              savedAgent == 'deepseek' ||
+              savedAgent == 'anthropic')) {
         activeAgent = savedAgent;
       }
       notifyListeners();
@@ -126,7 +132,10 @@ class AdminQuickTaskService extends ChangeNotifier {
   }
 
   void setActiveAgent(String agent) {
-    if (agent != 'groq' && agent != 'gemini' && agent != 'deepseek') return;
+    if (agent != 'groq' &&
+        agent != 'gemini' &&
+        agent != 'deepseek' &&
+        agent != 'anthropic') return;
     if (activeAgent == agent) return;
     activeAgent = agent;
     notifyListeners();
@@ -136,6 +145,7 @@ class AdminQuickTaskService extends ChangeNotifier {
       debugPrint('[AdminQuickTaskService] setActiveAgent save failed: $e');
     });
   }
+
   // NEW (CTO mandate — Voice & Speech Fix for Quick Task): the CTO's
   // explicit complaint was the Quick Task chatbox "going silent" —
   // this service had zero TTS before now, unlike the customer overlay
@@ -206,7 +216,8 @@ class AdminQuickTaskService extends ChangeNotifier {
   // its own listeners — dragging only rebuilds the small Positioned
   // wrapper around the panel (see _AdminQuickTaskPanel below), never
   // the message list or the input TextField.
-  final ValueNotifier<Offset> positionNotifier = ValueNotifier<Offset>(const Offset(16, 120));
+  final ValueNotifier<Offset> positionNotifier =
+      ValueNotifier<Offset>(const Offset(16, 120));
 
   bool get isShowing => _entry != null;
   bool get isSending => _sending;
@@ -271,7 +282,8 @@ class AdminQuickTaskService extends ChangeNotifier {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           'Close Quick Task?',
-          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w800),
+          style: GoogleFonts.outfit(
+              color: Colors.white, fontWeight: FontWeight.w800),
         ),
         content: Text(
           'Are you sure you want to close the Admin AI Co-Pilot?',
@@ -280,11 +292,13 @@ class AdminQuickTaskService extends ChangeNotifier {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+            child:
+                const Text('Cancel', style: TextStyle(color: Colors.white54)),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Close', style: TextStyle(color: Color(0xFFE05555))),
+            child:
+                const Text('Close', style: TextStyle(color: Color(0xFFE05555))),
           ),
         ],
       ),
@@ -323,7 +337,6 @@ class AdminQuickTaskService extends ChangeNotifier {
   }
 
   Future<void> _doSendMessage(String trimmed) async {
-
     // NEW (CTO mandate — Task 3: Automated KYC Report Generator, "The
     // Connection"): if a KYC report is on screen awaiting a decision,
     // this message IS that decision — checked BEFORE the general
@@ -339,7 +352,8 @@ class AdminQuickTaskService extends ChangeNotifier {
       final lower = trimmed.toLowerCase();
       if (lower == 'skip') {
         _lastKycReport = null;
-        messages.add(const AdminChatTurn(role: 'assistant', text: 'Okay, skipped — no changes made.'));
+        messages.add(const AdminChatTurn(
+            role: 'assistant', text: 'Okay, skipped — no changes made.'));
         unawaited(_speak('Okay, skipped. No changes made.'));
         _appendNextTaskPrompt();
         _sending = false;
@@ -352,7 +366,8 @@ class AdminQuickTaskService extends ChangeNotifier {
         _lastKycReport = null;
         _pendingAdminAction = <String, dynamic>{
           'action': 'propose_write_action',
-          'actionType': '${isApprove ? 'approve' : 'reject'}_${report.targetType}_kyc',
+          'actionType':
+              '${isApprove ? 'approve' : 'reject'}_${report.targetType}_kyc',
           'targetLabel': report.name,
           // NEW (CTO mandate — Final Write Execution, "No Blind
           // Writes"): uid + kycTargetType come straight from the
@@ -366,15 +381,17 @@ class AdminQuickTaskService extends ChangeNotifier {
           'reportText': report.reportText,
           'summary':
               '${isApprove ? 'Approve' : 'Reject'} KYC for ${report.name} '
-              '(${report.targetType}, uid: ${report.uid}) based on the '
-              'AI-generated KYC report above.',
+                  '(${report.targetType}, uid: ${report.uid}) based on the '
+                  'AI-generated KYC report above.',
         };
         final confirmationText = _confirmationTextFor(_pendingAdminAction!);
-        messages.add(AdminChatTurn(
-          role: 'assistant',
-          text: confirmationText,
-          suggestions: const ['Yes, proceed', 'No, cancel'],
-        ),);
+        messages.add(
+          AdminChatTurn(
+            role: 'assistant',
+            text: confirmationText,
+            suggestions: const ['Yes, proceed', 'No, cancel'],
+          ),
+        );
         unawaited(_speak(confirmationText));
         _sending = false;
         notifyListeners();
@@ -401,7 +418,9 @@ class AdminQuickTaskService extends ChangeNotifier {
       } else if (decision == VoiceYesNo.no) {
         _pendingAdminAction = null;
         unawaited(_executePendingAdminAction(pending, approved: false));
-        messages.add(const AdminChatTurn(role: 'assistant', text: 'Understood — cancelled, no changes made.'));
+        messages.add(const AdminChatTurn(
+            role: 'assistant',
+            text: 'Understood — cancelled, no changes made.'));
         unawaited(_speak('Understood. Cancelled, no changes made.'));
         _sending = false;
         notifyListeners();
@@ -417,7 +436,9 @@ class AdminQuickTaskService extends ChangeNotifier {
       return;
     }
 
-    final history = messages.map((m) => {'role': m.role, 'content': m.text}).toList(growable: false);
+    final history = messages
+        .map((m) => {'role': m.role, 'content': m.text})
+        .toList(growable: false);
     try {
       // NEW (CTO mandate — Dual Agent Toggle): plain-conversation-only
       // branch. Tool-calling (_tryAgentActionFromText above) already
@@ -448,7 +469,8 @@ class AdminQuickTaskService extends ChangeNotifier {
       unawaited(_speak(reply));
       _appendNextTaskPrompt();
     } catch (e) {
-      const failureText = 'Admin AI is temporarily unavailable. Please try again shortly.';
+      const failureText =
+          'Admin AI is temporarily unavailable. Please try again shortly.';
       messages.add(const AdminChatTurn(role: 'assistant', text: failureText));
       unawaited(_speak(failureText));
     } finally {
@@ -501,7 +523,8 @@ class AdminQuickTaskService extends ChangeNotifier {
     // how an Approve/Reject decision made FROM this report still goes
     // through the full confirmation + audit-log path.
     if (action == 'audit_ui_sections') {
-      messages.add(const AdminChatTurn(role: 'assistant', text: 'Running UI section audit...'));
+      messages.add(const AdminChatTurn(
+          role: 'assistant', text: 'Running UI section audit...'));
       notifyListeners();
       final report = await AdminAiAuditTools.auditUiSections();
       messages.add(AdminChatTurn(role: 'assistant', text: report));
@@ -518,7 +541,9 @@ class AdminQuickTaskService extends ChangeNotifier {
     // runs immediately with no confirmation gate, same justification as
     // every other read-only tool in this file.
     if (action == 'run_ux_audit') {
-      messages.add(const AdminChatTurn(role: 'assistant', text: 'Checking the latest QA test bot findings...'));
+      messages.add(const AdminChatTurn(
+          role: 'assistant',
+          text: 'Checking the latest QA test bot findings...'));
       notifyListeners();
       final report = await AdminAiAuditTools.runUxAudit();
       messages.add(AdminChatTurn(role: 'assistant', text: report));
@@ -530,15 +555,21 @@ class AdminQuickTaskService extends ChangeNotifier {
     if (action == 'generate_kyc_report') {
       final type = args['type'] as String?;
       final targetUid = args['targetUid'] as String?;
-      messages.add(const AdminChatTurn(role: 'assistant', text: 'Fetching and cross-verifying the submission...'));
+      messages.add(const AdminChatTurn(
+          role: 'assistant',
+          text: 'Fetching and cross-verifying the submission...'));
       notifyListeners();
       final result = switch (type) {
-        'seller' => await AdminAiAuditTools.generateSellerKycReport(targetUid: targetUid),
-        'sos' => await AdminAiAuditTools.generateSosKycReport(targetUid: targetUid),
-        _ => await AdminAiAuditTools.generateHeroKycReport(targetUid: targetUid),
+        'seller' =>
+          await AdminAiAuditTools.generateSellerKycReport(targetUid: targetUid),
+        'sos' =>
+          await AdminAiAuditTools.generateSosKycReport(targetUid: targetUid),
+        _ =>
+          await AdminAiAuditTools.generateHeroKycReport(targetUid: targetUid),
       };
       if (result == null) {
-        final notFoundText = 'No pending ${type ?? 'hero'} KYC submissions found.';
+        final notFoundText =
+            'No pending ${type ?? 'hero'} KYC submissions found.';
         messages.add(AdminChatTurn(role: 'assistant', text: notFoundText));
         unawaited(_speak(notFoundText));
         _appendNextTaskPrompt();
@@ -578,11 +609,17 @@ class AdminQuickTaskService extends ChangeNotifier {
         }
       }
 
-      messages.add(AdminChatTurn(
-        role: 'assistant',
-        text: reportText,
-        suggestions: ['Approve ${result.name}', 'Reject ${result.name}', 'Skip'],
-      ),);
+      messages.add(
+        AdminChatTurn(
+          role: 'assistant',
+          text: reportText,
+          suggestions: [
+            'Approve ${result.name}',
+            'Reject ${result.name}',
+            'Skip'
+          ],
+        ),
+      );
       unawaited(_speak(reportText));
       notifyListeners();
       return true;
@@ -637,7 +674,8 @@ class AdminQuickTaskService extends ChangeNotifier {
         // real record — see _executePendingAdminAction's "No Blind
         // Writes" check below. Say so honestly here, since what happens
         // after "Yes" genuinely differs between the two cases.
-        final hasVerifiedTarget = (args['uid'] as String?)?.trim().isNotEmpty ?? false;
+        final hasVerifiedTarget =
+            (args['uid'] as String?)?.trim().isNotEmpty ?? false;
         return '$base\nShould I proceed?'
             '${hasVerifiedTarget ? ' (This will update the real record.)' : ' (No verified document was captured for this — it will only be logged, not applied. Generate a KYC report first so I can target the exact document.)'}';
       default:
@@ -645,7 +683,8 @@ class AdminQuickTaskService extends ChangeNotifier {
     }
   }
 
-  Future<void> _executePendingAdminAction(Map<String, dynamic> args, {required bool approved}) async {
+  Future<void> _executePendingAdminAction(Map<String, dynamic> args,
+      {required bool approved}) async {
     switch (args['action'] as String?) {
       case 'navigate_to_admin_section':
         if (approved) _actOnNavigateAction(args);
@@ -737,12 +776,16 @@ class AdminQuickTaskService extends ChangeNotifier {
   // log-only and says so plainly — refusing to guess which document
   // "X" refers to is the responsible reading of "No Blind Writes", not
   // a way of dodging the mandate.
-  Future<void> _executeWriteDecision(Map<String, dynamic> args, {required bool approved}) async {
+  Future<void> _executeWriteDecision(Map<String, dynamic> args,
+      {required bool approved}) async {
     final uid = (args['uid'] as String?)?.trim();
     final kycTargetType = (args['kycTargetType'] as String?)?.trim();
     final actionType = (args['actionType'] as String?) ?? '';
     final isApprove = actionType.startsWith('approve');
-    final hasVerifiedTarget = uid != null && uid.isNotEmpty && kycTargetType != null && kycTargetType.isNotEmpty;
+    final hasVerifiedTarget = uid != null &&
+        uid.isNotEmpty &&
+        kycTargetType != null &&
+        kycTargetType.isNotEmpty;
 
     AdminKycWriteResult? writeResult;
     if (approved && hasVerifiedTarget) {
@@ -781,13 +824,16 @@ class AdminQuickTaskService extends ChangeNotifier {
     if (!approved) {
       resultText = 'Logged as declined — no changes made.';
     } else if (!hasVerifiedTarget) {
-      resultText = 'Logged as approved. No verified document was captured for this request, so '
+      resultText =
+          'Logged as approved. No verified document was captured for this request, so '
           'no real record was changed — generate a KYC report first so I can target the exact document.';
     } else if (writeResult?.success ?? false) {
-      resultText = '✅ Done — the real $kycTargetType document (uid: $uid) has been '
+      resultText =
+          '✅ Done — the real $kycTargetType document (uid: $uid) has been '
           '${isApprove ? 'approved' : 'rejected'}, and the decision is logged.';
     } else {
-      resultText = '❌ The write failed: ${writeResult?.error ?? 'unknown error'}. Nothing was '
+      resultText =
+          '❌ The write failed: ${writeResult?.error ?? 'unknown error'}. Nothing was '
           'changed on the real document; the attempt is logged.';
     }
     messages.add(AdminChatTurn(role: 'assistant', text: resultText));
@@ -807,7 +853,9 @@ class AdminQuickTaskService extends ChangeNotifier {
   }) async {
     try {
       final adminUid = FirebaseAuth.instance.currentUser?.uid;
-      await FirebaseFirestore.instance.collection('admin_ai_actions').add(<String, dynamic>{
+      await FirebaseFirestore.instance
+          .collection('admin_ai_actions')
+          .add(<String, dynamic>{
         'actionType': args['actionType'],
         'targetLabel': args['targetLabel'],
         'targetUid': args['uid'],
@@ -869,7 +917,8 @@ class AdminQuickTaskFab extends StatelessWidget {
           bottom: 90,
           child: SafeArea(
             child: GestureDetector(
-              onTap: () => AdminQuickTaskService.instance.show(startListening: true),
+              onTap: () =>
+                  AdminQuickTaskService.instance.show(startListening: true),
               onDoubleTap: AdminQuickTaskService.instance.show,
               child: Container(
                 width: 56,
@@ -877,7 +926,12 @@ class AdminQuickTaskFab extends StatelessWidget {
                 decoration: const BoxDecoration(
                   color: Color(0xFFE05555),
                   shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 6, offset: Offset(0, 3))],
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black45,
+                        blurRadius: 6,
+                        offset: Offset(0, 3))
+                  ],
                 ),
                 // FIX (per Nizam's request — "rewards kulla iruka ai boy
                 // icon asset la irukum athaye admin ai ku buttona
@@ -890,8 +944,9 @@ class AdminQuickTaskFab extends StatelessWidget {
                     child: Image.asset(
                       'assets/images/assistant.gif',
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) =>
-                          const Icon(Icons.support_agent_rounded, color: Colors.white),
+                      errorBuilder: (_, __, ___) => const Icon(
+                          Icons.support_agent_rounded,
+                          color: Colors.white),
                     ),
                   ),
                 ),
@@ -940,7 +995,8 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
     super.initState();
     // Consumed exactly once — see AdminQuickTaskService.consumeAutoListen().
     if (AdminQuickTaskService.instance.consumeAutoListen()) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_toggleListening()));
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => unawaited(_toggleListening()));
     }
   }
 
@@ -976,7 +1032,8 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
     if (!_speechReady) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Microphone not available on this device.')),
+        const SnackBar(
+            content: Text('Microphone not available on this device.')),
       );
       return;
     }
@@ -987,7 +1044,8 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
       _speech.listen(
         onResult: (result) {
           _controller.text = result.recognizedWords;
-          _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
+          _controller.selection =
+              TextSelection.collapsed(offset: _controller.text.length);
           final words = result.recognizedWords.trim();
           final looksLikeRealCommand = words.length >= 2;
           if (result.finalResult && looksLikeRealCommand && !handled) {
@@ -996,7 +1054,8 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
             unawaited(_send(words));
           }
         },
-        listenOptions: stt.SpeechListenOptions(partialResults: false, cancelOnError: true),
+        listenOptions:
+            stt.SpeechListenOptions(partialResults: false, cancelOnError: true),
         // CTO's explicit spec: 3s of silence = "that's the whole
         // command," but never force-stop a still-talking admin before
         // 10s total.
@@ -1026,6 +1085,16 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
     _scrollToBottom();
   }
 
+  void _openDevWorkspace() {
+    final nav = navigatorKey.currentState;
+    if (nav == null) return;
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const AdminAiDevStudioScreen(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final service = AdminQuickTaskService.instance;
@@ -1047,7 +1116,8 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
           // the same service.setPosition(...) the expanded panel uses.
           return ValueListenableBuilder<Offset>(
             valueListenable: service.positionNotifier,
-            builder: (context, pos, child) => Positioned(left: pos.dx, top: pos.dy, child: child!),
+            builder: (context, pos, child) =>
+                Positioned(left: pos.dx, top: pos.dy, child: child!),
             child: GestureDetector(
               onTap: service.toggleMinimized,
               onPanUpdate: (details) {
@@ -1060,9 +1130,12 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
                   decoration: BoxDecoration(
                     color: const Color(0xFFE05555),
                     borderRadius: BorderRadius.circular(28),
-                    boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10)],
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black45, blurRadius: 10)
+                    ],
                   ),
-                  child: const Icon(Icons.support_agent_rounded, color: Colors.white),
+                  child: const Icon(Icons.support_agent_rounded,
+                      color: Colors.white),
                 ),
               ),
             ),
@@ -1098,8 +1171,10 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
             if (service.chatSize != AdminChatSize.fullscreen) {
               final maxLeft = screenWidth - width - 8;
               final maxTop = screenHeight - height - 8;
-              final clampedX = currentPos.dx.clamp(8.0, maxLeft > 8.0 ? maxLeft : 8.0);
-              final clampedY = currentPos.dy.clamp(8.0, maxTop > 8.0 ? maxTop : 8.0);
+              final clampedX =
+                  currentPos.dx.clamp(8.0, maxLeft > 8.0 ? maxLeft : 8.0);
+              final clampedY =
+                  currentPos.dy.clamp(8.0, maxTop > 8.0 ? maxTop : 8.0);
               if (clampedX != currentPos.dx || clampedY != currentPos.dy) {
                 currentPos = Offset(clampedX, clampedY);
               }
@@ -1131,24 +1206,32 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
                     color: const Color(0xFF14141F),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: const Color(0x26E05555)),
-                    boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 16)],
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black54, blurRadius: 16)
+                    ],
                   ),
                   child: Column(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
                         decoration: const BoxDecoration(
                           color: Color(0xFF1B1B29),
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+                          borderRadius:
+                              BorderRadius.vertical(top: Radius.circular(18)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.support_agent_rounded, color: Color(0xFFE05555), size: 18),
+                            const Icon(Icons.support_agent_rounded,
+                                color: Color(0xFFE05555), size: 18),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Quick Task — Admin AI Co-Pilot',
-                                style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                                style: GoogleFonts.outfit(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -1158,37 +1241,49 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
                             // speaker icon.
                             IconButton(
                               icon: Icon(
-                                service.autoSpeak ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                                service.autoSpeak
+                                    ? Icons.volume_up_rounded
+                                    : Icons.volume_off_rounded,
                                 color: Colors.white54,
                                 size: 18,
                               ),
                               onPressed: service.toggleAutoSpeak,
-                              tooltip: service.autoSpeak ? 'Mute voice' : 'Unmute voice',
+                              tooltip: service.autoSpeak
+                                  ? 'Mute voice'
+                                  : 'Unmute voice',
                             ),
-                             IconButton(
-                               icon: Icon(
-                                 service.chatSize == AdminChatSize.small
-                                     ? Icons.open_in_full_rounded
-                                     : service.chatSize == AdminChatSize.medium
-                                         ? Icons.fullscreen_rounded
-                                         : Icons.close_fullscreen_rounded,
-                                 color: Colors.white54,
-                                 size: 18,
-                               ),
-                               onPressed: service.cycleChatSize,
-                               tooltip: service.chatSize == AdminChatSize.small
-                                   ? 'Expand to Medium'
-                                   : service.chatSize == AdminChatSize.medium
-                                       ? 'Make Fullscreen'
-                                       : 'Shrink to Small',
-                             ),
-                             IconButton(
-                               icon: const Icon(Icons.remove, color: Colors.white54, size: 18),
-                               onPressed: service.toggleMinimized,
-                               tooltip: 'Minimize',
-                             ),
                             IconButton(
-                              icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+                              icon: const Icon(Icons.code_rounded,
+                                  color: Colors.white54, size: 18),
+                              onPressed: _openDevWorkspace,
+                              tooltip: 'Open Chitti Dev Workspace',
+                            ),
+                            IconButton(
+                              icon: Icon(
+                                service.chatSize == AdminChatSize.small
+                                    ? Icons.open_in_full_rounded
+                                    : service.chatSize == AdminChatSize.medium
+                                        ? Icons.fullscreen_rounded
+                                        : Icons.close_fullscreen_rounded,
+                                color: Colors.white54,
+                                size: 18,
+                              ),
+                              onPressed: service.cycleChatSize,
+                              tooltip: service.chatSize == AdminChatSize.small
+                                  ? 'Expand to Medium'
+                                  : service.chatSize == AdminChatSize.medium
+                                      ? 'Make Fullscreen'
+                                      : 'Shrink to Small',
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.remove,
+                                  color: Colors.white54, size: 18),
+                              onPressed: service.toggleMinimized,
+                              tooltip: 'Minimize',
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close,
+                                  color: Colors.white54, size: 18),
                               onPressed: service.requestClose,
                               tooltip: 'Close',
                             ),
@@ -1205,10 +1300,12 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
                       // cramming into the title row above, since the
                       // header is already tight at 320px wide.
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 6),
                         decoration: const BoxDecoration(
                           color: Color(0xFF1B1B29),
-                          border: Border(bottom: BorderSide(color: Color(0x1AFFFFFF))),
+                          border: Border(
+                              bottom: BorderSide(color: Color(0x1AFFFFFF))),
                         ),
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
@@ -1216,7 +1313,8 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
                             children: [
                               Text(
                                 'Agent:',
-                                style: GoogleFonts.outfit(color: Colors.white38, fontSize: 10.5),
+                                style: GoogleFonts.outfit(
+                                    color: Colors.white38, fontSize: 10.5),
                               ),
                               const SizedBox(width: 6),
                               _AgentToggleChip(
@@ -1239,6 +1337,13 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
                                 selected: service.activeAgent == 'deepseek',
                                 onTap: () => service.setActiveAgent('deepseek'),
                               ),
+                              const SizedBox(width: 6),
+                              _AgentToggleChip(
+                                label: 'Claude (Code & Architect)',
+                                selected: service.activeAgent == 'anthropic',
+                                onTap: () =>
+                                    service.setActiveAgent('anthropic'),
+                              ),
                             ],
                           ),
                         ),
@@ -1254,18 +1359,25 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
                             return Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Column(
-                                crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                                crossAxisAlignment: isUser
+                                    ? CrossAxisAlignment.end
+                                    : CrossAxisAlignment.start,
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                    constraints: const BoxConstraints(maxWidth: 250),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 8),
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 250),
                                     decoration: BoxDecoration(
-                                      color: isUser ? const Color(0xFFE05555) : const Color(0xFF20202E),
+                                      color: isUser
+                                          ? const Color(0xFFE05555)
+                                          : const Color(0xFF20202E),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Text(
                                       turn.text,
-                                      style: GoogleFonts.outfit(color: Colors.white, fontSize: 12.5),
+                                      style: GoogleFonts.outfit(
+                                          color: Colors.white, fontSize: 12.5),
                                     ),
                                   ),
                                   if (turn.suggestions.isNotEmpty)
@@ -1274,12 +1386,18 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
                                       child: Wrap(
                                         spacing: 6,
                                         children: turn.suggestions
-                                            .map((s) => ActionChip(
-                                                  label: Text(s, style: const TextStyle(fontSize: 11)),
-                                                  backgroundColor: const Color(0xFF20202E),
-                                                  labelStyle: const TextStyle(color: Colors.white),
-                                                  onPressed: () => _send(s),
-                                                ),)
+                                            .map(
+                                              (s) => ActionChip(
+                                                label: Text(s,
+                                                    style: const TextStyle(
+                                                        fontSize: 11)),
+                                                backgroundColor:
+                                                    const Color(0xFF20202E),
+                                                labelStyle: const TextStyle(
+                                                    color: Colors.white),
+                                                onPressed: () => _send(s),
+                                              ),
+                                            )
                                             .toList(),
                                       ),
                                     ),
@@ -1295,23 +1413,28 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
                           child: SizedBox(
                             height: 14,
                             width: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFE05555)),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Color(0xFFE05555)),
                           ),
                         ),
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: const BoxDecoration(
-                          border: Border(top: BorderSide(color: Color(0x1AFFFFFF))),
+                          border:
+                              Border(top: BorderSide(color: Color(0x1AFFFFFF))),
                         ),
                         child: Row(
                           children: [
                             Expanded(
                               child: TextField(
                                 controller: _controller,
-                                style: const TextStyle(color: Colors.white, fontSize: 12.5),
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 12.5),
                                 decoration: const InputDecoration(
-                                  hintText: 'Ask for a DB audit, KYC check, or open a screen...',
-                                  hintStyle: TextStyle(color: Colors.white38, fontSize: 11.5),
+                                  hintText:
+                                      'Ask for a DB audit, KYC check, or open a screen...',
+                                  hintStyle: TextStyle(
+                                      color: Colors.white38, fontSize: 11.5),
                                   border: InputBorder.none,
                                 ),
                                 onSubmitted: (_) => _send(),
@@ -1323,15 +1446,22 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
                             // listening, muted grey otherwise).
                             IconButton(
                               icon: Icon(
-                                _isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
-                                color: _isListening ? const Color(0xFFE05555) : Colors.white54,
+                                _isListening
+                                    ? Icons.mic_rounded
+                                    : Icons.mic_none_rounded,
+                                color: _isListening
+                                    ? const Color(0xFFE05555)
+                                    : Colors.white54,
                                 size: 20,
                               ),
-                              tooltip: _isListening ? 'Listening… tap to stop' : 'Speak a command',
+                              tooltip: _isListening
+                                  ? 'Listening… tap to stop'
+                                  : 'Speak a command',
                               onPressed: () => unawaited(_toggleListening()),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.send_rounded, color: Color(0xFFE05555), size: 20),
+                              icon: const Icon(Icons.send_rounded,
+                                  color: Color(0xFFE05555), size: 20),
                               onPressed: _send,
                             ),
                           ],
@@ -1374,7 +1504,8 @@ class _AgentToggleChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? const Color(0xFFE05555) : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? const Color(0xFFE05555) : Colors.white24),
+          border: Border.all(
+              color: selected ? const Color(0xFFE05555) : Colors.white24),
         ),
         child: Text(
           label,

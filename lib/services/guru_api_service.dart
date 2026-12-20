@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -9,11 +10,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_knowledge_briefing.dart';
 import '../config/app_variant.dart';
 import 'analytics_service.dart';
+import 'chitti/chitti_knowledge_graph_service.dart';
 import 'chitti/chitti_local_answer_service.dart';
 import 'chitti/chitti_model_provider.dart';
+import 'chitti/chitti_persistent_memory_service.dart';
 import 'chitti/chitti_tool_registry.dart';
 import 'chitti/hero_memory_service.dart';
 import 'chitti_memory_service.dart';
+import 'chitti_neural_memory_service.dart';
 import 'chitti_order_memory_service.dart';
 
 class GuruApiService {
@@ -367,6 +371,39 @@ class GuruApiService {
           : 'Hello boss! I am Chitti. I can open any section, track your orders, check your wallet balance, and book rides or services for you. What do you need?';
     }
 
+    // Persistent memory is retrieval-only and bounded. It is loaded only
+    // for an online model turn; local/offline answers never incur Hive I/O.
+    String neuralMemoryContext = '';
+    if (input.isNotEmpty) {
+      try {
+        neuralMemoryContext = await ChittiNeuralMemoryService.instance
+            .buildMemoryPromptContext(
+              query: input,
+              tenantId: _memoryTenantId(),
+            );
+      } catch (_) {
+        // Memory must never block or fail the chat request.
+      }
+    }
+    String knowledgeGraphContext = '';
+    if (input.isNotEmpty) {
+      try {
+        knowledgeGraphContext = await ChittiKnowledgeGraphService.instance
+            .promptContext(input);
+      } catch (_) {
+        // The graph is supplementary; it must never block the chat request.
+      }
+    }
+    String persistentMemoryContext = '';
+    if (input.isNotEmpty) {
+      try {
+        persistentMemoryContext = await ChittiPersistentMemoryService.instance
+            .promptContext(input);
+      } catch (_) {
+        // Explicit memory is supplementary; it must never block the request.
+      }
+    }
+
     // NEW (Guru AI upgrade, Task 2 — Vision): build a multimodal user
     // message when a screenshot is attached; otherwise keep the exact
     // plain-string shape the text model expects. History stays
@@ -407,7 +444,12 @@ class GuruApiService {
 
       requestPayload = <String, dynamic>{
         'model': textModelId,
-        'system': _buildSystemPrompt(languageLabel),
+        'system': _buildSystemPrompt(
+          languageLabel,
+          neuralMemoryContext: neuralMemoryContext,
+          knowledgeGraphContext: knowledgeGraphContext,
+          persistentMemoryContext: persistentMemoryContext,
+        ),
         'messages': anthropicMessages,
         // NEW (Sep 18 2026 — Nizam: replies felt shallow/underpowered):
         // 600 -> 1000, same reasoning as guru_admin_api_service.dart's
@@ -420,7 +462,12 @@ class GuruApiService {
         'messages': <Map<String, dynamic>>[
           {
             'role': 'system',
-            'content': _buildSystemPrompt(languageLabel),
+            'content': _buildSystemPrompt(
+              languageLabel,
+              neuralMemoryContext: neuralMemoryContext,
+              knowledgeGraphContext: knowledgeGraphContext,
+              persistentMemoryContext: persistentMemoryContext,
+            ),
           },
           ...history.where(
             (entry) =>
@@ -943,6 +990,11 @@ class GuruApiService {
     if (key == null) return m.textModel;
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(key)?.trim() ?? '';
+    // Migrate installs that still have the retired DeepSeek model saved.
+    // Changing the provider default alone does not affect an older preference.
+    if (m.id == 'deepseek' && saved == 'deepseek-chat') {
+      return 'deepseek-flash';
+    }
     return saved.isEmpty ? m.textModel : saved;
   }
 
@@ -1021,7 +1073,12 @@ class GuruApiService {
       'customer says "bike taxi", "bike", or "two wheeler", always use '
       'service "bike".';
 
-  String _buildSystemPrompt(String? languageLabel) {
+  String _buildSystemPrompt(
+    String? languageLabel, {
+    String neuralMemoryContext = '',
+    String knowledgeGraphContext = '',
+    String persistentMemoryContext = '',
+  }) {
     // FIX (Sep 6 2026 audit — "conduct guardrails silently skipped for
     // customer persona"): `agency` is still deliberately left out here
     // (see the comment above _serviceNamingNote — it would dump a tool
@@ -1048,6 +1105,18 @@ class GuruApiService {
     final liveContext = ChittiMemoryService.instance.buildPromptContext();
     if (liveContext.trim().isNotEmpty) {
       prompt = '$prompt\n\n$liveContext';
+    }
+
+    if (neuralMemoryContext.trim().isNotEmpty) {
+      prompt = '$prompt\n\n$neuralMemoryContext';
+    }
+
+    if (knowledgeGraphContext.trim().isNotEmpty) {
+      prompt = '$prompt\n\n$knowledgeGraphContext';
+    }
+
+    if (persistentMemoryContext.trim().isNotEmpty) {
+      prompt = '$prompt\n\n$persistentMemoryContext';
     }
 
     // NEW (Sep 1 2026 — Hero Memory / token-optimized prompt injection):
@@ -1103,6 +1172,14 @@ class GuruApiService {
     }
     
     return prompt;
+  }
+
+  String _memoryTenantId() {
+    try {
+      return FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
+    } catch (_) {
+      return 'anonymous';
+    }
   }
 
   /// Empty on the customer app, so the live customer agent prompt is

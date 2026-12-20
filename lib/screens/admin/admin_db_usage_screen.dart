@@ -104,10 +104,10 @@ class _AdminDbUsageScreenState extends State<AdminDbUsageScreen> {
   }
 
   Future<void> _restoreCachedReport() async {
-    final cached = await HiveCache.get<Map>(_cacheKey);
+    final cached = await HiveCache.get<Map<dynamic, dynamic>>(_cacheKey);
     if (cached == null || !mounted) return;
     final rows = (cached['rows'] as List?)
-            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            ?.map((e) => Map<String, dynamic>.from(e as Map<dynamic, dynamic>))
             .map((m) => _AppUsageRow(
                   app: m['app'] as String? ?? '',
                   reads: (m['reads'] as num?)?.toInt() ?? 0,
@@ -132,7 +132,7 @@ class _AdminDbUsageScreenState extends State<AdminDbUsageScreen> {
   static List<_ScreenUsageEntry> _decodeScreenEntries(Object? raw) {
     if (raw is! List) return <_ScreenUsageEntry>[];
     return raw
-        .map((e) => Map<String, dynamic>.from(e as Map))
+        .map((e) => Map<String, dynamic>.from(e as Map<dynamic, dynamic>))
         .map((m) => _ScreenUsageEntry(
               screenKey: m['screenKey'] as String? ?? '',
               actions: Map<String, dynamic>.from(m['actions'] as Map? ?? const {})

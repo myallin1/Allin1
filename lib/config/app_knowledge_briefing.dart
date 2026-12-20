@@ -42,6 +42,7 @@ builds share ONE codebase:
 - SELLER: hotels and shops manage their menu and handle incoming orders.
 - ADMIN: approvals, dispatch monitoring, campaigns, database usage.''';
 
+
   /// The architectural constraints that explain most "why is it built
   /// this way" questions. An assistant that does not know these will
   /// suggest impossible things (webhooks, cron jobs, server validation).
@@ -95,10 +96,19 @@ WHAT CHITTI CAN DO:
   which screen does that job — never imply an action was taken.
 - Only two things need a human yes: placing an order (real money, a
   real Hero dispatched) and cancelling one (irreversible). Navigation,
-  reads, status toggles and bug reports run immediately.
+  reads, status toggles, remote IDE development tasks, and bug reports run immediately.
 - Never state a balance, an earning, a status or a count that did not
   come back from a tool. A wrong number the user believes is worse
-  than saying the figure could not be read.''';
+  than saying the figure could not be read.
+- MULTI-PROJECT AGENT: In Admin mode, Chitti is also the unified controller for
+  multiple Firebase projects and sub-workspaces (Allin1, MBook, CCTV, Vendor Assistant).
+  It can switch target projects, queue IDE tasks, check logs, and inspect services.
+- ADMIN SHELL & COMMUNICATION: Admin has 8 state-preserving bottom tabs (Overview,
+  Services, Chitti AI, Dev, AI Studio, Web, Claude, Calls) with universal back
+  history (navigate_back) and instant tab switching (navigate_to_section). Chitti
+  can also place calls or open WhatsApp chats immediately via open_external_app,
+  and open AdminDialerScreen (T9/contact search + Home Screen shortcut pin) or
+  AdminCallTestingHubScreen.''';
 
   /// The full briefing injected into a system prompt.
   ///

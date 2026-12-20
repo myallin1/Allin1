@@ -12,6 +12,7 @@ import '../models/gift_coupon_model.dart';
 import '../services/db_usage_tracker.dart';
 import '../services/gift_coupon_service.dart';
 import '../services/hive_cache.dart';
+import '../services/theme_context_extensions.dart';
 import '../widgets/banner_slider.dart';
 import '../widgets/gift_scratch_card.dart';
 import '../widgets/promo_overlay.dart';
@@ -168,12 +169,12 @@ class _RewardsScreenState extends State<RewardsScreen>
     return Stack(
       children: [
         DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
-                Color(0xFFEAF9FF),
-                _rewardWhite,
-                Color(0xFFFFECF6),
+                context.colors.background,
+                context.colors.surface,
+                context.colors.subtleFill,
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -255,7 +256,7 @@ class _RewardsScreenState extends State<RewardsScreen>
             child: Container(
               width: 60, height: 60,
               decoration: BoxDecoration(
-                color: Colors.white, shape: BoxShape.circle,
+                color: context.colors.surface, shape: BoxShape.circle,
                 border: Border.all(color: _paytmBlue.withValues(alpha: 0.35), width: 2),
                 boxShadow: [BoxShadow(
                     color: _paytmBlue.withValues(alpha: 0.25),
@@ -330,7 +331,7 @@ class _RewardsScreenState extends State<RewardsScreen>
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(15),
         border: Border.all(color: _paytmBlue.withValues(alpha: 0.18)),
       ),
@@ -359,12 +360,12 @@ class _RewardsScreenState extends State<RewardsScreen>
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 15, color: selected ? Colors.white : _rewardInk.withValues(alpha: 0.55)),
+            Icon(icon, size: 15, color: selected ? Colors.white : context.colors.mutedText),
             const SizedBox(width: 5),
             Text(
               label,
               style: GoogleFonts.outfit(
-                color: selected ? Colors.white : _rewardInk.withValues(alpha: 0.55),
+                color: selected ? Colors.white : context.colors.mutedText,
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
               ),

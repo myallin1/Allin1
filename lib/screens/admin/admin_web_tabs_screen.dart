@@ -28,14 +28,9 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/admin_shell_nav.dart';
 import '../../services/admin_webview_power.dart';
+import '../../services/admin_webview_session.dart';
 import 'admin_web_browser_screen.dart';
 import 'github_embedded_screen.dart';
-
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF16162A);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF8A8AA3);
-const Color _accent = Color(0xFF6C63FF);
 
 class AdminWebTabsScreen extends StatefulWidget {
   const AdminWebTabsScreen({super.key, this.visible = true});
@@ -63,6 +58,13 @@ class AdminWebTabsScreen extends StatefulWidget {
 
 class _AdminWebTabsScreenState extends State<AdminWebTabsScreen>
     with WidgetsBindingObserver {
+  Color get _background => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).textTheme.bodyMedium?.color ??
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+  Color get _accent => Theme.of(context).colorScheme.secondary;
+
   int get _segment => AdminWebTabsScreen._segment;
 
   /// The browser is not built until something needs it — a handed-off
@@ -87,8 +89,7 @@ class _AdminWebTabsScreenState extends State<AdminWebTabsScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    // Leaving the web tab entirely means no WebView needs to be running.
-    unawaited(AdminWebViewPower.setActive(active: false));
+    unawaited(AdminWebViewPower.setSourceActive('web_tabs', active: false));
     super.dispose();
   }
 
@@ -106,19 +107,20 @@ class _AdminWebTabsScreenState extends State<AdminWebTabsScreen>
   /// phone, because it is the case where nobody is watching.
   ///
   /// Every call is edge-triggered by the OS or by a tap. Nothing polls.
-  bool _foreground = true;
-
   void _syncPower() {
     unawaited(
-      AdminWebViewPower.setActive(active: _foreground && widget.visible),
+      AdminWebViewPower.setSourceActive('web_tabs', active: widget.visible),
     );
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    _foreground = state == AppLifecycleState.resumed;
-    _syncPower();
+    unawaited(
+      AdminWebViewPower.setForeground(
+        foreground: AdminWebViewSession.isForegroundLifecycle(state),
+      ),
+    );
   }
 
   @override
@@ -138,7 +140,7 @@ class _AdminWebTabsScreenState extends State<AdminWebTabsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: _background,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -184,7 +186,7 @@ class _AdminWebTabsScreenState extends State<AdminWebTabsScreen>
   }
 
   Widget _segmentBar() => Container(
-        color: _bg,
+        color: _background,
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
         child: Row(
           children: [

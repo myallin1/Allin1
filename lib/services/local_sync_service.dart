@@ -25,6 +25,7 @@ import 'package:http/http.dart' as http;
 import '../models/reward_model.dart';
 import '../models/store_model.dart';
 import '../models/user_balance_model.dart';
+import '../config/city_config.dart';
 
 // ── Box key constants ─────────────────────────────────────────────────────────
 const String _kStoresBox = 'tb_stores';
@@ -164,13 +165,20 @@ class LocalSyncService {
   /// Returns stores from cache immediately if within cooldown window.
   Future<BoxSyncResult> syncStores(String city) async {
     _assertInitialized();
+    final canonicalCity = citySlugFromName(city) ?? kDefaultCity;
+
+    // Store data is city-scoped. Keep the cooldown/delta cursor city-scoped
+    // too; a global cursor would let a recent Erode sync suppress the first
+    // Coimbatore sync after the user changes city.
+    final storesSyncKey = _storesSyncKey(canonicalCity);
 
     if (_kTrailBaseUrl.isEmpty) {
-      debugPrint('[LocalSync] TrailBase URL not configured — skipping store sync.');
+      debugPrint(
+          '[LocalSync] TrailBase URL not configured — skipping store sync.');
       return const BoxSyncResult(recordsSynced: 0);
     }
 
-    final lastSync = _getLastSync(_kStoresSyncKey);
+    final lastSync = _getLastSync(storesSyncKey);
 
     // Respect cooldown — don't hammer the server
     if (lastSync != null && _withinCooldown(lastSync)) {
@@ -180,7 +188,7 @@ class LocalSyncService {
 
     try {
       final endpoint = '$_kTrailBaseUrl/stores'
-          '?city=${Uri.encodeComponent(city)}'
+          '?city=${Uri.encodeComponent(canonicalCity)}'
           '&limit=500'
           '${_deltaParam(lastSync)}';
 
@@ -200,8 +208,9 @@ class LocalSyncService {
         }
       }
 
-      await _setLastSync(_kStoresSyncKey);
-      debugPrint('[LocalSync] Stores synced: $synced records for $city');
+      await _setLastSync(storesSyncKey);
+      debugPrint(
+          '[LocalSync] Stores synced: $synced records for $canonicalCity');
       return BoxSyncResult(recordsSynced: synced);
     } catch (e) {
       debugPrint('[LocalSync] Store sync failed: $e');
@@ -215,7 +224,8 @@ class LocalSyncService {
     _assertInitialized();
 
     if (_kTrailBaseUrl.isEmpty) {
-      debugPrint('[LocalSync] TrailBase URL not configured — skipping reward sync.');
+      debugPrint(
+          '[LocalSync] TrailBase URL not configured — skipping reward sync.');
       return const BoxSyncResult(recordsSynced: 0);
     }
 
@@ -262,7 +272,8 @@ class LocalSyncService {
     _assertInitialized();
 
     if (_kTrailBaseUrl.isEmpty) {
-      debugPrint('[LocalSync] TrailBase URL not configured — skipping balance sync.');
+      debugPrint(
+          '[LocalSync] TrailBase URL not configured — skipping balance sync.');
       return const BoxSyncResult(recordsSynced: 0);
     }
 
@@ -311,8 +322,10 @@ class LocalSyncService {
     // Boxes now open after runApp(), so a very early caller gets an
     // empty list (== "nothing cached yet") instead of an exception.
     if (!_initialized) return const [];
+    final canonicalCity = citySlugFromName(city) ?? kDefaultCity;
     return _storesBox.values
-        .where((s) => s.city.toLowerCase() == city.toLowerCase())
+        .where(
+            (s) => (citySlugFromName(s.city) ?? kDefaultCity) == canonicalCity)
         .toList()
       ..sort((a, b) => (b.rating ?? 0).compareTo(a.rating ?? 0));
   }
@@ -344,8 +357,12 @@ class LocalSyncService {
   // ── Freshness Checks ──────────────────────────────────────────────────────
 
   /// Whether the store cache for a city is fresh enough to use
-  bool isStoreCacheFresh() {
-    final last = _getLastSync(_kStoresSyncKey);
+  bool isStoreCacheFresh([String? city]) {
+    final canonicalCity =
+        city == null ? null : (citySlugFromName(city) ?? kDefaultCity);
+    final last = _getLastSync(canonicalCity == null
+        ? _kStoresSyncKey
+        : _storesSyncKey(canonicalCity));
     if (last == null) {
       return false;
     }
@@ -356,6 +373,10 @@ class LocalSyncService {
   bool get isCacheFresh => isStoreCacheFresh();
 
   /// When stores were last synced (null if never)
+  DateTime? storesLastSyncedFor(String city) =>
+      _getLastSync(_storesSyncKey(citySlugFromName(city) ?? kDefaultCity));
+
+  /// Legacy global view retained for callers that do not have a city yet.
   DateTime? get storesLastSynced => _getLastSync(_kStoresSyncKey);
 
   // ── Cache Management ──────────────────────────────────────────────────────
@@ -377,10 +398,17 @@ class LocalSyncService {
     await initialize();
     await _metaBox.clear();
     debugPrint(
-        '[LocalSync] Sync timestamps invalidated — full sync on next call.',);
+      '[LocalSync] Sync timestamps invalidated — full sync on next call.',
+    );
   }
 
   // ── Internal Helpers ──────────────────────────────────────────────────────
+
+  String _storesSyncKey(String city) {
+    final normalized =
+        city.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '_');
+    return '${_kStoresSyncKey}_${normalized.isEmpty ? 'unknown' : normalized}';
+  }
 
   /// Generic delta-fetch: GETs endpoint, returns list of records or null.
   Future<List<dynamic>?> _deltaFetch(String endpoint) async {

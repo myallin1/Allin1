@@ -22,6 +22,12 @@ class _HeroSosScreenState extends State<HeroSosScreen> {
   bool _sendingSos = false;
   final List<DateTime> _sosTapTimes = <DateTime>[];
 
+  Color get _background => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _border => Theme.of(context).colorScheme.outlineVariant;
+
   Future<void> _handleSosTap() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -166,10 +172,11 @@ class _HeroSosScreenState extends State<HeroSosScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFFFFF7FB), Color(0xFFFFEEF6), Color(0xFFFFFFFF)],
+          colors: [scheme.surface, scheme.surfaceContainerLowest, _background],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -187,7 +194,7 @@ class _HeroSosScreenState extends State<HeroSosScreen> {
                 style: GoogleFonts.outfit(
                   fontSize: 24,
                   fontWeight: FontWeight.w900,
-                  color: const Color(0xFF3D1230),
+                   color: _text,
                 ),
               ),
               const SizedBox(height: 8),
@@ -195,7 +202,7 @@ class _HeroSosScreenState extends State<HeroSosScreen> {
                 'Tap 3 times within 3 seconds to send',
                 style: GoogleFonts.outfit(
                   fontSize: 14,
-                  color: const Color(0xFF8F5A78),
+                   color: _muted,
                 ),
               ),
               const SizedBox(height: 40),
@@ -204,7 +211,7 @@ class _HeroSosScreenState extends State<HeroSosScreen> {
                 child: Container(
                   width: 200,
                   height: 200,
-                  decoration: const BoxDecoration(
+                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
                       colors: [Color(0xFFFF5252), Color(0xFFB00020)],
@@ -245,9 +252,9 @@ class _HeroSosScreenState extends State<HeroSosScreen> {
               ),
               const SizedBox(height: 32),
               if (_sendingSos)
-                const Padding(
+                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 32),
-                  child: LinearProgressIndicator(
+                   child: LinearProgressIndicator(
                     backgroundColor: Color(0x20FF5252),
                     valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFFF5252)),
                   ),
@@ -277,9 +284,9 @@ class _HeroSosScreenState extends State<HeroSosScreen> {
               const SizedBox(height: 16),
               Text(
                 'Only use in genuine emergencies',
-                style: GoogleFonts.outfit(
+                 style: GoogleFonts.outfit(
                   fontSize: 12,
-                  color: const Color(0xFF8F5A78),
+                   color: _muted,
                 ),
               ),
             ],
@@ -323,11 +330,12 @@ class _SosCountdownDialogState extends State<_SosCountdownDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
-      backgroundColor: const Color(0xFF0A0A12),
+      backgroundColor: scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: Color(0x33FF4FA3)),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
       title: const Text(
         'SOS Emergency',
@@ -341,10 +349,10 @@ class _SosCountdownDialogState extends State<_SosCountdownDialog> {
         children: [
           const Icon(Icons.warning_amber_rounded, color: Color(0xFFFF5252), size: 64),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Sending emergency alert to all nearby heroes...',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white70, fontSize: 14),
+             style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 14),
           ),
           const SizedBox(height: 12),
           Text(

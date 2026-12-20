@@ -10,6 +10,10 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../services/auth_service.dart';
 import '../services/hive_cache.dart';
 import '../services/local_sync_service.dart';
+import '../services/session_service.dart';
+import '../services/city_service.dart';
+import '../config/city_config.dart';
+import '../services/theme_context_extensions.dart';
 
 // ================================================================
 // CustomerLoginScreen — Sign Up (mobile-number-first) + Sign In
@@ -46,9 +50,6 @@ class CustomerLoginScreen extends StatefulWidget {
 class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
   static const String _googleWebClientId =
       '357526153693-02b0behmsf3k720jujg3e8j82frj04q7.apps.googleusercontent.com';
-  static const Color _bg = Color(0xFF0D0D0D);
-  static const Color _border = Color(0xFF2C2C2C);
-
   final TextEditingController _mobileController = TextEditingController();
   bool _loadingNewUser = false;
   bool _loadingExistingUser = false;
@@ -81,7 +82,8 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
     return googleSignIn.signIn();
   }
 
-  Future<UserCredential?> _signInWithGoogleAccount(GoogleSignInAccount account) async {
+  Future<UserCredential?> _signInWithGoogleAccount(
+      GoogleSignInAccount account) async {
     final googleAuth = await account.authentication;
     final credential = GoogleAuthProvider.credential(
       accessToken: googleAuth.accessToken,
@@ -96,15 +98,21 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
     await FirebaseAuth.instance.currentUser?.getIdToken(true);
 
     // ── Local-First: kick off background delta-sync after login ──
-    unawaited(
-      LocalSyncService.instance.syncAll(
-        userId: uid,
-        city: 'Erode', // TODO: make dynamic when multi-city goes live
-      ),
-    );
+    final city = await CityService.getCurrentCity();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      await SessionService().saveSession(
+        userType: UserType.customer,
+        uid: user.uid,
+        email: user.email ?? '',
+        displayName: user.displayName,
+      );
+    }
+    unawaited(LocalSyncService.instance.syncAll(userId: uid, city: city));
 
     if (mounted) {
-      await Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (route) => false);
+      await Navigator.pushNamedAndRemoveUntil(
+          context, '/dashboard', (route) => false);
     }
   }
 
@@ -133,7 +141,8 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
         return;
       }
 
-      final userDocRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+      final userDocRef =
+          FirebaseFirestore.instance.collection('users').doc(user.uid);
       final existingDoc = await userDocRef.get();
 
       if (!existingDoc.exists) {
@@ -152,6 +161,8 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
           'phoneNumber': mobile,
           'phone': mobile,
           'isSetupComplete': true,
+          'city': citySlugFromName(await CityService.getCurrentCity()) ??
+              kDefaultCity,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
@@ -165,15 +176,19 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
       if (!existingDoc.exists) {
         await AuthService().cacheCustomerPhone(user.uid, mobile);
         await HiveCache.cacheUserProfile({
+          'uid': user.uid,
           'name': user.displayName ?? '',
           'email': user.email ?? '',
           'phone': mobile,
         });
       } else {
         final data = existingDoc.data() ?? {};
-        final cachedPhone = (data['phoneNumber'] as String?) ?? (data['phone'] as String?) ?? '';
+        final cachedPhone = (data['phoneNumber'] as String?) ??
+            (data['phone'] as String?) ??
+            '';
         await AuthService().cacheCustomerPhone(user.uid, cachedPhone);
         await HiveCache.cacheUserProfile({
+          'uid': user.uid,
           'name': (data['name'] as String?) ?? user.displayName ?? '',
           'email': (data['email'] as String?) ?? user.email ?? '',
           'phone': cachedPhone,
@@ -235,12 +250,14 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.background,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+          icon:
+              Icon(Icons.arrow_back_ios_new_rounded,
+                  color: context.colors.text),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -254,29 +271,41 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
                 width: 90,
                 height: 90,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFF4FA3), Color(0xFFFF92C8)],
+                  gradient: LinearGradient(
+                    colors: [
+                      context.colors.accent,
+                      context.colors.accentSecondary,
+                    ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(22),
                 ),
-                child: const Center(
+                child: Center(
                   child: Text(
                     'NJ',
-                    style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                        color: context.colors.text,
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold),
                   ),
                 ),
               ),
               const SizedBox(height: 20),
-              const Text(
+              Text(
                 'Create Your Account',
-                style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                    color: context.colors.text,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
               Text(
-                'Sign in to order food, groceries\nand book bike rides in Erode',
-                style: TextStyle(color: Colors.grey[500], fontSize: 13.5, height: 1.5),
+                'Sign in to order food, groceries\nand book bike rides near you',
+                style: TextStyle(
+                    color: context.colors.mutedText,
+                    fontSize: 13.5,
+                    height: 1.5,),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 28),
@@ -286,35 +315,40 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Mobile Number',
-                  style: TextStyle(color: Colors.grey[400], fontSize: 12.5, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                      color: context.colors.mutedText,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600),
                 ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _mobileController,
                 keyboardType: TextInputType.phone,
-                style: const TextStyle(color: Colors.white, fontSize: 15),
+                style: TextStyle(color: context.colors.text, fontSize: 15),
                 onChanged: (_) {
                   if (_mobileError != null) setState(() => _mobileError = null);
                 },
                 decoration: InputDecoration(
                   hintText: 'Enter your mobile number',
-                  hintStyle: TextStyle(color: Colors.grey[600]),
-                  prefixIcon: const Icon(Icons.phone_iphone_rounded, color: Colors.white54),
+                  hintStyle: TextStyle(color: context.colors.mutedText),
+                  prefixIcon: Icon(Icons.phone_iphone_rounded,
+                      color: context.colors.mutedText),
                   filled: true,
-                  fillColor: const Color(0xFF161616),
+                  fillColor: context.colors.surface,
                   errorText: _mobileError,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: _border),
+                    borderSide: BorderSide(color: context.colors.border),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: _border),
+                    borderSide: BorderSide(color: context.colors.border),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFFFF4FA3), width: 1.4),
+                    borderSide:
+                        BorderSide(color: context.colors.accent, width: 1.4),
                   ),
                 ),
               ),
@@ -328,16 +362,19 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: Colors.black87,
-                    disabledBackgroundColor: Colors.white.withValues(alpha: 0.4),
+                    disabledBackgroundColor:
+                        Colors.white.withValues(alpha: 0.4),
                     padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
                     elevation: 0,
                   ),
                   child: _loadingNewUser
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 24,
                           height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFFFF6B35)),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.5, color: context.colors.accent),
                         )
                       : const _GoogleButtonLabel(label: 'Sign in with Google'),
                 ),
@@ -347,12 +384,16 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
               // ── "Already have an account?" divider ──
               Row(
                 children: [
-                  const Expanded(child: Divider(color: _border)),
+                  Expanded(child: Divider(color: context.colors.border)),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text('Already have an account?', style: TextStyle(color: Colors.grey[600], fontSize: 12.5)),
+                    child: Text('Already have an account?',
+                        style:
+                            TextStyle(
+                                color: context.colors.mutedText,
+                                fontSize: 12.5,),),
                   ),
-                  const Expanded(child: Divider(color: _border)),
+                  Expanded(child: Divider(color: context.colors.border)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -363,18 +404,21 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
                 child: OutlinedButton(
                   onPressed: _busy ? null : _signInExistingUser,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                    foregroundColor: context.colors.text,
                     padding: const EdgeInsets.symmetric(vertical: 18),
-                    side: const BorderSide(color: _border),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    side: BorderSide(color: context.colors.border),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
                   ),
                   child: _loadingExistingUser
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 22,
                           height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.5, color: context.colors.accent),
                         )
-                      : const _GoogleButtonLabel(label: 'Sign in here', dark: false),
+                      : const _GoogleButtonLabel(
+                          label: 'Sign in here', dark: false),
                 ),
               ),
 
@@ -383,7 +427,10 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Text(
                   'By continuing, you agree to our\nTerms of Service & Privacy Policy',
-                  style: TextStyle(color: Colors.grey[700], fontSize: 11, height: 1.5),
+                  style: TextStyle(
+                      color: context.colors.mutedText,
+                      fontSize: 11,
+                      height: 1.5,),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -408,9 +455,14 @@ class _GoogleButtonLabel extends StatelessWidget {
         Container(
           width: 24,
           height: 24,
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
+          decoration: BoxDecoration(
+              color: Colors.white, borderRadius: BorderRadius.circular(4)),
           child: const Center(
-            child: Text('G', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF4285F4))),
+            child: Text('G',
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF4285F4))),
           ),
         ),
         const SizedBox(width: 14),
@@ -419,7 +471,7 @@ class _GoogleButtonLabel extends StatelessWidget {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: dark ? Colors.black87 : Colors.white,
+            color: dark ? Colors.black87 : context.colors.text,
           ),
         ),
       ],

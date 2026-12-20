@@ -55,15 +55,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config/payment_config.dart';
 import '../services/auth_service.dart';
+import '../services/theme_context_extensions.dart';
 import '../widgets/location_capture_field.dart';
-
-const Color _kBg = Color(0xFFFFF6FA);
-const Color _kSurface = Color(0xFFFFFFFF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF8C7A88);
-const Color _kPink = Color(0xFFFF4FA3);
-const Color _kPinkDark = Color(0xFFBE2A7A);
-const Color _kGreen = Color(0xFF00A86B);
 
 /// What the caller gets back once the customer has filled delivery
 /// details and made a payment decision. The order itself is NOT
@@ -113,6 +106,14 @@ class FoodCheckoutScreen extends StatefulWidget {
 }
 
 class _FoodCheckoutScreenState extends State<FoodCheckoutScreen> {
+  Color get _kBg => context.colors.background;
+  Color get _kSurface => context.colors.surface;
+  Color get _kText => context.colors.text;
+  Color get _kMuted => context.colors.mutedText;
+  Color get _kPink => context.colors.accent;
+  Color get _kPinkDark => context.colors.accentSecondary;
+  Color get _kGreen => context.colors.accentTertiary;
+
   // Step 0 = delivery details, Step 1 = payment.
   int _step = 0;
 
@@ -261,7 +262,7 @@ class _FoodCheckoutScreenState extends State<FoodCheckoutScreen> {
       appBar: AppBar(
         backgroundColor: _kBg,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _kText),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text(
           _step == 0 ? 'Delivery Details' : 'Payment',
           style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: _kText),
@@ -354,14 +355,14 @@ class _FoodCheckoutScreenState extends State<FoodCheckoutScreen> {
           decoration: BoxDecoration(
             color: _kSurface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFFFEAF3), width: 1.5),
+            border: Border.all(color: context.colors.border, width: 1.5),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.bolt_rounded, color: _kPink, size: 22),
+                  Icon(Icons.bolt_rounded, color: _kPink, size: 22),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text('Pay via UPI now',
@@ -380,7 +381,7 @@ class _FoodCheckoutScreenState extends State<FoodCheckoutScreen> {
                   onPressed: _openUpi,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _kPink,
-                    side: const BorderSide(color: _kPink),
+                    side: BorderSide(color: _kPink),
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -419,7 +420,7 @@ class _FoodCheckoutScreenState extends State<FoodCheckoutScreen> {
         const SizedBox(height: 16),
         TextButton.icon(
           onPressed: () => setState(() => _step = 0),
-          icon: const Icon(Icons.arrow_back_rounded, size: 16, color: _kMuted),
+          icon: Icon(Icons.arrow_back_rounded, size: 16, color: _kMuted),
           label: Text('Edit delivery details',
               style: GoogleFonts.outfit(color: _kMuted, fontSize: 12.5),),
         ),
@@ -441,7 +442,7 @@ class _FoodCheckoutScreenState extends State<FoodCheckoutScreen> {
         decoration: BoxDecoration(
           color: _kSurface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFFEAF3), width: 1.5),
+          border: Border.all(color: context.colors.border, width: 1.5),
         ),
         child: Row(
           children: [
@@ -460,7 +461,7 @@ class _FoodCheckoutScreenState extends State<FoodCheckoutScreen> {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: _kMuted),
+            Icon(Icons.chevron_right_rounded, color: _kMuted),
           ],
         ),
       ),
@@ -471,7 +472,7 @@ class _FoodCheckoutScreenState extends State<FoodCheckoutScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [_kPink, _kPinkDark]),
+          gradient: LinearGradient(colors: [_kPink, _kPinkDark]),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -500,7 +501,7 @@ class _FoodCheckoutScreenState extends State<FoodCheckoutScreen> {
         decoration: BoxDecoration(
           color: _kSurface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFFEAF3), width: 1.5),
+          border: Border.all(color: context.colors.border, width: 1.5),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -523,7 +524,7 @@ class _FoodCheckoutScreenState extends State<FoodCheckoutScreen> {
                     ],
                   ),
                 ),),
-            const Divider(height: 20, color: Color(0xFFFFEAF3)),
+            Divider(height: 20, color: context.colors.border),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -562,15 +563,15 @@ class _FoodCheckoutScreenState extends State<FoodCheckoutScreen> {
         fillColor: _kSurface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFFFEAF3)),
+          borderSide: BorderSide(color: context.colors.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFFFEAF3)),
+          borderSide: BorderSide(color: context.colors.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: _kPink, width: 1.5),
+          borderSide: BorderSide(color: _kPink, width: 1.5),
         ),
       ),
     );

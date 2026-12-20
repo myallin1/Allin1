@@ -7,11 +7,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const Color _bg = Color(0xFFFFF6FA);
 const Color _pink = Color(0xFFFF4FA3);
 const Color _purple = Color(0xFFB21FFF);
-const Color _navy = Color(0xFF201A22);
-const Color _muted = Color(0xFF8A4E72);
 
 const List<IconData> _iconPool = [
   Icons.favorite_rounded,
@@ -32,6 +29,12 @@ class MemoryMatchScreen extends StatefulWidget {
 }
 
 class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
+  Color get _bg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).colorScheme.surfaceContainerHighest;
+  Color get _navy => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
+  Color get _border => Theme.of(context).dividerColor;
+
   late List<IconData> _cards;
   late List<bool> _revealed;
   late List<bool> _matched;
@@ -114,7 +117,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text('You matched them all!', style: GoogleFonts.outfit(fontWeight: FontWeight.w800, color: _navy)),
         content: Text('Moves: $_moves\nTime: ${_formatTime(_seconds)}',
@@ -147,7 +150,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
       appBar: AppBar(
         backgroundColor: _bg,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _navy),
+        iconTheme: IconThemeData(color: _navy),
         title: Text('Memory Match', style: GoogleFonts.outfit(color: _navy, fontWeight: FontWeight.w800)),
         actions: [
           IconButton(icon: const Icon(Icons.refresh_rounded, color: _pink), onPressed: _startNewGame),
@@ -219,9 +222,9 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFEAF3),
+        color: _surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0x33FF4FA3)),
+        border: Border.all(color: _border),
       ),
       child: Column(
         children: [

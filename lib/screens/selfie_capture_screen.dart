@@ -33,10 +33,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 
-const Color _kBg = Color(0xFF0A0A1A);
-const Color _kPink = Color(0xFFFF4FA3);
-const Color _kText = Color(0xFFEEEEF5);
-const Color _kMuted = Color(0xFF9999BB);
+import '../services/app_permission_policy.dart';
+import '../services/permission_service.dart';
 
 class SelfieCaptureResult {
   final Uint8List bytes;
@@ -70,6 +68,11 @@ class _SelfieCaptureScreenState extends State<SelfieCaptureScreen> {
   // instead of leaving the hero stuck on a spinner or a vague error.
   bool _permissionPermanentlyDenied = false;
 
+  Color get _kBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _kPink => Theme.of(context).colorScheme.secondary;
+  Color get _kText => Theme.of(context).colorScheme.onSurface;
+  Color get _kMuted => Theme.of(context).colorScheme.onSurfaceVariant;
+
   @override
   void initState() {
     super.initState();
@@ -102,7 +105,14 @@ class _SelfieCaptureScreenState extends State<SelfieCaptureScreen> {
       if (!kIsWeb) {
         var status = await ph.Permission.camera.status;
         if (!status.isGranted) {
-          status = await ph.Permission.camera.request();
+          final granted = await PermissionService().requestFeaturePermission(
+            context,
+            flavor: AppFlavor.hero,
+            capability: AppCapability.camera,
+          );
+          status = granted
+              ? ph.PermissionStatus.granted
+              : await ph.Permission.camera.status;
         }
         if (!status.isGranted) {
           if (!mounted) return;
@@ -254,7 +264,7 @@ class _SelfieCaptureScreenState extends State<SelfieCaptureScreen> {
         backgroundColor: _kBg,
         elevation: 0,
         title: Text('Take a Live Selfie', style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: _kText)),
-        iconTheme: const IconThemeData(color: _kText),
+         iconTheme: IconThemeData(color: _kText),
       ),
       body: FutureBuilder<void>(
         future: _initFuture,
@@ -264,7 +274,7 @@ class _SelfieCaptureScreenState extends State<SelfieCaptureScreen> {
           }
           final controller = _controller;
           if (snapshot.connectionState != ConnectionState.done || controller == null) {
-            return const Center(child: CircularProgressIndicator(color: _kPink));
+             return Center(child: CircularProgressIndicator(color: _kPink));
           }
           return Stack(
             fit: StackFit.expand,
@@ -302,11 +312,11 @@ class _SelfieCaptureScreenState extends State<SelfieCaptureScreen> {
                         border: Border.all(color: _kPink, width: 4),
                       ),
                       child: _capturing
-                          ? const Padding(
+                           ? Padding(
                               padding: EdgeInsets.all(20),
                               child: CircularProgressIndicator(strokeWidth: 3, color: _kPink),
                             )
-                          : const Icon(Icons.camera_alt_rounded, color: _kPink, size: 32),
+                           : Icon(Icons.camera_alt_rounded, color: _kPink, size: 32),
                     ),
                   ),
                 ),
@@ -325,7 +335,7 @@ class _SelfieCaptureScreenState extends State<SelfieCaptureScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.videocam_off_rounded, color: _kMuted, size: 48),
+            Icon(Icons.videocam_off_rounded, color: _kMuted, size: 48),
             const SizedBox(height: 16),
             Text(
               message,

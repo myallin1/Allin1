@@ -22,6 +22,9 @@ class ChittiCallScreeningService {
   bool _isScreening = false;
   bool get isScreening => _isScreening && !_pausedForManualRecording;
   String _callerNumber = '';
+  DateTime? _callStartedAt;
+  bool _crmLoggedForSession = false;
+  bool _stopInProgress = false;
   final List<String> _conversation = [];
   int _turnCount = 0;
   static const int _maxTurns = 5;
@@ -156,6 +159,9 @@ class ChittiCallScreeningService {
     if (_isScreening) return;
     _isScreening = true;
     _callerNumber = callerNumber;
+    _callStartedAt = DateTime.now();
+    _crmLoggedForSession = false;
+    _stopInProgress = false;
     // FIX (Sep 1 2026 — Nizam: "oru call la nadantha yella log um orey
     // section la iruntha namma monitor panna easy"). This used to call
     // beginSession() unconditionally, overwriting the session the
@@ -188,7 +194,10 @@ class ChittiCallScreeningService {
     // the native call recording already running (see PhoneCallService.
     // onCallConnected) capture whatever the caller says, for Nizam to
     // listen back to later via the Dialer/File Manager when free.
-    String mode = 'quick_record';
+    // Live Chitti conversation is the production default. Existing users'
+    // explicit preference is still respected below; quick_record remains a
+    // selectable fallback for devices where the live audio path is not ready.
+    String mode = 'full';
     try {
       final prefs = await SharedPreferences.getInstance();
       final isEnabled = prefs.getBool('kChittiCallAssistantEnabled') ?? true;
@@ -198,7 +207,7 @@ class ChittiCallScreeningService {
         return;
       }
       _languageCode = prefs.getString('customer_language_code') ?? 'ta';
-      mode = prefs.getString('kChittiCallAnsweringMode') ?? 'quick_record';
+      mode = prefs.getString('kChittiCallAnsweringMode') ?? 'full';
     } catch (e) {
       _log('[ChittiCallScreeningService] language pref read failed: $e');
       _languageCode = 'ta';
@@ -652,18 +661,72 @@ class ChittiCallScreeningService {
     }
   }
 
+  /// Creates the follow-up entry consumed by AdminCrmScreen when a screened
+  /// call ends. This is deliberately separate from `chitti_appointments`:
+  /// the latter is the transcript/archive, while `admin_crm_tasks` is the
+  /// actionable customer follow-up queue.
+  Future<void> _saveCrmCallTask() async {
+    if (_crmLoggedForSession) return;
+    _crmLoggedForSession = true;
+
+    final startedAt = _callStartedAt ?? DateTime.now();
+    final endedAt = DateTime.now();
+    final phone = _callerNumber.trim();
+    final digits = phone.replaceAll(RegExp('[^0-9]'), '');
+    final normalizedPhone = digits.length > 10
+        ? digits.substring(digits.length - 10)
+        : digits;
+    final transcript = _conversation.join('\n').trim();
+    final details = transcript.isEmpty
+        ? 'Incoming call ended. No conversation transcript was captured.'
+        : 'Incoming call transcript:\n$transcript';
+
+    try {
+      await FirebaseFirestore.instance.collection('admin_crm_tasks').add({
+        'customerName': phone.isEmpty ? 'Unknown caller' : 'Phone caller',
+        'phone': phone,
+        'normalizedPhone': normalizedPhone,
+        'category': 'Mobile Service',
+        'details': details.length > 12000 ? details.substring(0, 12000) : details,
+        'assignedTo': 'Admin',
+        'status': 'active',
+        'source': 'chitti_call_screening',
+        'callStartedAt': Timestamp.fromDate(startedAt),
+        'callEndedAt': Timestamp.fromDate(endedAt),
+        'durationSeconds': endedAt.difference(startedAt).inSeconds,
+        'nextFollowUpAt': null,
+        'notes': <Map<String, dynamic>>[
+          {
+            'text': 'Call ended at ${endedAt.toIso8601String()}.',
+            'by': 'Chitti',
+            'at': Timestamp.now(),
+          },
+        ],
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      await _log('[ChittiCallScreeningService] Saved call to admin CRM');
+    } catch (e) {
+      // CRM failure must not interrupt call teardown. The screening log still
+      // preserves the failure for later diagnosis/retry work.
+      await _log('[ChittiCallScreeningService] Failed to save call to admin CRM: $e');
+    }
+  }
+
   /// Same Allin1_Calls/yyyy/MM folder the native recorder writes into,
   /// so transcripts and recordings stay together in the file manager.
   Future<String> _transcriptDirectory() async {
     final now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
     final base = Platform.isAndroid
-        ? '/storage/emulated/0/Android/data/com.njtech.admininallin1/files'
+        ? '/storage/emulated/0/Android/data/com.allin1.admin/files'
         : (await getApplicationDocumentsDirectory()).path;
     return '$base/Allin1_Calls/${now.year}/${two(now.month)}';
   }
 
   void stopScreening({String? recordingPath}) {
+    if (_stopInProgress) return;
+    _stopInProgress = true;
     _isScreening = false;
     ChittiAccessibilityBridge.instance.recordCallEnded();
     _screeningTimeoutTimer?.cancel();
@@ -677,13 +740,18 @@ class ChittiCallScreeningService {
       ChittiAccessibilityBridge.instance.stopCallVoice();
       ChittiAccessibilityBridge.instance.resetAudioMode();
     } catch (_) {}
+    final writes = <Future<void>>[_saveCrmCallTask()];
     if (_conversation.isNotEmpty) {
-      _saveAppointment(recordingPath: recordingPath);
+      writes.add(_saveAppointment(recordingPath: recordingPath));
     }
     // Session is closed only AFTER this final line is written, so
     // "Call screening finished" still lands inside this call's group
     // rather than starting an orphan one.
-    _log('[ChittiCallScreeningService] Call screening finished')
-        .whenComplete(endSession);
+    unawaited(
+      Future.wait(writes).whenComplete(() async {
+        await _log('[ChittiCallScreeningService] Call screening finished');
+        endSession();
+      }),
+    );
   }
 }

@@ -11,6 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../services/auth_service.dart';
+import '../services/food_seller_service.dart';
 import '../services/session_service.dart';
 import '../services/theme_service.dart';
 import 'auth/profile_setup_screen.dart';
@@ -98,12 +99,20 @@ class _LoginScreenState extends State<LoginScreen>
   UserType _selectedUserType = UserType.customer; // Default to customer
   bool _needsPhoneNumber = false;
   final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _storeCodeController = TextEditingController();
+  final TextEditingController _storePinController = TextEditingController();
+  bool _useStorePinLogin = true;
+  bool _obscurePin = true;
   final _formKey = GlobalKey<FormState>();
   User? _currentUser;
 
   late AnimationController _animCtrl;
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
+
+  bool get _isSellerMode =>
+      widget.lockedUserLabel == 'Seller' ||
+      (widget.title != null && widget.title!.toLowerCase().contains('seller'));
 
   @override
   void initState() {
@@ -121,13 +130,104 @@ class _LoginScreenState extends State<LoginScreen>
       CurvedAnimation(parent: _animCtrl, curve: Curves.easeOutCubic),
     );
     _animCtrl.forward();
+
+    final existingUser = FirebaseAuth.instance.currentUser;
+    if (_isSellerMode &&
+        widget.postLoginRoute != null &&
+        existingUser != null &&
+        !existingUser.isAnonymous) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && FirebaseAuth.instance.currentUser != null) {
+          _navigateAfterLogin();
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
     _animCtrl.dispose();
     _phoneController.dispose();
+    _storeCodeController.dispose();
+    _storePinController.dispose();
     super.dispose();
+  }
+
+  Future<void> _signInWithStorePin() async {
+    final code = _storeCodeController.text.trim().toUpperCase();
+    final pin = _storePinController.text.trim();
+
+    if (code.isEmpty || pin.isEmpty) {
+      setState(() => _error = 'Please enter Store ID and PIN');
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = '';
+    });
+
+    try {
+      final email = '${code.toLowerCase()}@seller.allin1.in';
+      final password = '$code#$pin';
+
+      UserCredential? cred;
+      try {
+        cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'user-not-found' ||
+            e.code == 'invalid-credential' ||
+            e.code == 'wrong-password') {
+          // If auth user wasn't pre-created in Firebase Auth, verify directly against Firestore
+          final seller =
+              await FoodSellerService().getSellerByStoreCode(code, pin);
+          if (seller != null) {
+            // First time login: create the Firebase Auth user now!
+            cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+              email: email,
+              password: password,
+            );
+          } else {
+            throw FirebaseAuthException(
+              code: 'invalid-credential',
+              message: 'Invalid Store ID or PIN. Please contact Admin.',
+            );
+          }
+        } else {
+          rethrow;
+        }
+      }
+
+      if (cred.user != null) {
+        await FoodSellerService().migratePlaceholderSellerIfNeeded(
+          uid: cred.user!.uid,
+          storeCode: code,
+          email: email,
+        );
+        await SessionService().saveSession(
+          userType: UserType.customer,
+          uid: cred.user!.uid,
+          email: email,
+          displayName: code,
+          phoneNumber: '',
+          rememberMe: true,
+        );
+        _navigateAfterLogin();
+      }
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        _loading = false;
+        _error = e.message ?? 'Login failed. Please verify credentials.';
+      });
+    } catch (e) {
+      setState(() {
+        _loading = false;
+        _error = 'Login failed: $e';
+      });
+    }
   }
 
   Future<void> _signInWithGoogle() async {
@@ -624,38 +724,106 @@ class _LoginScreenState extends State<LoginScreen>
 
             const SizedBox(height: 16),
 
-            // ── Google Sign-In Button ────────────────────────
-            if (_loading)
+            if (_isSellerMode) ...[
+              // Seller toggle between Store PIN and Google Sign-in
+              Container(
+                decoration: BoxDecoration(
+                  color: kCard2,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: kBorder),
+                ),
+                padding: const EdgeInsets.all(3),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _useStorePinLogin = true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _useStorePinLogin ? kPurple : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            'Store / Tech PIN',
+                            style: TextStyle(
+                              color: _useStorePinLogin ? Colors.white : kMuted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _useStorePinLogin = false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: !_useStorePinLogin ? kPurple : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            'Google Sign-In',
+                            style: TextStyle(
+                              color: !_useStorePinLogin ? Colors.white : kMuted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (_useStorePinLogin)
+                _buildStorePinLoginForm()
+              else if (_loading)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: CircularProgressIndicator(color: kPurple),
+                )
+              else
+                _googleButton(),
+            ] else ...[
+              // ── Google Sign-In Button ────────────────────────
+              if (_loading)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: CircularProgressIndicator(color: kPurple),
+                )
+              else
+                _googleButton(),
+
+              // ── Divider ──────────────────────────────────────
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                child: CircularProgressIndicator(color: kPurple),
-              )
-            else
-              _googleButton(),
-
-            // ── Divider ──────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Row(
-                children: [
-                  Expanded(child: Divider(color: kBorder)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      'or',
-                      style: TextStyle(fontSize: 12, color: kMuted),
+                child: Row(
+                  children: [
+                    Expanded(child: Divider(color: kBorder)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'or',
+                        style: TextStyle(fontSize: 12, color: kMuted),
+                      ),
                     ),
-                  ),
-                  Expanded(child: Divider(color: kBorder)),
-                ],
+                    Expanded(child: Divider(color: kBorder)),
+                  ],
+                ),
               ),
-            ),
 
-            // ── Guest Button ──────────────────────────────────
-            Visibility(
-              visible: false,
-              child: _guestButton(),
-            ),
+              // ── Guest Button ──────────────────────────────────
+              Visibility(
+                visible: false,
+                child: _guestButton(),
+              ),
+            ],
           ],
 
           // ── Error ────────────────────────────────────────
@@ -691,6 +859,159 @@ class _LoginScreenState extends State<LoginScreen>
           ],
         ],
       ),
+    );
+  }
+
+  // ── STORE ID & PIN FORM (Mobile Seller) ───────────────────────
+  Widget _buildStorePinLoginForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Store ID
+        TextField(
+          controller: _storeCodeController,
+          textCapitalization: TextCapitalization.characters,
+          style: TextStyle(
+            color: kText,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 1.2,
+          ),
+          decoration: InputDecoration(
+            labelText: 'Store / Technician ID (கடை / டெக்னீசியன் எண்)',
+            hintText: 'e.g. MOB-4829 or TECH-1024',
+            labelStyle: TextStyle(color: kMuted, fontSize: 13),
+            hintStyle:
+                TextStyle(color: kMuted.withValues(alpha: 0.5), fontSize: 13),
+            prefixIcon: Icon(Icons.badge_rounded, color: kPurple),
+            filled: true,
+            fillColor: kCard2,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: kBorder),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: kBorder),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: kPurple, width: 2),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        // PIN
+        TextField(
+          controller: _storePinController,
+          keyboardType: TextInputType.number,
+          obscureText: _obscurePin,
+          maxLength: 8,
+          style: TextStyle(
+            color: kText,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 2,
+          ),
+          decoration: InputDecoration(
+            counterText: '',
+            labelText: '4-Digit PIN / பாஸ்வேர்ட்',
+            hintText: '••••',
+            labelStyle: TextStyle(color: kMuted, fontSize: 13),
+            hintStyle:
+                TextStyle(color: kMuted.withValues(alpha: 0.5), fontSize: 13),
+            prefixIcon: Icon(Icons.lock_outline_rounded, color: kPurple),
+            suffixIcon: IconButton(
+              icon: Icon(
+                _obscurePin
+                    ? Icons.visibility_off_rounded
+                    : Icons.visibility_rounded,
+                color: kMuted,
+                size: 20,
+              ),
+              onPressed: () => setState(() => _obscurePin = !_obscurePin),
+            ),
+            filled: true,
+            fillColor: kCard2,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: kBorder),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: kBorder),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: kPurple, width: 2),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        // Submit Button
+        GestureDetector(
+          onTap: _loading ? null : _signInWithStorePin,
+          child: Container(
+            height: 52,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [kPurple, kPurple2],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: kPurple.withValues(alpha: 0.35),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            alignment: Alignment.center,
+            child: _loading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2.5,
+                    ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.login_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Open Portal / உள்ளே செல்',
+                        style: GoogleFonts.notoSansTamil(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: Text(
+            'Admin வழங்கிய Store / Technician ID & PIN உள்ளிடவும்',
+            style: GoogleFonts.notoSansTamil(
+              fontSize: 11,
+              color: kMuted,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

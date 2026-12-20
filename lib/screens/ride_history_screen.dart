@@ -11,7 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:provider/provider.dart';
 
-import '../services/db_usage_tracker.dart';
+import '../services/firestore_usage_tracking.dart';
 import '../services/hive_cache.dart';
 import '../services/theme_service.dart';
 
@@ -19,18 +19,18 @@ import '../services/theme_service.dart';
 // kPurple2 here are this screen's PRIMARY/SECONDARY brand color (not a
 // decorative accent), so they get their own local sync rather than the
 // shared app_palette.dart.
-Color kBg      = const Color(0xFF08080F);
+Color kBg = const Color(0xFF08080F);
 Color kSurface = const Color(0xFF111118);
-Color kCard    = const Color(0xFF1A1A26);
-Color kCard2   = const Color(0xFF20202E);
-Color kPurple  = const Color(0xFF7B6FE0);
+Color kCard = const Color(0xFF1A1A26);
+Color kCard2 = const Color(0xFF20202E);
+Color kPurple = const Color(0xFF7B6FE0);
 Color kPurple2 = const Color(0xFF9B8FF0);
-Color kText    = const Color(0xFFEEEEF5);
-Color kMuted   = const Color(0xFF7777A0);
-Color kBorder  = const Color(0x2E7B6FE0);
+Color kText = const Color(0xFFEEEEF5);
+Color kMuted = const Color(0xFF7777A0);
+Color kBorder = const Color(0x2E7B6FE0);
 const Color kOrange = Color(0xFFE07C6F);
-const Color kGreen  = Color(0xFF3DBA6F);
-const Color kGold   = Color(0xFFF5C542);
+const Color kGreen = Color(0xFF3DBA6F);
+const Color kGold = Color(0xFFF5C542);
 
 void _syncRideHistoryPalette(BuildContext context) {
   ThemeService ts;
@@ -145,13 +145,13 @@ class _RideHistoryScreenState extends State<RideHistoryScreen> {
   // cache and always hit Firestore, regardless of TTL freshness.
   Future<void> _loadRideHistory({bool forceRefresh = false}) async {
     if (!forceRefresh) {
-      final cached =
-          await HiveCache.get<List<dynamic>>(HiveCache.kRideHistory);
+      final cached = await HiveCache.get<List<dynamic>>(HiveCache.kRideHistory);
       if (cached != null) {
         if (mounted) {
           setState(() {
             _rides = cached
-                .map((e) => _decodeCachedRide(Map<String, dynamic>.from(e as Map)))
+                .map((e) =>
+                    _decodeCachedRide(Map<String, dynamic>.from(e as Map)))
                 .toList();
             _loading = false;
             _error = null;
@@ -166,8 +166,10 @@ class _RideHistoryScreenState extends State<RideHistoryScreen> {
     }
 
     try {
-      final snap = await _rideHistoryQuery.get();
-      DbUsageTracker.instance.recordRead(snap.docs.length, 'ride_history', 'fetch_rides');
+      final snap = await _rideHistoryQuery.trackedGet(
+        screen: 'ride_history',
+        action: 'fetch_rides',
+      );
       // Client-side sort (see the query-construction comment above for
       // why orderBy was removed) + truncate to the 20 most recent.
       final rides = snap.docs.map((d) => d.data()).toList()
@@ -262,8 +264,7 @@ class _RideHistoryScreenState extends State<RideHistoryScreen> {
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(color: kBorder),
               ),
-              child:
-                  Icon(Icons.arrow_back_ios_new, size: 14, color: kMuted),
+              child: Icon(Icons.arrow_back_ios_new, size: 14, color: kMuted),
             ),
           ),
           const SizedBox(width: 12),

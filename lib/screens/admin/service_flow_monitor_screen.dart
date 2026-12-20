@@ -38,18 +38,13 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/admin_deletion_service.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/admin/admin_selection_mixin.dart';
 import '../../widgets/admin/cached_analytics_view.dart';
 
-const Color _bg = Color(0xFF0A0A12);
-const Color _card = Color(0xFF141420);
-const Color _border = Color(0xFF262636);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _green = Color(0xFF00C853);
 const Color _amber = Color(0xFFFFBB00);
 const Color _red = Color(0xFFFF5252);
-const Color _pink = Color(0xFFFF4FA3);
 
 /// How long a request may sit unassigned before we call the dispatch a
 /// failure. The broadcast window is 90s (kServiceRequestPingExpirySeconds
@@ -342,15 +337,15 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.background,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text(
           'Service Flow Monitor',
           style: GoogleFonts.outfit(
-            color: _text,
+            color: context.colors.appBarForeground,
             fontWeight: FontWeight.w800,
             fontSize: 18, // FIX (UI standardization, Aug 11 2026): app-bar titles are 18sp app-wide
           ),
@@ -364,7 +359,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
         fetch: _fetch,
         emptyMessage:
             'No data loaded for $_windowLabel yet. Tap Fetch to load.',
-        extraActions: [_buildDateControls()],
+        extraActions: [_buildDateControls(context)],
         externalData: _dataNotifier,
         builder: (context, data) {
           _rawData = data;
@@ -380,13 +375,13 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
                   onFilterChanged: () => setState(() {}),
                 ),
               ),
-              _buildHealthBanner(rows),
+              _buildHealthBanner(context, rows),
               const SizedBox(height: 14),
-              _buildCategoryChart(data),
+              _buildCategoryChart(context, data),
               const SizedBox(height: 14),
-              _buildStatusBreakdown(rows),
+              _buildStatusBreakdown(context, rows),
               const SizedBox(height: 14),
-              _buildRequestList(rows),
+              _buildRequestList(context, rows),
             ],
           );
         },
@@ -399,7 +394,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
   }
 
   // ── Date + category controls ───────────────────────────────────
-  Widget _buildDateControls() {
+  Widget _buildDateControls(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -408,23 +403,23 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              _modeChip(MonitorDateMode.today, 'Today'),
-              _modeChip(MonitorDateMode.thisMonth, 'This month'),
-              _modeChip(MonitorDateMode.specificDate, 'Pick date'),
-              _modeChip(MonitorDateMode.customRange, 'Custom range'),
+              _modeChip(context, MonitorDateMode.today, 'Today'),
+              _modeChip(context, MonitorDateMode.thisMonth, 'This month'),
+              _modeChip(context, MonitorDateMode.specificDate, 'Pick date'),
+              _modeChip(context, MonitorDateMode.customRange, 'Custom range'),
             ],
           ),
         ),
         const SizedBox(height: 8),
         Text(
           'Showing: $_windowLabel  •  tap Fetch after changing this',
-          style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),
+          style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11.5),
         ),
       ],
     );
   }
 
-  Widget _modeChip(MonitorDateMode mode, String label) {
+  Widget _modeChip(BuildContext context, MonitorDateMode mode, String label) {
     final selected = _mode == mode;
     return Padding(
       padding: const EdgeInsets.only(right: 7),
@@ -434,16 +429,16 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: selected ? _pink : _card,
+            color: selected ? context.colors.accent : context.colors.surface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? _pink : _muted.withValues(alpha: 0.3),
+              color: selected ? context.colors.accent : context.colors.border,
             ),
           ),
           child: Text(
             label,
             style: GoogleFonts.outfit(
-              color: selected ? Colors.white : _muted,
+              color: selected ? Colors.white : context.colors.mutedText,
               fontWeight: FontWeight.w700,
               fontSize: 12.5,
             ),
@@ -487,7 +482,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
   }
 
   // ── Delivery health ────────────────────────────────────────────
-  Widget _buildHealthBanner(List<Map<String, dynamic>> rows) {
+  Widget _buildHealthBanner(BuildContext context, List<Map<String, dynamic>> rows) {
     final total = rows.length;
     final reached = rows.where(_reachedHero).length;
     final failed = rows.where(_dispatchFailed).length;
@@ -496,12 +491,12 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           // The border itself is the alarm: red the moment any request
           // in this window never reached a hero.
-          color: failed > 0 ? _red : _border,
+          color: failed > 0 ? _red : context.colors.border,
           width: failed > 0 ? 1.6 : 1,
         ),
       ),
@@ -511,7 +506,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
           Text(
             'DELIVERY HEALTH',
             style: GoogleFonts.outfit(
-              color: _muted,
+              color: context.colors.mutedText,
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.1,
@@ -520,10 +515,10 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
           const SizedBox(height: 12),
           Row(
             children: [
-              _healthStat('Total', total, _text),
-              _healthStat('Reached hero', reached, _green),
-              _healthStat('Waiting', pending < 0 ? 0 : pending, _amber),
-              _healthStat('Never dispatched', failed, _red),
+              _healthStat(context, 'Total', total, context.colors.text),
+              _healthStat(context, 'Reached hero', reached, _green),
+              _healthStat(context, 'Waiting', pending < 0 ? 0 : pending, _amber),
+              _healthStat(context, 'Never dispatched', failed, _red),
             ],
           ),
           if (failed > 0) ...[
@@ -545,7 +540,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
     );
   }
 
-  Widget _healthStat(String label, int value, Color color) {
+  Widget _healthStat(BuildContext context, String label, int value, Color color) {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -560,7 +555,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
           ),
           Text(
             label,
-            style: GoogleFonts.outfit(color: _muted, fontSize: 10.5),
+            style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 10.5),
           ),
         ],
       ),
@@ -568,7 +563,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
   }
 
   // ── Category counts (visual) ───────────────────────────────────
-  Widget _buildCategoryChart(List<dynamic> raw) {
+  Widget _buildCategoryChart(BuildContext context, List<dynamic> raw) {
     // Deliberately the UNFILTERED set: the chart is how you pick a
     // category, so it must keep showing every category even while one
     // of them is selected.
@@ -585,9 +580,9 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -597,7 +592,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
               Text(
                 'BY CATEGORY',
                 style: GoogleFonts.outfit(
-                  color: _muted,
+                  color: context.colors.mutedText,
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.1,
@@ -609,7 +604,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
                   onTap: () => setState(() => _categoryFilter = null),
                   child: Text(
                     'Clear filter',
-                    style: GoogleFonts.outfit(color: _pink, fontSize: 11.5),
+                    style: GoogleFonts.outfit(color: context.colors.accent, fontSize: 11.5),
                   ),
                 ),
             ],
@@ -618,17 +613,17 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
           if (entries.isEmpty)
             Text(
               'Nothing in this window.',
-              style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+              style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12),
             ),
           // Tapping a bar filters the list below — client-side only, so
           // it never costs a read.
-          for (final e in entries) _categoryBar(e.key, e.value, max),
+          for (final e in entries) _categoryBar(context, e.key, e.value, max),
         ],
       ),
     );
   }
 
-  Widget _categoryBar(String category, int value, int max) {
+  Widget _categoryBar(BuildContext context, String category, int value, int max) {
     final selected = _categoryFilter == category;
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
@@ -645,7 +640,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
                   child: Text(
                     _prettyCategory(category),
                     style: GoogleFonts.outfit(
-                      color: selected ? _pink : _text,
+                      color: selected ? context.colors.accent : context.colors.text,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -654,7 +649,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
                 Text(
                   '$value',
                   style: GoogleFonts.outfit(
-                    color: _muted,
+                    color: context.colors.mutedText,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -667,9 +662,9 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
               child: LinearProgressIndicator(
                 value: max == 0 ? 0 : value / max,
                 minHeight: 6,
-                backgroundColor: _bg,
+                backgroundColor: context.colors.border,
                 valueColor: AlwaysStoppedAnimation<Color>(
-                  selected ? _pink : _green,
+                  selected ? context.colors.accent : _green,
                 ),
               ),
             ),
@@ -713,7 +708,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
   }
 
   // ── Status breakdown ───────────────────────────────────────────
-  Widget _buildStatusBreakdown(List<Map<String, dynamic>> rows) {
+  Widget _buildStatusBreakdown(BuildContext context, List<Map<String, dynamic>> rows) {
     final counts = <String, int>{};
     for (final r in rows) {
       final key = ((r['status'] as String?) ?? 'unknown').toLowerCase();
@@ -725,9 +720,9 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -735,7 +730,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
           Text(
             'BY STATUS',
             style: GoogleFonts.outfit(
-              color: _muted,
+              color: context.colors.mutedText,
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.1,
@@ -749,23 +744,23 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
               if (entries.isEmpty)
                 Text(
                   'Nothing in this window.',
-                  style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                  style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12),
                 ),
               for (final e in entries)
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                   decoration: BoxDecoration(
-                    color: _statusColor(e.key).withValues(alpha: 0.14),
+                    color: _statusColor(context, e.key).withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(9),
                     border: Border.all(
-                      color: _statusColor(e.key).withValues(alpha: 0.5),
+                      color: _statusColor(context, e.key).withValues(alpha: 0.5),
                     ),
                   ),
                   child: Text(
                     '${e.key}  ${e.value}',
                     style: GoogleFonts.outfit(
-                      color: _statusColor(e.key),
+                      color: _statusColor(context, e.key),
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -778,7 +773,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
     );
   }
 
-  static Color _statusColor(String status) {
+  Color _statusColor(BuildContext context, String status) {
     switch (status) {
       case 'completed':
         return _green;
@@ -792,18 +787,18 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
       case 'searching':
         return _amber;
       default:
-        return _muted;
+        return context.colors.mutedText;
     }
   }
 
   // ── Request list ───────────────────────────────────────────────
-  Widget _buildRequestList(List<Map<String, dynamic>> rows) {
+  Widget _buildRequestList(BuildContext context, List<Map<String, dynamic>> rows) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -811,7 +806,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
           Text(
             'REQUESTS (${rows.length})',
             style: GoogleFonts.outfit(
-              color: _muted,
+              color: context.colors.mutedText,
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.1,
@@ -821,15 +816,15 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
           if (rows.isEmpty)
             Text(
               'Nothing in this window.',
-              style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+              style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12),
             ),
-          for (final r in rows) _requestRow(r),
+          for (final r in rows) _requestRow(context, r),
         ],
       ),
     );
   }
 
-  Widget _requestRow(Map<String, dynamic> r) {
+  Widget _requestRow(BuildContext context, Map<String, dynamic> r) {
     final failed = _dispatchFailed(r);
     final reached = _reachedHero(r);
     final ms = r['createdAtMs'] as int?;
@@ -846,10 +841,10 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
       margin: const EdgeInsets.only(bottom: 9),
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: _bg,
+        color: context.colors.background,
         borderRadius: BorderRadius.circular(11),
         border: Border.all(
-          color: failed ? _red.withValues(alpha: 0.6) : _border,
+          color: failed ? _red.withValues(alpha: 0.6) : context.colors.border,
         ),
       ),
       child: Column(
@@ -865,7 +860,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
                 child: Text(
                   _prettyCategory((r['category'] as String?) ?? ''),
                   style: GoogleFonts.outfit(
-                    color: _text,
+                    color: context.colors.text,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
@@ -873,7 +868,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
               ),
               Text(
                 time,
-                style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+                style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 11),
               ),
               IconButton(
                 icon: const Icon(Icons.delete_outline_rounded,
@@ -891,7 +886,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
             style: GoogleFonts.outfit(
               // A missing number is itself a problem worth seeing —
               // nobody can follow this order up.
-              color: phone.isEmpty ? _red : _muted,
+              color: phone.isEmpty ? _red : context.colors.mutedText,
               fontSize: 11.5,
             ),
           ),
@@ -900,7 +895,7 @@ class _ServiceFlowMonitorScreenState extends State<ServiceFlowMonitorScreen>
             children: [
               _pill(
                 (r['status'] as String?) ?? '',
-                _statusColor(((r['status'] as String?) ?? '').toLowerCase()),
+                _statusColor(context, ((r['status'] as String?) ?? '').toLowerCase()),
               ),
               const SizedBox(width: 7),
               if (failed)

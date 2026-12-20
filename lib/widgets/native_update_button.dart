@@ -50,7 +50,8 @@ class NativeUpdateButton extends StatefulWidget {
   final Color color;
 
   const NativeUpdateButton({
-    required this.appVariant, super.key,
+    required this.appVariant,
+    super.key,
     this.color = const Color(0xFFFFBB00),
   });
 
@@ -86,6 +87,27 @@ class _NativeUpdateButtonState extends State<NativeUpdateButton> {
 
   Future<void> _install() async {
     if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Update MyAllin1 Admin?'),
+        content: const Text(
+          'The latest build will be downloaded and installed after this app '
+          'closes. Saved chats, tasks, settings, and device data will remain.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() {
       _busy = true;
       _progress = 0;
@@ -166,8 +188,11 @@ class _NativeUpdateButtonState extends State<NativeUpdateButton> {
                   ),
                 )
               else
-                Icon(Icons.system_update_rounded,
-                    size: 15, color: widget.color,),
+                Icon(
+                  Icons.system_update_rounded,
+                  size: 15,
+                  color: widget.color,
+                ),
               const SizedBox(width: 5),
               Text(
                 _busy

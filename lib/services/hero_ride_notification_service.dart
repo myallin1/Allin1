@@ -91,7 +91,8 @@ class HeroRideNotificationService {
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await androidPlugin?.createNotificationChannel(channel);
-    await androidPlugin?.requestNotificationsPermission();
+    // Runtime notification consent is explained and requested by the app
+    // permission gate, not during notification-service initialization.
     await androidPlugin?.requestFullScreenIntentPermission();
     _initialized = true;
 

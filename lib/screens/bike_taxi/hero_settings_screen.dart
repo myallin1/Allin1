@@ -7,14 +7,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
- import '../../services/localization_service.dart';
- import '../../services/map_service.dart';
- import '../../services/theme_service.dart';
- import '../ai_settings_screen.dart';
- import 'hero_payment_qr_screen.dart';
+import '../../services/localization_service.dart';
+import '../../services/map_service.dart';
+import '../../services/theme_service.dart';
+import '../ai_settings_screen.dart';
+import 'hero_payment_qr_screen.dart';
 
 class HeroSettingsScreen extends StatefulWidget {
   const HeroSettingsScreen({super.key});
@@ -40,7 +41,8 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
   // changed displayed text, so picking a language here used to be a
   // dead-end button.
 
-  static const List<Map<String, String>> _mapProviderOptions = <Map<String, String>>[
+  static const List<Map<String, String>> _mapProviderOptions =
+      <Map<String, String>>[
     {'code': 'ola', 'name': 'Ola Maps'},
     {'code': 'osm', 'name': 'OpenStreetMap (OSM)'},
   ];
@@ -55,7 +57,8 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
       setState(() {
-        _notificationsEnabled = prefs.getBool('hero_notifications_enabled') ?? true;
+        _notificationsEnabled =
+            prefs.getBool('hero_notifications_enabled') ?? true;
         _rideAlertsEnabled = prefs.getBool('hero_ride_alerts_enabled') ?? true;
         _selectedMapProvider = _getMapProviderNameFromCode(
           prefs.getString('hero_map_provider') ?? 'ola',
@@ -100,8 +103,6 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
     return match['code']!;
   }
 
-
-
   Future<void> _switchMapProvider(String providerName) async {
     final code = _getMapProviderCodeFromName(providerName);
     await _saveStringSetting('hero_map_provider', code);
@@ -116,7 +117,8 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
           // Switch to OSM by designating fallback path
           // MapService auto-falls back when Ola fails; we can trigger by clearing API key check
           // For now, persist the preference; MapService respects it on next init
-          debugPrint('[HeroSettings] Map provider set to OSM (will apply on restart)');
+          debugPrint(
+              '[HeroSettings] Map provider set to OSM (will apply on restart)');
         } else {
           debugPrint('[HeroSettings] Map provider set to Ola Maps');
         }
@@ -132,7 +134,8 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Map provider set to $providerName. Restart app to apply.'),
+          content:
+              Text('Map provider set to $providerName. Restart app to apply.'),
           backgroundColor: _pink,
           behavior: SnackBarBehavior.floating,
         ),
@@ -167,6 +170,10 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
             _buildSectionHeader('Notifications'),
             const SizedBox(height: 12),
             _buildNotificationSettings(),
+            const SizedBox(height: 28),
+            _buildSectionHeader('Privacy & Permissions'),
+            const SizedBox(height: 12),
+            _buildPermissionLedger(),
             const SizedBox(height: 28),
             _buildSectionHeader('Map Provider'),
             const SizedBox(height: 12),
@@ -242,10 +249,10 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
             title: 'All Notifications',
             subtitle: 'Enable all push notifications',
             value: _notificationsEnabled,
-             onChanged: (val) {
-               setState(() => _notificationsEnabled = val);
-               _saveSetting('hero_notifications_enabled', val);
-             },
+            onChanged: (val) {
+              setState(() => _notificationsEnabled = val);
+              _saveSetting('hero_notifications_enabled', val);
+            },
           ),
           const Divider(height: 1, indent: 56, endIndent: 16),
           _buildSwitchTile(
@@ -259,6 +266,34 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPermissionLedger() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _pink.withValues(alpha: 0.2)),
+      ),
+      child: ListTile(
+        leading: const Icon(Icons.shield_outlined, color: _pink, size: 24),
+        title: Text(
+          'Permission & privacy controls',
+          style: GoogleFonts.outfit(
+            color: _text,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: Text(
+          'Location is used for nearby ride matching. Notifications and '
+          'microphone are feature-based; the app continues if denied.',
+          style: GoogleFonts.outfit(color: _muted, fontSize: 11),
+        ),
+        trailing: const Icon(Icons.open_in_new_rounded, color: _muted),
+        onTap: () => openAppSettings(),
       ),
     );
   }
@@ -285,8 +320,11 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
             color: _pink.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Icon(Icons.record_voice_over_rounded,
-              color: _pink, size: 22,),
+          child: const Icon(
+            Icons.record_voice_over_rounded,
+            color: _pink,
+            size: 22,
+          ),
         ),
         title: Text(
           'Voice & Tone',
@@ -421,7 +459,8 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
         children: [
           _buildProviderTile('Ola Maps', 'Default, high-detail Indian maps'),
           const Divider(height: 1, indent: 56, endIndent: 16),
-          _buildProviderTile('OpenStreetMap', 'Community maps, offline-friendly'),
+          _buildProviderTile(
+              'OpenStreetMap', 'Community maps, offline-friendly'),
         ],
       ),
     );
@@ -432,15 +471,17 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
     return RadioListTile<String>(
       value: providerName,
       groupValue: _selectedMapProvider,
-       onChanged: (val) {
-         if (val != null) {
-           _switchMapProvider(val);
-         }
-       },
+      onChanged: (val) {
+        if (val != null) {
+          _switchMapProvider(val);
+        }
+      },
       title: Row(
         children: [
           Icon(
-            providerName.contains('Ola') ? Icons.map_rounded : Icons.public_rounded,
+            providerName.contains('Ola')
+                ? Icons.map_rounded
+                : Icons.public_rounded,
             color: isSelected ? _pink : _muted,
             size: 20,
           ),
@@ -502,7 +543,8 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
     );
   }
 
-  Widget _buildLanguageTile(String code, String displayName, String currentCode) {
+  Widget _buildLanguageTile(
+      String code, String displayName, String currentCode) {
     final isSelected = currentCode == code;
     return RadioListTile<String>(
       value: code,
@@ -527,14 +569,6 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
     );
   }
 
-  static const List<Map<String, String>> _themeOptions = <Map<String, String>>[
-    {'key': 'pink_white', 'label': 'Pink & White'},
-    {'key': 'dark_purple', 'label': 'Dark Purple'},
-    {'key': 'system_dark', 'label': 'System Dark'},
-    {'key': 'system_light', 'label': 'System Light'},
-    {'key': 'multicolor', 'label': 'Multicolor'},
-  ];
-
   Widget _buildThemeSettings() {
     // Reactive: rebuilds automatically when the theme changes.
     final currentKey = context.watch<ThemeService>().themeKey;
@@ -553,9 +587,13 @@ class _HeroSettingsScreenState extends State<HeroSettingsScreen> {
       ),
       child: Column(
         children: [
-          for (var i = 0; i < _themeOptions.length; i++) ...[
+          for (var i = 0; i < ThemeService.themeOptions.length; i++) ...[
             if (i > 0) const Divider(height: 1, indent: 56, endIndent: 16),
-            _buildThemeTile(_themeOptions[i]['key']!, _themeOptions[i]['label']!, currentKey),
+            _buildThemeTile(
+              ThemeService.themeOptions[i]['key']!,
+              ThemeService.themeOptions[i]['label']!,
+              currentKey,
+            ),
           ],
         ],
       ),

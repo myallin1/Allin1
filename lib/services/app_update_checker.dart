@@ -25,6 +25,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'update_service.dart';
+import 'windows_update_platform.dart';
 
 class AppUpdateChecker {
   static final AppUpdateChecker _instance = AppUpdateChecker._internal();
@@ -37,6 +38,9 @@ class AppUpdateChecker {
   final Dio _dio = Dio();
   bool _isDownloading = false;
   bool get isDownloading => _isDownloading;
+
+  bool get _isWindowsDesktop =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   /// Best-effort, fail-silent check: compares the installed app's
   /// version against the latest GitHub release tag. Returns true only
@@ -78,6 +82,30 @@ class AppUpdateChecker {
     if (_isDownloading) return;
     _isDownloading = true;
     try {
+      if (_isWindowsDesktop) {
+        final dir = await getTemporaryDirectory();
+        final filePath = '${dir.path}\\allin1-admin-windows.zip';
+        await _dio.download(
+          UpdateService.windowsZipUrl,
+          filePath,
+          onReceiveProgress: (received, total) {
+            if (total > 0) onProgress?.call(received / total);
+          },
+          options: Options(
+            responseType: ResponseType.bytes,
+            followRedirects: true,
+            receiveTimeout: const Duration(minutes: 10),
+          ),
+        );
+        final staged = await stageAndRestartWindowsUpdate(
+          zipPath: filePath,
+          executableName: 'allin1_admin.exe',
+        );
+        if (!staged) {
+          throw StateError('Windows updater is unavailable on this platform.');
+        }
+        return;
+      }
       final apkUrl = UpdateService().fallbackApkUrl(appVariant);
       final dir = await getTemporaryDirectory();
       final filePath = '${dir.path}/${appVariant}_update.apk';

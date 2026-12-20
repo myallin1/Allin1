@@ -129,17 +129,19 @@ class CacheService {
     String category,
     List<Map<String, dynamic>> sellers,
   ) async {
+    await initCritical();
     await _cacheData(_sellersBox, category, sellers, _sellersTTL);
   }
 
   List<Map<String, dynamic>>? getSellers(String category) {
+    if (!_criticalReady) return null;
     final data = _getCachedData(_sellersBox, category);
     if (data == null) return null;
-    return List<dynamic>.from(data as Iterable? ?? [])
-        .cast<Map<String, dynamic>>();
+    return _mapList(data);
   }
 
   Future<void> clearSellersCache(String category) async {
+    await initCritical();
     await _clearCache(_sellersBox, category);
   }
 
@@ -148,32 +150,37 @@ class CacheService {
     String sellerId,
     List<Map<String, dynamic>> products,
   ) async {
+    await initCritical();
     await _cacheData(_productsBox, sellerId, products, _productsTTL);
   }
 
   List<Map<String, dynamic>>? getProducts(String sellerId) {
+    if (!_criticalReady) return null;
     final data = _getCachedData(_productsBox, sellerId);
     if (data == null) return null;
-    return List<dynamic>.from(data as Iterable? ?? [])
-        .cast<Map<String, dynamic>>();
+    return _mapList(data);
   }
 
   Future<void> clearProductsCache(String sellerId) async {
+    await initCritical();
     await _clearCache(_productsBox, sellerId);
   }
 
   // ── Platform Settings Cache ─────────────────────────────────
   Future<void> cacheSettings(Map<String, dynamic> settings) async {
+    await initCritical();
     await _cacheData(_settingsBox, 'platform_settings', settings, _settingsTTL);
   }
 
   Map<String, dynamic>? getSettings() {
+    if (!_criticalReady) return null;
     final data = _getCachedData(_settingsBox, 'platform_settings');
     if (data == null) return null;
     return Map<String, dynamic>.from(data as Map? ?? {});
   }
 
   Future<void> clearSettingsCache() async {
+    await initCritical();
     await _clearCache(_settingsBox, 'platform_settings');
   }
 
@@ -192,8 +199,18 @@ class CacheService {
     if (!_deferredReady) return null;
     final data = _getCachedData(_adsBox, 'local_ads');
     if (data == null) return null;
-    return List<dynamic>.from(data as Iterable? ?? [])
-        .cast<Map<String, dynamic>>();
+    return _mapList(data);
+  }
+
+  /// Hive may restore nested maps as Map<dynamic, dynamic> depending on the
+  /// adapter/platform. Normalize them at the cache boundary so an old cache
+  /// cannot crash a screen during an offline read.
+  List<Map<String, dynamic>> _mapList(dynamic data) {
+    if (data is! Iterable) return <Map<String, dynamic>>[];
+    return data
+        .whereType<Map>()
+        .map((entry) => Map<String, dynamic>.from(entry))
+        .toList(growable: false);
   }
 
   Future<void> clearAdsCache() async {

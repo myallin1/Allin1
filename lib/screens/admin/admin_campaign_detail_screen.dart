@@ -26,13 +26,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../services/affiliate_service.dart';
+import '../../services/theme_context_extensions.dart';
 
-const Color _bg = Color(0xFF0E0B10);
-const Color _surface = Color(0xFF1A151D);
-const Color _card = Color(0xFF241D28);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _text = Color(0xFFF3EAF5);
-const Color _muted = Color(0xFF9C8CA6);
 const Color _green = Color(0xFF00C853);
 const Color _amber = Color(0xFFFFB300);
 
@@ -46,6 +41,13 @@ class AdminCampaignDetailScreen extends StatefulWidget {
 }
 
 class _AdminCampaignDetailScreenState extends State<AdminCampaignDetailScreen> {
+  Color get _bg => context.colors.background;
+  Color get _surface => context.colors.surface;
+  Color get _card => context.colors.elevatedSurface;
+  Color get _pink => context.colors.accent;
+  Color get _text => context.colors.text;
+  Color get _muted => context.colors.mutedText;
+
   Map<String, dynamic>? _campaign;
   List<Map<String, dynamic>> _scans = [];
   int _signups = 0;
@@ -132,8 +134,6 @@ class _AdminCampaignDetailScreenState extends State<AdminCampaignDetailScreen> {
       ? '${t.day}-${t.hour}'
       : '${t.year}-${t.month}-${t.day}';
 
-  String _label(DateTime t) =>
-      _byHour ? '${t.hour}' : '${t.day}/${t.month}';
 
   Future<void> _editDestination() async {
     final ctrl = TextEditingController(
@@ -247,7 +247,7 @@ class _AdminCampaignDetailScreenState extends State<AdminCampaignDetailScreen> {
       appBar: AppBar(
         backgroundColor: _bg,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text(
           (_campaign?['label'] ?? widget.code).toString(),
           style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800),
@@ -255,13 +255,13 @@ class _AdminCampaignDetailScreenState extends State<AdminCampaignDetailScreen> {
         actions: [
           IconButton(
             tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_rounded, color: _pink),
+            icon: Icon(Icons.refresh_rounded, color: _pink),
             onPressed: _loading ? null : _load,
           ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: _pink))
+          ? Center(child: CircularProgressIndicator(color: _pink))
           : RefreshIndicator(
               color: _pink,
               backgroundColor: _surface,
@@ -354,7 +354,7 @@ class _AdminCampaignDetailScreenState extends State<AdminCampaignDetailScreen> {
               ),
               IconButton(
                 tooltip: 'Copy',
-                icon: const Icon(Icons.copy_rounded, color: _muted, size: 16),
+                icon: Icon(Icons.copy_rounded, color: _muted, size: 16),
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: shortUrl));
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -364,7 +364,7 @@ class _AdminCampaignDetailScreenState extends State<AdminCampaignDetailScreen> {
               ),
               IconButton(
                 tooltip: 'View QR Code',
-                icon: const Icon(Icons.qr_code_2_rounded, color: _pink, size: 18),
+                icon: Icon(Icons.qr_code_2_rounded, color: _pink, size: 18),
                 onPressed: () => _showQrImage(shortUrl),
               ),
             ],
@@ -555,7 +555,7 @@ class _AdminCampaignDetailScreenState extends State<AdminCampaignDetailScreen> {
                         value: pct,
                         minHeight: 8,
                         backgroundColor: Colors.white10,
-                        valueColor: const AlwaysStoppedAnimation(_pink),
+                        valueColor: AlwaysStoppedAnimation(_pink),
                       ),
                     ),
                   ),

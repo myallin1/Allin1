@@ -7,9 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../config/api_config.dart';
+import '../config/city_config.dart';
 import 'map_provider.dart';
 import 'ola_maps_provider.dart';
 import 'osm_provider.dart';
+import 'city_service.dart';
 
 enum MapProviderType { ola, osm }
 
@@ -51,14 +53,24 @@ class MapService extends ChangeNotifier {
     _searchCenterOverride = center;
   }
 
+  /// Uses the customer's selected city when live GPS has not supplied a
+  /// centre yet. This keeps location search aligned with the city picker
+  /// across cold starts and manual city switches.
+  Future<LatLng> _effectiveSearchCenter() async {
+    final explicit = _searchCenterOverride;
+    if (explicit != null) return explicit;
+    final city = await CityService.getCurrentCity();
+    final (lat, lng) = cityCenterCoordinates(city);
+    return LatLng(lat, lng);
+  }
+
   // Backed lazily for the same reason as the providers above: this field
   // initialiser used to run at singleton-construction time, constructing
   // an OlaMapsProvider — and therefore reading dotenv — before
   // ApiConfig.ensureEnvLoaded() had completed. Touching MapService() at
   // all was enough to snapshot an empty API key.
   MapProvider? _currentProviderInstance;
-  MapProvider get _currentProvider =>
-      _currentProviderInstance ??= _olaProvider;
+  MapProvider get _currentProvider => _currentProviderInstance ??= _olaProvider;
   set _currentProvider(MapProvider provider) =>
       _currentProviderInstance = provider;
 
@@ -157,11 +169,15 @@ class MapService extends ChangeNotifier {
       }
 
       debugPrint('[MapService] Ola availability result=$olaAvailable');
-      if (!olaAvailable || _olaProvider.apiKey.isEmpty || _olaProvider.apiKey.length < 16) {
-        final failureReason = (_olaProvider.apiKey.isEmpty || _olaProvider.apiKey.length < 16)
+      if (!olaAvailable ||
+          _olaProvider.apiKey.isEmpty ||
+          _olaProvider.apiKey.length < 16) {
+        final failureReason = (_olaProvider.apiKey.isEmpty ||
+                _olaProvider.apiKey.length < 16)
             ? 'Ola API key missing or invalid'
             : 'Ola Maps availability check failed (HTTP error or outdated endpoint)';
-        debugPrint('ℹ️ MapService Ola unavailable ($failureReason) — using OSM tiles/search instead.');
+        debugPrint(
+            'ℹ️ MapService Ola unavailable ($failureReason) — using OSM tiles/search instead.');
         if (kIsWeb) {
           debugPrint(
             'ℹ️ Web Diagnostic: Ola Maps verification failed. '
@@ -214,6 +230,9 @@ class MapService extends ChangeNotifier {
 
   Future<List<Map<String, dynamic>>> search(String query) async {
     await initialize();
+    final normalizedQuery = query.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (normalizedQuery.isEmpty) return [];
+    final searchCenter = await _effectiveSearchCenter();
 
     // ── Ola FIRST, Nominatim as the fallback ──────────────────────
     //
@@ -230,12 +249,11 @@ class MapService extends ChangeNotifier {
     // while the provider that actually had the answer sat unused.
     try {
       final ola = _olaProvider as OlaMapsProvider;
-      final results = await ola
-          .searchNear(query, center: _searchCenterOverride)
-          .timeout(
-        const Duration(seconds: 6),
-        onTimeout: () => <Map<String, dynamic>>[],
-      );
+      final results =
+          await ola.searchNear(normalizedQuery, center: searchCenter).timeout(
+                const Duration(seconds: 6),
+                onTimeout: () => <Map<String, dynamic>>[],
+              );
       if (results.isNotEmpty) {
         debugPrint('[MapService] Ola: ${results.length} results for "$query"');
         _currentProvider = _olaProvider;
@@ -252,7 +270,8 @@ class MapService extends ChangeNotifier {
     // Nominatim fallback — only when Ola returns nothing (no API key,
     // network failure, or a genuinely unknown place).
     try {
-      final osmResults = await searchNearErode(query);
+      final osmResults =
+          await searchNearErode(normalizedQuery, center: searchCenter);
       if (osmResults.isNotEmpty) {
         debugPrint(
           '[MapService] Nominatim fallback: ${osmResults.length} results for "$query"',
@@ -266,17 +285,23 @@ class MapService extends ChangeNotifier {
     return [];
   }
 
-  Future<List<Map<String, dynamic>>> searchNearErode(String query) async {
+  Future<List<Map<String, dynamic>>> searchNearErode(
+    String query, {
+    LatLng? center,
+  }) async {
     await initialize();
+    final normalizedQuery = query.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (normalizedQuery.isEmpty) return [];
+    final searchCenter = center ?? await _effectiveSearchCenter();
 
     try {
       final osm = _osmProvider as OSMProvider;
       return await osm
-          .searchNearErode(query, center: _searchCenterOverride)
+          .searchNearErode(normalizedQuery, center: searchCenter)
           .timeout(
-        const Duration(seconds: 6),
-        onTimeout: () => <Map<String, dynamic>>[],
-      );
+            const Duration(seconds: 6),
+            onTimeout: () => <Map<String, dynamic>>[],
+          );
     } catch (e) {
       debugPrint('🔎 Erode search error: $e');
       return [];
@@ -289,9 +314,9 @@ class MapService extends ChangeNotifier {
     try {
       final ola = _olaProvider as OlaMapsProvider;
       final result = await ola.reverseGeocode(point).timeout(
-        const Duration(seconds: 6),
-        onTimeout: () => null,
-      );
+            const Duration(seconds: 6),
+            onTimeout: () => null,
+          );
       if (result != null) {
         _currentProvider = _olaProvider;
         _selectedProvider = MapProviderType.ola;
@@ -307,9 +332,9 @@ class MapService extends ChangeNotifier {
     try {
       final osm = _osmProvider as OSMProvider;
       return await osm.reverseGeocode(point).timeout(
-        const Duration(seconds: 6),
-        onTimeout: () => null,
-      );
+            const Duration(seconds: 6),
+            onTimeout: () => null,
+          );
     } catch (e) {
       debugPrint('📍 Reverse geocode error: $e');
       return null;
@@ -321,9 +346,9 @@ class MapService extends ChangeNotifier {
 
     try {
       final route = await _olaProvider.getRoute(start, end).timeout(
-        const Duration(seconds: 8),
-        onTimeout: () => throw Exception('Route timeout'),
-      );
+            const Duration(seconds: 8),
+            onTimeout: () => throw Exception('Route timeout'),
+          );
       if (route != null && route.points.length > 2) {
         _currentProvider = _olaProvider;
         _selectedProvider = MapProviderType.ola;
@@ -344,9 +369,9 @@ class MapService extends ChangeNotifier {
     try {
       final osm = _osmProvider as OSMProvider;
       final route = await osm.getRoute(start, end).timeout(
-        const Duration(seconds: 10),
-        onTimeout: () => null,
-      );
+            const Duration(seconds: 10),
+            onTimeout: () => null,
+          );
       if (route != null) {
         _uiErrorMessage = null;
         notifyListeners();
@@ -368,15 +393,16 @@ class MapService extends ChangeNotifier {
   }
 
   double _haversineDistance(LatLng p1, LatLng p2) {
-     const double r = 6371000;
-     final double dLat = (p2.latitude - p1.latitude) * (math.pi / 180.0);
-     final double dLon = (p2.longitude - p1.longitude) * (math.pi / 180.0);
-     final double a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-         math.cos(p1.latitude * (math.pi / 180.0)) *
-         math.cos(p2.latitude * (math.pi / 180.0)) *
-         math.sin(dLon / 2) * math.sin(dLon / 2);
-     return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-   }
+    const double r = 6371000;
+    final double dLat = (p2.latitude - p1.latitude) * (math.pi / 180.0);
+    final double dLon = (p2.longitude - p1.longitude) * (math.pi / 180.0);
+    final double a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(p1.latitude * (math.pi / 180.0)) *
+            math.cos(p2.latitude * (math.pi / 180.0)) *
+            math.sin(dLon / 2) *
+            math.sin(dLon / 2);
+    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  }
 
   Future<bool> isAvailable() async {
     await initialize();
@@ -391,7 +417,6 @@ class MapService extends ChangeNotifier {
         return 'OpenStreetMap';
     }
   }
-
 
   Map<String, dynamic> getDebugInfo() {
     return {

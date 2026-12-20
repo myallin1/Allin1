@@ -115,9 +115,8 @@ class ChittiNav {
     return MaterialPageRoute<T>(
       builder: builder,
       settings: RouteSettings(
-        arguments: (label == null || label.isEmpty)
-            ? null
-            : ChittiRouteLabel(label),
+        arguments:
+            (label == null || label.isEmpty) ? null : ChittiRouteLabel(label),
       ),
     );
   }
@@ -155,8 +154,16 @@ class ChittiOverlayLift {
 /// Food Genie, and blanking it there would make Chitti forget the page
 /// at the exact moment someone is most likely to ask about it.
 class ChittiScreenObserver extends NavigatorObserver {
+  /// The route currently visible at the top of the app navigator.
+  ///
+  /// A few system callbacks (notably Telecom's incoming-call callback) arrive
+  /// without a BuildContext. Keeping this small, read-only view of the stack
+  /// lets those callbacks avoid pushing the same full-screen flow twice.
+  static Route<dynamic>? currentRoute;
+
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    currentRoute = route;
     _apply(route);
     // FIX (Aug 28 2026 re-audit). Overlay entries stack in insertion
     // order, and the Chitti panel is inserted once, early — so every
@@ -187,6 +194,7 @@ class ChittiScreenObserver extends NavigatorObserver {
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    currentRoute = previousRoute;
     // The customer is going BACK to previousRoute, so that is where
     // they now are.
     _apply(previousRoute);
@@ -194,11 +202,13 @@ class ChittiScreenObserver extends NavigatorObserver {
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    currentRoute = newRoute;
     _apply(newRoute);
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    currentRoute = previousRoute;
     _apply(previousRoute);
   }
 

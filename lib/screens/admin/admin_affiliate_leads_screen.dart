@@ -40,12 +40,6 @@ import '../../services/affiliate_service.dart';
 import '../../services/csv_export_stub.dart'
     if (dart.library.html) '../../services/csv_export_web.dart';
 
-const Color _bg = Color(0xFF0E0B10);
-const Color _surface = Color(0xFF1A151D);
-const Color _card = Color(0xFF241D28);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _text = Color(0xFFF3EAF5);
-const Color _muted = Color(0xFF9C8CA6);
 const Color _green = Color(0xFF00C853);
 const Color _amber = Color(0xFFFFB300);
 
@@ -123,6 +117,13 @@ class AdminAffiliateLeadsScreen extends StatefulWidget {
 
 class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
   static const String _kCacheKey = 'admin_affiliate_leads_cache_v1';
+
+  Color get _background => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _card => Theme.of(context).cardColor;
+  Color get _accent => Theme.of(context).colorScheme.secondary;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
 
   List<_Lead> _leads = [];
   Map<String, Map<String, dynamic>> _codes = {}; // code -> {scans, signups, label, type}
@@ -324,11 +325,11 @@ class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
   Widget build(BuildContext context) {
     final rows = _filtered;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: _background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: _background,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: _text),
         title: Text(
           'QR Leads & Analytics',
           style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800),
@@ -337,23 +338,23 @@ class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
           IconButton(
             tooltip: 'Fetch only new rows',
             icon: _loading
-                ? const SizedBox(
+                 ? SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: _pink),
+                     child: CircularProgressIndicator(strokeWidth: 2, color: _accent),
                   )
-                : const Icon(Icons.sync_rounded, color: _pink),
+                 : Icon(Icons.sync_rounded, color: _accent),
             onPressed: _loading ? null : _syncIncremental,
           ),
           IconButton(
             tooltip: 'Export CSV (Excel / Sheets)',
-            icon: const Icon(Icons.download_rounded, color: _pink),
+             icon: Icon(Icons.download_rounded, color: _accent),
             onPressed: rows.isEmpty ? null : _exportCsv,
           ),
         ],
       ),
       body: RefreshIndicator(
-        color: _pink,
+         color: _accent,
         backgroundColor: _surface,
         onRefresh: _syncIncremental,
         child: ListView(
@@ -418,7 +419,7 @@ class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
       decoration: BoxDecoration(
         color: _surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _pink.withValues(alpha: 0.25)),
+        border: Border.all(color: _accent.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,7 +468,7 @@ class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
           ),
           child: Column(
             children: [
-              Icon(icon, color: _pink, size: 18),
+              Icon(icon, color: _accent, size: 18),
               const SizedBox(height: 6),
               FittedBox(
                 child: Text(
@@ -503,7 +504,7 @@ class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
       decoration: BoxDecoration(
         color: _surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _pink.withValues(alpha: 0.18)),
+        border: Border.all(color: _accent.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -535,13 +536,13 @@ class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 8, vertical: 4,),
                     decoration: BoxDecoration(
-                      color: _pink.withValues(alpha: 0.15),
+                      color: _accent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       e.key,
                       style: GoogleFonts.robotoMono(
-                          color: _pink, fontSize: 11, fontWeight: FontWeight.w700,),
+                          color: _accent, fontSize: 11, fontWeight: FontWeight.w700,),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -594,7 +595,7 @@ class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
       decoration: BoxDecoration(
         color: _surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _pink.withValues(alpha: 0.18)),
+        border: Border.all(color: _accent.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -604,7 +605,7 @@ class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
             decoration: InputDecoration(
               hintText: 'Search name, phone, email, city, code…',
               hintStyle: GoogleFonts.outfit(color: _muted, fontSize: 13),
-              prefixIcon: const Icon(Icons.search_rounded, color: _muted, size: 18),
+              prefixIcon: Icon(Icons.search_rounded, color: _muted, size: 18),
               filled: true,
               fillColor: _card,
               contentPadding: const EdgeInsets.symmetric(vertical: 4),
@@ -670,7 +671,7 @@ class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 7,),
                     decoration: BoxDecoration(
-                      color: on ? _pink : _card,
+                      color: on ? _accent : _card,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -725,11 +726,11 @@ class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: _pink.withValues(alpha: 0.18),
+            backgroundColor: _accent.withValues(alpha: 0.18),
             child: Text(
               (l.name.isNotEmpty ? l.name[0] : '?').toUpperCase(),
               style: GoogleFonts.outfit(
-                  color: _pink, fontWeight: FontWeight.w800, fontSize: 14,),
+                  color: _accent, fontWeight: FontWeight.w800, fontSize: 14,),
             ),
           ),
           const SizedBox(width: 12),
@@ -757,7 +758,7 @@ class _AdminAffiliateLeadsScreenState extends State<AdminAffiliateLeadsScreen> {
                   spacing: 6,
                   runSpacing: 4,
                   children: [
-                    _tag(l.role, _pink),
+                    _tag(l.role, _accent),
                     if (l.refCode.isNotEmpty)
                       _tag(label.isEmpty ? l.refCode : '$label (${l.refCode})',
                           _green,),

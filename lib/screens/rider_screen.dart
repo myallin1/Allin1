@@ -3,30 +3,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const Color kBg = Color(0xFF08080F);
-const Color kSurface = Color(0xFF0D0D18);
-const Color kCard = Color(0xFF141420);
-const Color kCard2 = Color(0xFF1A1A28);
 const Color kPurple = Color(0xFF7B6FE0);
 const Color kOrange = Color(0xFFE07C6F);
 const Color kGreen = Color(0xFF3DBA6F);
 const Color kGold = Color(0xFFF5C542);
-const Color kText = Color(0xFFEEEEF5);
-const Color kMuted = Color(0xFF7777A0);
-const Color kBorder = Color(0x267B6FE0);
 
 class RiderScreen extends StatelessWidget {
   const RiderScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: kBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: kSurface,
+        backgroundColor: theme.colorScheme.surface,
         title: Text(
           'Rider Dashboard',
-          style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: kText),
+          style: GoogleFonts.outfit(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: theme.colorScheme.onSurface,
+          ),
         ),
       ),
       body: SingleChildScrollView(
@@ -51,12 +49,17 @@ class RiderScreen extends StatelessWidget {
 class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: kCard2,
+        color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: kBorder),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,7 +67,7 @@ class _Hero extends StatelessWidget {
           Text(
             'Rider command center',
             style: GoogleFonts.outfit(
-              color: kText,
+              color: text,
               fontSize: 24,
               fontWeight: FontWeight.w700,
             ),
@@ -73,7 +76,7 @@ class _Hero extends StatelessWidget {
           Text(
             'Receive ride and delivery requests instantly with navigation, '
             'tips, and faster payouts.',
-            style: GoogleFonts.outfit(color: kMuted, fontSize: 13),
+            style: GoogleFonts.outfit(color: muted, fontSize: 13),
           ),
           const SizedBox(height: 14),
           const Wrap(
@@ -123,14 +126,19 @@ class _Pill extends StatelessWidget {
 class _EarningsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.textTheme.bodyMedium?.color ??
+        text.withValues(alpha: 0.7);
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [kGreen.withValues(alpha: 0.25), kSurface],
+          colors: [kGreen.withValues(alpha: 0.25), theme.colorScheme.surface],
         ),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: kBorder),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Row(
         children: [
@@ -142,12 +150,12 @@ class _EarningsCard extends StatelessWidget {
               children: [
                 Text(
                   'Daily Earnings',
-                  style: GoogleFonts.outfit(color: kMuted, fontSize: 12),
+                  style: GoogleFonts.outfit(color: muted, fontSize: 12),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Track rides, tips, and bonuses',
-                  style: GoogleFonts.outfit(color: kText, fontSize: 13),
+                  style: GoogleFonts.outfit(color: text, fontSize: 13),
                 ),
               ],
             ),
@@ -168,6 +176,8 @@ class _EarningsCard extends StatelessWidget {
 class _FeatureList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
     final items = [
       'Instant ride and delivery requests',
       'In‑app navigation with live route tracking',
@@ -181,7 +191,7 @@ class _FeatureList extends StatelessWidget {
         Text(
           'Rider Features',
           style: GoogleFonts.outfit(
-            color: kText,
+            color: text,
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
@@ -192,9 +202,9 @@ class _FeatureList extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: kCard,
+              color: theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: kBorder),
+              border: Border.all(color: theme.dividerColor),
             ),
             child: Row(
               children: [
@@ -203,7 +213,7 @@ class _FeatureList extends StatelessWidget {
                 Expanded(
                   child: Text(
                     i,
-                    style: GoogleFonts.outfit(color: kText, fontSize: 12),
+                    style: GoogleFonts.outfit(color: text, fontSize: 12),
                   ),
                 ),
               ],
@@ -218,12 +228,14 @@ class _FeatureList extends StatelessWidget {
 class _CTA extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: kCard2,
+        color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: kBorder),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Row(
         children: [
@@ -232,14 +244,14 @@ class _CTA extends StatelessWidget {
           Expanded(
             child: Text(
               'Quick actions',
-              style: GoogleFonts.outfit(color: kText, fontSize: 13),
+              style: GoogleFonts.outfit(color: text, fontSize: 13),
             ),
           ),
           OutlinedButton(
             onPressed: () {},
             style: OutlinedButton.styleFrom(
-              foregroundColor: kText,
-              side: const BorderSide(color: kBorder),
+              foregroundColor: text,
+              side: BorderSide(color: theme.dividerColor),
             ),
             child: const Text('Go Online'),
           ),

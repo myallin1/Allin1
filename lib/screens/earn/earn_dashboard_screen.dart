@@ -13,6 +13,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/theme_context_extensions.dart';
 import 'rewards_hub_screen.dart';
 
 // ── Theme ─────────────────────────────────────────────────────
@@ -303,7 +304,7 @@ class _EarnDashboardScreenState extends State<EarnDashboardScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -328,9 +329,9 @@ class _EarnDashboardScreenState extends State<EarnDashboardScreen>
   // ── HEADER ───────────────────────────────────────────────────
   Widget _buildHeader() => Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: const BoxDecoration(
-          color: _surface,
-          border: Border(bottom: BorderSide(color: _border)),
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          border: Border(bottom: BorderSide(color: context.colors.border)),
         ),
         child: Row(
           children: [
@@ -340,9 +341,9 @@ class _EarnDashboardScreenState extends State<EarnDashboardScreen>
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: _card,
+                  color: context.colors.surface,
                   borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: _border),
+                  border: Border.all(color: context.colors.border),
                 ),
                 child: const Icon(
                   Icons.arrow_back_ios_new,
@@ -359,13 +360,13 @@ class _EarnDashboardScreenState extends State<EarnDashboardScreen>
                   'Earn Allin1',
                   style: GoogleFonts.outfit(
                     fontSize: 17,
-                    color: _text,
+                    color: context.colors.text,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
                   'NJ Coins — 1000 Coins = Rs.10',
-                  style: GoogleFonts.outfit(fontSize: 10, color: _muted),
+                  style: GoogleFonts.outfit(fontSize: 10, color: context.colors.mutedText),
                 ),
               ],
             ),
@@ -411,9 +412,9 @@ class _EarnDashboardScreenState extends State<EarnDashboardScreen>
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: _card,
+                  color: context.colors.surface,
                   borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: _border),
+                  border: Border.all(color: context.colors.border),
                 ),
                 child:
                     const Icon(Icons.refresh_rounded, size: 18, color: _muted),
@@ -426,7 +427,7 @@ class _EarnDashboardScreenState extends State<EarnDashboardScreen>
   // ── WALLET CARDS ─────────────────────────────────────────────
   Widget _buildWalletCards() => Container(
         padding: const EdgeInsets.all(16),
-        color: _surface,
+        color: context.colors.surface,
         child: Column(
           children: [
             Row(

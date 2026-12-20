@@ -34,11 +34,29 @@
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:typed_data';
-
 import 'package:web/web.dart' as web;
 
 const List<int> _dimensionSteps = [1920, 1600, 1280, 1080];
 const List<double> _qualitySteps = [0.88, 0.82, 0.75, 0.68, 0.60];
+
+bool? _supportsWebpEncode;
+
+/// Probes once whether the current browser canvas supports encoding to WebP.
+/// Safari silently falls back to PNG for unsupported types (HTML5 canvas spec),
+/// which is lossless and larger than JPEG. If unsupported, we use image/jpeg.
+bool _canEncodeWebp() {
+  if (_supportsWebpEncode != null) return _supportsWebpEncode!;
+  try {
+    final testCanvas = web.document.createElement('canvas') as web.HTMLCanvasElement
+      ..width = 1
+      ..height = 1;
+    final testUrl = testCanvas.toDataURL('image/webp', 0.5.toJS);
+    _supportsWebpEncode = testUrl.startsWith('data:image/webp');
+  } catch (_) {
+    _supportsWebpEncode = false;
+  }
+  return _supportsWebpEncode!;
+}
 
 Future<Uint8List> compressImage(
   Uint8List bytes, {
@@ -75,6 +93,7 @@ Future<Uint8List> compressImage(
     // before the (fast, but not instant) encode work below runs.
     await Future<void>.delayed(Duration.zero);
 
+    final mimeType = _canEncodeWebp() ? 'image/webp' : 'image/jpeg';
     Uint8List? best;
     for (final dimension in _dimensionSteps) {
       int w = naturalWidth;
@@ -96,7 +115,7 @@ Future<Uint8List> compressImage(
       ctx.drawImage(imgEl, 0, 0, w, h);
 
       for (final quality in _qualitySteps) {
-        final dataUrl = canvas.toDataURL('image/jpeg', quality.toJS);
+        final dataUrl = canvas.toDataURL(mimeType, quality.toJS);
         final out = _dataUrlToBytes(dataUrl);
         if (best == null || out.length < best.length) best = out;
         if (out.length <= targetBytes) return out;

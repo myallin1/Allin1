@@ -3,10 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const Color _coBg      = Color(0xFF0C0A14);
-const Color _coSurface = Color(0xFF15121F);
 const Color _coPink    = Color(0xFFFF4FA3);
-const Color _coBorder  = Color(0x33FF4FA3);
 const String _phone    = '919597879191';
 
 class HeroBuddyFormScreen extends StatefulWidget {
@@ -16,6 +13,10 @@ class HeroBuddyFormScreen extends StatefulWidget {
 }
 
 class _HeroBuddyFormScreenState extends State<HeroBuddyFormScreen> {
+  Color get _coBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _coSurface => Theme.of(context).colorScheme.surface;
+  Color get _coBorder => Theme.of(context).dividerColor;
+
   final List<TextEditingController> _taskControllers = [TextEditingController()];
   final TextEditingController _instructionCtrl = TextEditingController();
   bool _isSearching = false;
@@ -50,7 +51,7 @@ class _HeroBuddyFormScreenState extends State<HeroBuddyFormScreen> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         backgroundColor: _coSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: _coBorder)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: _coBorder)),
         title: Text('Heroes are Busy! ⏳', style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w800)),
         content: Text('All our local heroes are currently busy. Please try again or call our booking center directly for manual assignment.',
             style: GoogleFonts.outfit(color: Colors.white70, fontSize: 14),),
@@ -118,7 +119,7 @@ class _HeroBuddyFormScreenState extends State<HeroBuddyFormScreen> {
           _buildSectionTitle('Image Attachment'),
           Container(
             width: double.infinity, padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: _coSurface, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white12)),
+            decoration: BoxDecoration(color: _coSurface, borderRadius: BorderRadius.circular(16), border: Border.all(color: _coBorder)),
             child: Column(
               children: [
                 const Icon(Icons.cloud_upload_outlined, color: Colors.white54, size: 40),
@@ -155,7 +156,7 @@ class _HeroBuddyFormScreenState extends State<HeroBuddyFormScreen> {
 
   Widget _buildBottomBar() {
     return Container(
-      padding: const EdgeInsets.all(16), decoration: const BoxDecoration(color: _coSurface, border: Border(top: BorderSide(color: _coBorder))),
+      padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: _coSurface, border: Border(top: BorderSide(color: _coBorder))),
       child: SafeArea(
         child: Row(
           children: [

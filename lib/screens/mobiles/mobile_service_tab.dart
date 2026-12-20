@@ -25,7 +25,11 @@ import '../../services/theme_service.dart';
 import '../../widgets/auto_image_slider.dart';
 import '../../widgets/cached_cloud_image.dart';
 import 'mobile_hub_screen.dart';
+import 'mobile_diwali_banner.dart';
 import 'mobile_service_sheet.dart';
+import '../../models/signature_mobile_models.dart';
+import 'signature_mobiles_screen.dart';
+import 'device_diagnostics_screen.dart';
 
 /// Photo Realistic theme's per-issue photo — same CachedCloudImage
 /// disk-cache mechanism as dashboard_screen.dart's kSlotPhotoUrl. Covers
@@ -82,7 +86,7 @@ const List<_MobileIssue> _issues = [
     'Screen / Display',
     'Cracked, blank, touch not working',
     Icons.phonelink_setup_rounded,
-    Color(0xFFFF4FA3),
+    kMobPink,
     pinkSlot: 3,
   ),
   _MobileIssue(
@@ -90,7 +94,7 @@ const List<_MobileIssue> _issues = [
     'Battery',
     'Draining fast, not charging, swollen',
     Icons.battery_alert_rounded,
-    Color(0xFF00C853),
+    kMobGreen,
     pinkSlot: 1,
   ),
   _MobileIssue(
@@ -98,14 +102,14 @@ const List<_MobileIssue> _issues = [
     'Charging Port',
     'Loose, not charging, slow charge',
     Icons.power_rounded,
-    Color(0xFFFFBB00),
+    kMobGold,
   ),
   _MobileIssue(
     'water',
     'Water Damage',
     'Dropped in water, moisture damage',
     Icons.water_drop_rounded,
-    Color(0xFF1565C0),
+    kMobBlue,
     pinkSlot: 5,
   ),
   _MobileIssue(
@@ -113,7 +117,7 @@ const List<_MobileIssue> _issues = [
     'Software',
     'Hang, restart loop, update, format',
     Icons.settings_suggest_rounded,
-    Color(0xFF7B6FE0),
+    kMobBlue,
     pinkSlot: 2,
   ),
   _MobileIssue(
@@ -121,28 +125,28 @@ const List<_MobileIssue> _issues = [
     'Camera',
     'Blur, not opening, glass broken',
     Icons.photo_camera_rounded,
-    Color(0xFF00BFA5),
+    kMobGreen,
   ),
   _MobileIssue(
     'speaker',
     'Speaker / Mic',
     'No sound, call not audible',
     Icons.volume_up_rounded,
-    Color(0xFFFF6B35),
+    kMobGold,
   ),
   _MobileIssue(
     'unlock',
     'Unlocking',
     'Pattern, FRP, network unlock',
     Icons.lock_open_rounded,
-    Color(0xFFBE2A7A),
+    kMobPink,
   ),
   _MobileIssue(
     'other',
     'Other Issue',
     'Tell us what happened',
     Icons.help_outline_rounded,
-    Color(0xFF9999BB),
+    kMobMuted,
   ),
 ];
 
@@ -161,7 +165,41 @@ class MobileServiceTab extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
+              const MobileDiwaliBanner(
+                asset: 'assets/images/mobile_diwali/service.png',
+                title: 'Keep every connection bright',
+                subtitle: 'Diagnostics, repairs and genuine parts',
+              ),
               _buildPromise(),
+              const SizedBox(height: 12),
+              ListTile(
+                leading:
+                    const Icon(Icons.phonelink_setup_rounded, color: kMobPink),
+                title: const Text('Test this phone'),
+                subtitle: const Text('Screen, battery, sensors & connectivity'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DeviceDiagnosticsScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.memory_rounded, color: kMobPink),
+                title: const Text('Genuine Parts'),
+                subtitle: const Text('Displays, batteries & replacement parts'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SignatureMobilesScreen(
+                      initialCategory: SignatureCategory.sparePart,
+                      lockCategory: true,
+                    ),
+                  ),
+                ),
+              ),
               const SizedBox(height: 18),
               Text(
                 'What is the problem?',
@@ -201,9 +239,10 @@ class MobileServiceTab extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: kMobBg,
-                        borderRadius: BorderRadius.circular(14),
+                        color: kMobSurface,
+                        borderRadius: BorderRadius.circular(kMobRadius),
                         border: Border.all(color: kMobBorder),
+                        boxShadow: kMobCardShadow,
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -310,9 +349,10 @@ class MobileServiceTab extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: kMobPink.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(16),
+        color: kMobSurface,
+        borderRadius: BorderRadius.circular(kMobRadius),
         border: Border.all(color: kMobPink.withValues(alpha: 0.2)),
+        boxShadow: kMobCardShadow,
       ),
       child: Column(
         children: points.map((p) {

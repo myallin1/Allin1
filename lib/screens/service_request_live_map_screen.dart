@@ -26,10 +26,6 @@ import '../services/firestore_usage_tracking.dart';
 import '../widgets/allin1_map_widget.dart';
 
 const Color _kPink = Color(0xFFFF4FA3);
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
-const Color _kBorder = Color(0xFFEEEEF5);
 const Color _kGreen = Color(0xFF00C853);
 
 class ServiceRequestLiveMapScreen extends StatefulWidget {
@@ -86,19 +82,21 @@ class _ServiceRequestLiveMapScreenState
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _kBg,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: _kText, size: 20,),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: text, size: 20,),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text('Track Your Hero',
             style: GoogleFonts.outfit(
-                color: _kText, fontWeight: FontWeight.w800, fontSize: 18,),),
+                color: text, fontWeight: FontWeight.w800, fontSize: 18,),),
         centerTitle: true,
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -112,9 +110,9 @@ class _ServiceRequestLiveMapScreenState
                 child: CircularProgressIndicator(color: _kPink),);
           }
           if (!snapshot.hasData || !snapshot.data!.exists) {
-            return const Center(
+            return Center(
                 child: Text('Task not found.',
-                    style: TextStyle(color: _kMuted),),);
+                    style: TextStyle(color: muted),),);
           }
 
           final request = ServiceRequestModel.fromFirestore(
@@ -163,14 +161,14 @@ class _ServiceRequestLiveMapScreenState
           // never picked a suggestion/current-location) — nothing
           // meaningful to plot yet.
           if (markers.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
                   'No location details were saved for this task, so a '
                   "map view isn't available. Check the task details "
                   'above for the addresses instead.',
-                  style: TextStyle(color: _kMuted, fontSize: 13),
+                   style: TextStyle(color: muted, fontSize: 13),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -197,9 +195,9 @@ class _ServiceRequestLiveMapScreenState
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 10,),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                       color: theme.colorScheme.surface,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: _kBorder),
+                       border: Border.all(color: theme.dividerColor),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.08),
@@ -223,7 +221,7 @@ class _ServiceRequestLiveMapScreenState
                             "Your Hero's live location will appear here "
                             'once they start the task.',
                             style: GoogleFonts.outfit(
-                                color: _kText,
+                                 color: text,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,),
                           ),

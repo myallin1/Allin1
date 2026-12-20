@@ -9,21 +9,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../services/auth_service.dart';
 import '../services/session_service.dart';
+import '../services/theme_context_extensions.dart';
 import 'dashboard_screen.dart';
-
-// ── Theme Colors ─────────────────────────────────────────────
-const Color kBg = Color(0xFF08080F);
-const Color kSurface = Color(0xFF0D0D18);
-const Color kCard = Color(0xFF141420);
-const Color kCard2 = Color(0xFF1A1A28);
-const Color kPurple = Color(0xFF7B6FE0);
-const Color kPurple2 = Color(0xFF9B8FF0);
-const Color kGreen = Color(0xFF3DBA6F);
-const Color kOrange = Color(0xFFE07C6F);
-const Color kRed = Color(0xFFE05555);
-const Color kText = Color(0xFFEEEEF5);
-const Color kMuted = Color(0xFF7777A0);
-const Color kBorder = Color(0x267B6FE0);
 
 class RegistrationScreen extends StatefulWidget {
   final UserType selectedUserType;
@@ -186,27 +173,27 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   Color get _userTypeColor {
     switch (_userType) {
       case UserType.hero:
-        return kGreen;
+        return context.colors.accentSecondary;
       case UserType.customer:
-        return kPurple;
+        return context.colors.accent;
       case UserType.admin:
-        return kOrange;
+        return context.colors.accentTertiary;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: kBg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: kSurface,
+        backgroundColor: context.colors.surface,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: kText),
+          icon: Icon(Icons.arrow_back, color: context.colors.appBarForeground),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Register as $_userTypeDisplayName',
-          style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: kText),
+          style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: context.colors.appBarForeground),
         ),
         centerTitle: true,
       ),
@@ -248,21 +235,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               // ── Username Field ─────────────────────────────────
               TextFormField(
                 controller: _usernameController,
-                style: const TextStyle(color: kText),
+                style: TextStyle(color: context.colors.text),
                 decoration: InputDecoration(
                   labelText: 'Username',
-                  labelStyle: const TextStyle(color: kMuted),
-                  prefixIcon: const Icon(Icons.alternate_email, color: kMuted),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
+                  prefixIcon: Icon(Icons.alternate_email, color: context.colors.mutedText),
                   errorText: _usernameError,
                   filled: true,
-                  fillColor: kCard,
+                  fillColor: context.colors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: kPurple),
+                    borderSide: BorderSide(color: context.colors.accent),
                   ),
                 ),
                 validator: (value) {
@@ -279,21 +266,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               // ── Email Field ─────────────────────────────────────
               TextFormField(
                 controller: _emailController,
-                style: const TextStyle(color: kText),
+                style: TextStyle(color: context.colors.text),
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   labelText: 'Email',
-                  labelStyle: const TextStyle(color: kMuted),
-                  prefixIcon: const Icon(Icons.email, color: kMuted),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
+                  prefixIcon: Icon(Icons.email, color: context.colors.mutedText),
                   filled: true,
-                  fillColor: kCard,
+                  fillColor: context.colors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: kPurple),
+                    borderSide: BorderSide(color: context.colors.accent),
                   ),
                 ),
                 validator: (value) {
@@ -312,21 +299,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               // ── Phone Field ─────────────────────────────────────
               TextFormField(
                 controller: _phoneController,
-                style: const TextStyle(color: kText),
+                style: TextStyle(color: context.colors.text),
                 keyboardType: TextInputType.phone,
                 decoration: InputDecoration(
                   labelText: 'Phone Number (Optional)',
-                  labelStyle: const TextStyle(color: kMuted),
-                  prefixIcon: const Icon(Icons.phone, color: kMuted),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
+                  prefixIcon: Icon(Icons.phone, color: context.colors.mutedText),
                   filled: true,
-                  fillColor: kCard,
+                  fillColor: context.colors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: kPurple),
+                    borderSide: BorderSide(color: context.colors.accent),
                   ),
                 ),
               ),
@@ -336,32 +323,32 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               // ── Password Field ───────────────────────────────────
               TextFormField(
                 controller: _passwordController,
-                style: const TextStyle(color: kText),
+                style: TextStyle(color: context.colors.text),
                 obscureText: _obscurePassword,
                 decoration: InputDecoration(
                   labelText: 'Password',
-                  labelStyle: const TextStyle(color: kMuted),
-                  prefixIcon: const Icon(Icons.lock, color: kMuted),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
+                  prefixIcon: Icon(Icons.lock, color: context.colors.mutedText),
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscurePassword
                           ? Icons.visibility
                           : Icons.visibility_off,
-                      color: kMuted,
+                      color: context.colors.mutedText,
                     ),
                     onPressed: () {
                       setState(() => _obscurePassword = !_obscurePassword);
                     },
                   ),
                   filled: true,
-                  fillColor: kCard,
+                  fillColor: context.colors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: kPurple),
+                    borderSide: BorderSide(color: context.colors.accent),
                   ),
                 ),
                 validator: (value) {
@@ -380,18 +367,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               // ── Confirm Password Field ───────────────────────────
               TextFormField(
                 controller: _confirmPasswordController,
-                style: const TextStyle(color: kText),
+                style: TextStyle(color: context.colors.text),
                 obscureText: _obscureConfirmPassword,
                 decoration: InputDecoration(
                   labelText: 'Confirm Password',
-                  labelStyle: const TextStyle(color: kMuted),
-                  prefixIcon: const Icon(Icons.lock_outline, color: kMuted),
+                  labelStyle: TextStyle(color: context.colors.mutedText),
+                  prefixIcon: Icon(Icons.lock_outline, color: context.colors.mutedText),
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscureConfirmPassword
                           ? Icons.visibility
                           : Icons.visibility_off,
-                      color: kMuted,
+                      color: context.colors.mutedText,
                     ),
                     onPressed: () {
                       setState(
@@ -401,14 +388,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     },
                   ),
                   filled: true,
-                  fillColor: kCard,
+                  fillColor: context.colors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: kPurple),
+                    borderSide: BorderSide(color: context.colors.accent),
                   ),
                 ),
                 validator: (value) {
@@ -429,17 +416,17 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: kRed.withValues(alpha: 0.2),
+                    color: Colors.red.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, color: kRed, size: 20),
+                      const Icon(Icons.error_outline, color: Colors.red, size: 20),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _generalError!,
-                          style: const TextStyle(color: kRed),
+                          style: TextStyle(color: Colors.red),
                         ),
                       ),
                     ],
@@ -452,7 +439,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               ElevatedButton(
                 onPressed: _isLoading ? null : _handleRegister,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: kPurple,
+                  backgroundColor: context.colors.accent,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
@@ -483,16 +470,16 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text(
+                  Text(
                     'Already have an account? ',
-                    style: TextStyle(color: kMuted),
+                    style: TextStyle(color: context.colors.mutedText),
                   ),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
-                    child: const Text(
+                    child: Text(
                       'Login',
                       style: TextStyle(
-                        color: kPurple,
+                        color: context.colors.accent,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

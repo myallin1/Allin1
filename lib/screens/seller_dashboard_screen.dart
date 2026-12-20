@@ -188,10 +188,36 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
     }
 
     try {
-      final seller = await _service.getSeller(uid);
+      SellerModel? loadedSeller = await _service.getSeller(uid);
+      if (loadedSeller == null) {
+        // Fallback for Store Code auth (auto-migrates any legacy mob_* doc)
+        final email = _auth.currentUser?.email;
+        if (email != null && email.contains('@seller.allin1.in')) {
+          final code = email.split('@').first.toUpperCase();
+          await _service.migratePlaceholderSellerIfNeeded(
+            uid: uid,
+            storeCode: code,
+            email: email,
+          );
+          loadedSeller = await _service.getSeller(uid);
+          if (loadedSeller == null) {
+            final snap = await FirebaseFirestore.instance
+                .collection('sellers')
+                .where('storeCode', isEqualTo: code)
+                .limit(1)
+                .get();
+            if (snap.docs.isNotEmpty) {
+              final doc = snap.docs.first;
+              final data = doc.data();
+              data['id'] = doc.id;
+              loadedSeller = SellerModel.fromJson(data);
+            }
+          }
+        }
+      }
       if (!mounted) return;
 
-      if (seller == null) {
+      if (loadedSeller == null) {
         // Brand-new seller, no profile yet — let them pick which
         // vertical (Hotel/Grocery/Electronics) they're registering as
         // before any onboarding form. Was a direct push to
@@ -203,6 +229,8 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
         );
         return;
       }
+
+      final seller = loadedSeller;
 
       // A seller already registered under a non-Hotel vertical (picked
       // Grocery/Electronics during onboarding) belongs on that

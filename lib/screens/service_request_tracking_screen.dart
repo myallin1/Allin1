@@ -23,12 +23,16 @@ import '../widgets/estimate_approval_card.dart';
 import '../widgets/rating_feedback_sheet.dart';
 
 const Color _kPink = Color(0xFFFF4FA3);
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kSurface = Color(0xFFF8F8FF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
 const Color _kGreen = Color(0xFF00C853);
-const Color _kBorder = Color(0xFFEEEEF5);
+
+extension _ServiceRequestTheme on BuildContext {
+  Color get requestBackground => Theme.of(this).scaffoldBackgroundColor;
+  Color get requestSurface => Theme.of(this).cardColor;
+  Color get requestText => Theme.of(this).colorScheme.onSurface;
+  Color get requestMuted => Theme.of(this).colorScheme.onSurfaceVariant;
+  Color get requestBorder => Theme.of(this).colorScheme.outlineVariant;
+  Color get requestAccent => Theme.of(this).colorScheme.secondary;
+}
 
 // Status→label and status→index mappings now live in
 // utils/service_request_labels.dart (single source of truth shared with
@@ -46,31 +50,31 @@ class ServiceRequestTrackingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: context.requestBackground,
       appBar: AppBar(
-        backgroundColor: _kBg,
+        backgroundColor: context.requestSurface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: _kText, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              color: context.requestText, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text('Track Request',
             style: GoogleFonts.outfit(
-                color: _kText, fontWeight: FontWeight.w800, fontSize: 18)),
+                color: context.requestText, fontWeight: FontWeight.w800, fontSize: 18)),
         centerTitle: true,
       ),
       body: StreamBuilder<ServiceRequestModel?>(
         stream: ServiceRequestService().streamRequest(requestId),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-                child: CircularProgressIndicator(color: _kPink));
+            return Center(
+                child: CircularProgressIndicator(color: context.requestAccent));
           }
           if (!snapshot.hasData || snapshot.data == null) {
-            return const Center(
+            return Center(
                 child: Text('Request not found.',
-                    style: TextStyle(color: _kMuted)));
+                    style: TextStyle(color: context.requestMuted)));
           }
 
           final model = snapshot.data!;
@@ -186,9 +190,9 @@ class ServiceRequestTrackingScreen extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               margin: const EdgeInsets.only(bottom: 20),
               decoration: BoxDecoration(
-                color: _kSurface,
+                color: context.requestSurface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _kBorder),
+                border: Border.all(color: context.requestBorder),
               ),
               child: Row(
                 children: [
@@ -207,11 +211,11 @@ class ServiceRequestTrackingScreen extends StatelessWidget {
                       children: [
                         Text(heroName,
                             style: GoogleFonts.outfit(
-                                color: _kText,
+                                color: context.requestText,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 14)),
-                        const Text('Your assigned Hero',
-                            style: TextStyle(color: _kMuted, fontSize: 11)),
+                        Text('Your assigned Hero',
+                            style: TextStyle(color: context.requestMuted, fontSize: 11)),
                       ],
                     ),
                   ),
@@ -244,9 +248,9 @@ class ServiceRequestTrackingScreen extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               margin: const EdgeInsets.only(bottom: 20),
               decoration: BoxDecoration(
-                color: _kSurface,
+                color: context.requestSurface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _kBorder),
+                border: Border.all(color: context.requestBorder),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,7 +258,7 @@ class ServiceRequestTrackingScreen extends StatelessWidget {
                   Text(
                     'Rate your Hero',
                     style: GoogleFonts.outfit(
-                      color: _kText,
+                      color: context.requestText,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
@@ -343,6 +347,9 @@ class _StatusStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final muted = context.requestMuted;
+    final text = context.requestText;
+    final border = context.requestBorder;
     return Column(
       children: List.generate(labels.length, (i) {
         final isCompleted = i < currentIndex;
@@ -360,7 +367,7 @@ class _StatusStepper extends StatelessWidget {
                     Expanded(
                       child: Container(
                         width: 2,
-                        color: isCompleted ? _kGreen : _kBorder,
+                        color: isCompleted ? _kGreen : border,
                       ),
                     ),
                 ],
@@ -373,7 +380,7 @@ class _StatusStepper extends StatelessWidget {
                     labels[i],
                     style: GoogleFonts.outfit(
                       color:
-                          isCurrent ? _kText : (isCompleted ? _kText : _kMuted),
+                          isCurrent ? text : (isCompleted ? text : muted),
                       fontSize: 14,
                       fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
                     ),
@@ -402,6 +409,8 @@ class _StepCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final border = context.requestBorder;
+    final accent = context.requestAccent;
     if (isCompleted) {
       return Container(
         width: 28,
@@ -414,7 +423,7 @@ class _StepCircle extends StatelessWidget {
       return Container(
         width: 28,
         height: 28,
-        decoration: const BoxDecoration(color: _kPink, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
         child: const Icon(Icons.person_rounded, color: Colors.white, size: 16),
       );
     }
@@ -424,7 +433,7 @@ class _StepCircle extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.transparent,
         shape: BoxShape.circle,
-        border: Border.all(color: _kBorder, width: 2),
+        border: Border.all(color: border, width: 2),
       ),
     );
   }

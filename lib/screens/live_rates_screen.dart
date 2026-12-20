@@ -46,6 +46,9 @@ class LiveRatesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localization = context.watch<LocalizationService>();
+    final theme = Theme.of(context);
+    final surface = theme.colorScheme.surface;
+    final text = theme.colorScheme.onSurface;
     const brandGradient = LinearGradient(
       colors: <Color>[
         Color(0xFFFF4FA3),
@@ -57,7 +60,7 @@ class LiveRatesScreen extends StatelessWidget {
     );
 
     return ColoredBox(
-      color: Colors.white,
+      color: theme.scaffoldBackgroundColor,
       child: FutureBuilder<List<LiveRateItem>>(
         future: fetchLiveRates(),
         builder: (context, snapshot) {
@@ -87,7 +90,7 @@ class LiveRatesScreen extends StatelessWidget {
                       Text(
                         localization.t('live_rates_title'),
                         style: GoogleFonts.outfit(
-                          color: Colors.white,
+                           color: surface,
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
                         ),
@@ -171,7 +174,7 @@ class LiveRatesScreen extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.outfit(
-                                color: const Color(0xFF5A1740),
+                                 color: text,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
                                 height: 1.1,

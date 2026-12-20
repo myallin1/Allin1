@@ -29,17 +29,12 @@ import '../models/mobile_models.dart';
 import '../services/cloudinary_upload_service.dart';
 import '../services/mobile_catalog_service.dart';
 import '../services/mobile_listing_service.dart';
+import '../services/theme_context_extensions.dart';
 import '../widgets/cached_cloud_image.dart';
 import '../widgets/menu_photo_pick_crop.dart';
 import '../widgets/video_link_field.dart';
 
-const Color _bg = Color(0xFFF7FAF8);
-const Color _card = Color(0xFFFFFFFF);
-const Color _pink = Color(0xFFE0418F);
 const Color _green = Color(0xFF2E9E63);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
 const Color _red = Color(0xFFD64545);
 
 /// Same ~100 KB budget as seller menu photos.
@@ -64,6 +59,13 @@ class SellerMobileListingEditor extends StatefulWidget {
 }
 
 class _SellerMobileListingEditorState extends State<SellerMobileListingEditor> {
+  Color get _bg => context.colors.background;
+  Color get _card => context.colors.surface;
+  Color get _pink => context.colors.accent;
+  Color get _text => context.colors.text;
+  Color get _muted => context.colors.mutedText;
+  Color get _border => context.colors.border;
+
   final MobileListingService _service = MobileListingService();
 
   final _brandCtrl = TextEditingController();
@@ -382,7 +384,7 @@ class _SellerMobileListingEditorState extends State<SellerMobileListingEditor> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.list_alt_rounded, color: _pink, size: 22),
+            Icon(Icons.list_alt_rounded, color: _pink, size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -410,7 +412,7 @@ class _SellerMobileListingEditorState extends State<SellerMobileListingEditor> {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: _muted),
+            Icon(Icons.chevron_right_rounded, color: _muted),
           ],
         ),
       ),
@@ -556,13 +558,13 @@ class _SellerMobileListingEditorState extends State<SellerMobileListingEditor> {
                   if (uploadOptional) const SizedBox(height: 8),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: _border),
+                      side: BorderSide(color: _border),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
                     onPressed: _pickPhoto,
-                    icon: const Icon(Icons.add_a_photo_outlined,
+                    icon: Icon(Icons.add_a_photo_outlined,
                         color: _pink, size: 17,),
                     label: Text(
                       hasOwn ? 'Change photo' : 'Upload photo',
@@ -602,7 +604,7 @@ class _SellerMobileListingEditorState extends State<SellerMobileListingEditor> {
     if (shared != null) {
       return CachedCloudImage(shared, fit: BoxFit.contain, cacheWidth: 220);
     }
-    return const Center(
+    return Center(
       child: Icon(Icons.smartphone_rounded, color: _muted, size: 30),
     );
   }
@@ -642,15 +644,15 @@ class _SellerMobileListingEditorState extends State<SellerMobileListingEditor> {
                   const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _border),
+                borderSide: BorderSide(color: _border),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _border),
+                borderSide: BorderSide(color: _border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _pink),
+                borderSide: BorderSide(color: _pink),
               ),
             ),
           ),
@@ -671,6 +673,13 @@ class _CatalogPickerSheet extends StatefulWidget {
 }
 
 class _CatalogPickerSheetState extends State<_CatalogPickerSheet> {
+  Color get _bg => context.colors.background;
+  Color get _card => context.colors.surface;
+  Color get _pink => context.colors.accent;
+  Color get _text => context.colors.text;
+  Color get _muted => context.colors.mutedText;
+  Color get _border => context.colors.border;
+
   String _query = '';
 
   @override
@@ -686,7 +695,7 @@ class _CatalogPickerSheetState extends State<_CatalogPickerSheet> {
         expand: false,
         builder: (context, scrollController) {
           return DecoratedBox(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: _bg,
               borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
             ),
@@ -712,20 +721,20 @@ class _CatalogPickerSheetState extends State<_CatalogPickerSheet> {
                       hintStyle:
                           GoogleFonts.outfit(color: _muted, fontSize: 13),
                       prefixIcon:
-                          const Icon(Icons.search_rounded, color: _muted),
+                          Icon(Icons.search_rounded, color: _muted),
                       filled: true,
                       fillColor: _card,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: _border),
+                        borderSide: BorderSide(color: _border),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: _border),
+                        borderSide: BorderSide(color: _border),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: _pink),
+                        borderSide: BorderSide(color: _pink),
                       ),
                     ),
                   ),
@@ -761,7 +770,7 @@ class _CatalogPickerSheetState extends State<_CatalogPickerSheet> {
                                 ),
                                 clipBehavior: Clip.antiAlias,
                                 child: p.imageUrl.isEmpty
-                                    ? const Icon(Icons.smartphone_rounded,
+                                    ? Icon(Icons.smartphone_rounded,
                                         color: _muted, size: 19,)
                                     : CachedCloudImage(p.imageUrl,
                                         fit: BoxFit.contain, cacheWidth: 90,),

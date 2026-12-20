@@ -1,5 +1,5 @@
 // ================================================================
-// admin_claude_dev_tabs_screen.dart — Claude and the dev-activity
+// admin_claude_dev_tabs_screen.dart — Claude, ChatGPT and the dev-activity
 // monitor, side by side (same split pattern as admin_web_tabs_screen
 // .dart's GitHub/Browser segments)
 // ================================================================
@@ -41,34 +41,51 @@
 // data issue) — wiring true segment-visibility awareness into
 // AdminTabbedBrowserScreen would mean touching its per-tab controller
 // setup, which is a bigger change than this feature needs on day one.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/admin_shell_nav.dart';
+import '../../services/admin_webview_power.dart';
+import '../../services/admin_webview_session.dart';
 import 'admin_tabbed_browser_screen.dart';
+import 'admin_web_browser_screen.dart';
 import 'chitti_dev_monitor_screen.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF16162A);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF8A8AA3);
-const Color _accent = Color(0xFFB21FFF);
-
 class AdminClaudeDevTabsScreen extends StatefulWidget {
-  const AdminClaudeDevTabsScreen({super.key});
+  const AdminClaudeDevTabsScreen({super.key, this.visible = true});
+
+  final bool visible;
 
   /// Which segment is showing — static so re-visiting this bottom tab
   /// remembers the last segment, same contract AdminWebTabsScreen uses
   /// for its own _segment field.
   static int _segment = 0;
 
+  static Future<bool> goBackIfPossible() {
+    if (_segment == 0) {
+      return AdminTabbedBrowserScreen.goBackIfPossible();
+    }
+    if (_segment == 1) {
+      return AdminWebBrowserScreen.goBackIfPossible(sessionKey: 'chatgpt');
+    }
+    return Future.value(false);
+  }
+
   @override
   State<AdminClaudeDevTabsScreen> createState() =>
       _AdminClaudeDevTabsScreenState();
 }
 
-class _AdminClaudeDevTabsScreenState extends State<AdminClaudeDevTabsScreen> {
+class _AdminClaudeDevTabsScreenState extends State<AdminClaudeDevTabsScreen>
+    with WidgetsBindingObserver {
   int get _segment => AdminClaudeDevTabsScreen._segment;
+  Color get _bg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _accent => Theme.of(context).colorScheme.secondary;
 
   // FIX (Sep 22 2026 reaudit — grep-based). ChittiDevMonitorScreen's
   // initState() fires two GitHub API calls immediately (fetch() +
@@ -81,13 +98,60 @@ class _AdminClaudeDevTabsScreenState extends State<AdminClaudeDevTabsScreen> {
   // AdminWebTabsScreen already applies to its own Browser segment
   // (_browserEverShown) — mirrored here instead of reinvented.
   bool _devMonitorEverShown = false;
+  bool _chatGptEverShown = false;
+
+  bool get _webViewVisible =>
+      widget.visible && (_segment == 0 || _segment == 1);
+
+  void _syncPower() {
+    unawaited(
+      AdminWebViewPower.setSourceActive(
+        'claude_dev_tabs',
+        active: _webViewVisible,
+      ),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _syncPower();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(
+      AdminWebViewPower.setSourceActive('claude_dev_tabs', active: false),
+    );
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    unawaited(
+      AdminWebViewPower.setForeground(
+        foreground: AdminWebViewSession.isForegroundLifecycle(state),
+      ),
+    );
+  }
+
+  @override
+  void didUpdateWidget(AdminClaudeDevTabsScreen old) {
+    super.didUpdateWidget(old);
+    if (old.visible != widget.visible) _syncPower();
+  }
 
   void _select(int index) {
     if (_segment == index) return;
     setState(() {
       AdminClaudeDevTabsScreen._segment = index;
-      if (index == 1) _devMonitorEverShown = true;
+      if (index == 1) _chatGptEverShown = true;
+      if (index == 2) _devMonitorEverShown = true;
     });
+    _syncPower();
   }
 
   @override
@@ -108,11 +172,23 @@ class _AdminClaudeDevTabsScreenState extends State<AdminClaudeDevTabsScreen> {
                       key: ValueKey('claude_embedded_tab'),
                       defaultUrl: 'https://claude.ai/code',
                       defaultTitle: 'Claude Code',
+                      embedded: true,
                     ),
                   ),
-                  if (_devMonitorEverShown)
+                  if (_chatGptEverShown)
                     Offstage(
                       offstage: _segment != 1,
+                      child: AdminWebBrowserScreen(
+                        key: const ValueKey('chatgpt_embedded_tab'),
+                        initialUrl: 'https://chatgpt.com/',
+                        sessionKey: 'chatgpt',
+                        visible: widget.visible && _segment == 1,
+                        showAppBar: false,
+                      ),
+                    ),
+                  if (_devMonitorEverShown)
+                    Offstage(
+                      offstage: _segment != 2,
                       child: const ChittiDevMonitorScreen(
                         key: ValueKey('claude_dev_monitor_tab'),
                       ),
@@ -133,7 +209,9 @@ class _AdminClaudeDevTabsScreenState extends State<AdminClaudeDevTabsScreen> {
           children: [
             _segmentButton(0, Icons.smart_toy_outlined, 'Claude'),
             const SizedBox(width: 8),
-            _segmentButton(1, Icons.monitor_heart_outlined, 'Dev Activity'),
+            _segmentButton(1, Icons.chat_bubble_outline, 'ChatGPT'),
+            const SizedBox(width: 8),
+            _segmentButton(2, Icons.monitor_heart_outlined, 'Dev Activity'),
           ],
         ),
       );

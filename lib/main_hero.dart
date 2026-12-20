@@ -23,6 +23,7 @@ import 'screens/hero_register_screen.dart';
 import 'services/affiliate_service.dart';
 import 'services/ai_activation_service.dart';
 import 'services/app_error_log_service.dart';
+import 'services/app_permission_policy.dart';
 import 'services/app_update_gate_service.dart';
 import 'services/chitti/chitti_screen_tracker.dart';
 import 'services/chitti/hero_memory_service.dart';
@@ -38,6 +39,7 @@ import 'services/migration_gate_service.dart';
 import 'services/theme_service.dart';
 import 'widgets/branded_loading_screen.dart';
 import 'widgets/migration_notice_overlay.dart';
+import 'widgets/permission_consent_gate.dart';
 
 String? _rideIdFromPushData(Map<String, dynamic> data) {
   for (final key in const <String>[
@@ -740,7 +742,7 @@ class HeroApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => LocalizationService()),
         // FIX (Nizam's 5-theme request): Hero app used to have its own
         // hardcoded pink ThemeData with no way to change it. Now shares
-        // the same ThemeService as the customer app (5 selectable
+        // the same ThemeService as the customer app (6 selectable
         // themes), switchable from hero_settings_screen.dart.
         ChangeNotifierProvider(create: (_) => ThemeService()),
         // REQUIRED as of Aug 19 2026: GlobalGuruFab now hides Chitti on
@@ -842,11 +844,14 @@ class HeroApp extends StatelessWidget {
             // can briefly be null on the very first MaterialApp build, so
             // fall back to an empty box exactly like the customer app does.
             // Also hosts GlobalGuruFab for Hero Chitti Assistant.
-            builder: (context, child) => Stack(
-              children: [
-                MigrationGate(child: child ?? const SizedBox.shrink()),
-                const GlobalGuruFab(),
-              ],
+            builder: (context, child) => PermissionConsentGate(
+              flavor: AppFlavor.hero,
+              child: Stack(
+                children: [
+                  MigrationGate(child: child ?? const SizedBox.shrink()),
+                  const GlobalGuruFab(),
+                ],
+              ),
             ),
           ),
         ),

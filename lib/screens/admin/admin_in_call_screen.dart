@@ -26,9 +26,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../services/chitti/chitti_accessibility_bridge.dart';
 import '../../services/chitti/chitti_call_screening_service.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _purple = Color(0xFFB21FFF);
 const Color _green = Color(0xFF25D366);
 const Color _red = Color(0xFFE05555);
@@ -48,6 +45,10 @@ class _AdminInCallScreenState extends State<AdminInCallScreen> {
   bool _recording = false;
   int? _connectedAt;
   bool _callGone = false;
+
+  Color get _bg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
 
   @override
   void initState() {
@@ -154,7 +155,7 @@ class _AdminInCallScreenState extends State<AdminInCallScreen> {
             Align(
               alignment: Alignment.centerLeft,
               child: IconButton(
-                icon: const Icon(Icons.keyboard_arrow_down_rounded, color: _text, size: 30),
+                icon: Icon(Icons.keyboard_arrow_down_rounded, color: _text, size: 30),
                 tooltip: 'Minimize (call keeps running)',
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
@@ -168,7 +169,7 @@ class _AdminInCallScreenState extends State<AdminInCallScreen> {
                 shape: BoxShape.circle,
                 border: Border.all(color: _purple.withValues(alpha: 0.4), width: 2),
               ),
-              child: const Icon(Icons.person_rounded, color: _purple, size: 48),
+              child: Icon(Icons.person_rounded, color: _purple, size: 48),
             ),
             const SizedBox(height: 20),
             Text(
@@ -229,16 +230,16 @@ class _AdminInCallScreenState extends State<AdminInCallScreen> {
                             if (turningOn && ChittiCallScreeningService.instance.isScreening) {
                               final confirmed = await showDialog<bool>(
                                 context: context,
-                                builder: (dialogContext) => AlertDialog(
-                                  backgroundColor: const Color(0xFF141420),
-                                  title: const Text('Chitti is talking to this caller',
+                                 builder: (dialogContext) => AlertDialog(
+                                   backgroundColor: Theme.of(dialogContext).cardColor,
+                                   title: Text('Chitti is talking to this caller',
                                       style: TextStyle(color: _text),),
-                                  content: const Text(
+                                   content: Text(
                                     'Chitti is currently listening to this customer. '
                                     'Starting manual recording will pause Chitti — it '
                                     'will not hear anything the customer says until you '
                                     'stop recording. Continue?',
-                                    style: TextStyle(color: _muted),
+                                     style: TextStyle(color: _muted),
                                   ),
                                   actions: [
                                     TextButton(
@@ -351,12 +352,14 @@ class _RoundAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final text = Theme.of(context).colorScheme.onSurface;
     final enabled = onTap != null;
     final fg = !enabled
-        ? _muted.withValues(alpha: 0.4)
+        ? muted.withValues(alpha: 0.4)
         : active
             ? Colors.white
-            : (iconColor ?? _text);
+            : (iconColor ?? text);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -380,7 +383,7 @@ class _RoundAction extends StatelessWidget {
         Text(
           label,
           style: GoogleFonts.outfit(
-            color: enabled ? _muted : _muted.withValues(alpha: 0.4),
+             color: enabled ? muted : muted.withValues(alpha: 0.4),
             fontSize: 11,
             fontWeight: FontWeight.w600,
           ),

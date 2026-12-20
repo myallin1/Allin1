@@ -6,6 +6,8 @@
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'app_permission_policy.dart';
+
 enum AppPermission {
   location,
   microphone,
@@ -17,6 +19,81 @@ class PermissionService {
   static final PermissionService _instance = PermissionService._internal();
   factory PermissionService() => _instance;
   PermissionService._internal();
+
+  /// Shared Play/privacy copy for feature-specific permission prompts.
+  /// Callers should show this rationale immediately before requesting the
+  /// platform permission, never during app startup or login.
+  AppPermissionPolicyEntry policyFor(
+    AppFlavor flavor,
+    AppCapability capability,
+  ) {
+    return AppPermissionPolicy.forFlavor(flavor).firstWhere(
+      (entry) => entry.capability == capability,
+      orElse: () => throw ArgumentError(
+        'Capability $capability is not available for $flavor',
+      ),
+    );
+  }
+
+  /// Shows the shared rationale and requests a runtime permission only after
+  /// the user chooses Allow. Returns false for a denial or a capability that
+  /// needs a settings/role flow rather than a normal runtime permission.
+  Future<bool> requestFeaturePermission(
+    BuildContext context, {
+    required AppFlavor flavor,
+    required AppCapability capability,
+  }) async {
+    final entry = policyFor(flavor, capability);
+    final accepted = await showPermissionDialog(
+      context,
+      title: entry.title,
+      message: '${entry.rationale}\n\n${entry.deniedFallback}',
+      permissionName: entry.feature,
+      icon: _iconForCapability(capability),
+    );
+    if (!accepted || !context.mounted) return false;
+
+    switch (capability) {
+      case AppCapability.microphone:
+        return requestMicrophonePermission();
+      case AppCapability.camera:
+        return requestCameraPermission();
+      case AppCapability.foregroundLocation:
+        return requestLocationPermission();
+      case AppCapability.notifications:
+      case AppCapability.contacts:
+      case AppCapability.phoneCalls:
+      case AppCapability.accessibility:
+      case AppCapability.overlay:
+      case AppCapability.exactAlarms:
+        // These capabilities use their platform-specific settings/role flow.
+        // Callers should open that flow after showing the same policy entry.
+        return false;
+    }
+  }
+
+  IconData _iconForCapability(AppCapability capability) {
+    switch (capability) {
+      case AppCapability.microphone:
+        return Icons.mic;
+      case AppCapability.camera:
+        return Icons.camera_alt;
+      case AppCapability.foregroundLocation:
+        return Icons.location_on;
+      case AppCapability.notifications:
+        return Icons.notifications;
+      case AppCapability.contacts:
+        return Icons.contacts;
+      case AppCapability.phoneCalls:
+        return Icons.phone;
+      case AppCapability.accessibility:
+        return Icons.accessibility_new;
+      case AppCapability.overlay:
+        return Icons.layers;
+      case AppCapability.exactAlarms:
+        return Icons.alarm;
+    }
+  }
 
   // ================================================================
   // Check if Permission is Granted

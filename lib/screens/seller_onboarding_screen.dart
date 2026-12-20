@@ -13,25 +13,16 @@ import '../config/food_categories.dart';
 import '../models/food_models.dart';
 import '../services/food_seller_service.dart';
 import '../services/location_service.dart';
+import '../services/theme_context_extensions.dart';
 import 'seller_pending_screen.dart';
 
-const Color _bg = Color(0xFFF7FAF8);
-const Color _surface = Color(0xFFFFFFFF);
-const Color _card = Color(0xFFFFFFFF);
-const Color _card2 = Color(0xFFF1F6F3);
-const Color _teal = Color(0xFF11998E);
-const Color _tealLight = Color(0xFF38EF7D);
 const Color _gold = Color(0xFFC79200);
-const Color _text = Color(0xFF1A1A1A);
-const Color _muted = Color(0xFF6B7280);
-const Color _border = Color(0x1A11998E);
 
 class SellerOnboardingScreen extends StatefulWidget {
   const SellerOnboardingScreen({super.key});
 
   @override
-  State<SellerOnboardingScreen> createState() =>
-      _SellerOnboardingScreenState();
+  State<SellerOnboardingScreen> createState() => _SellerOnboardingScreenState();
 }
 
 class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
@@ -62,7 +53,10 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
       if (position == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not get your location. Please enable GPS and try again.'), backgroundColor: Colors.redAccent),
+            const SnackBar(
+                content: Text(
+                    'Could not get your location. Please enable GPS and try again.'),
+                backgroundColor: Colors.redAccent),
           );
         }
         return;
@@ -70,26 +64,49 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
       final cityName = await LocationService().getCityFromCoordinates(
         LatLng(position.latitude, position.longitude),
       );
-      final matched = cityName == null
-          ? null
-          : (() {
-              final normalized = cityName.trim().toLowerCase();
-              for (final c in kSupportedCities) {
-                if (normalized.contains(c.slug) || c.slug.contains(normalized)) return c.slug;
-              }
-              return null;
-            })();
+      final matched = citySlugFromName(cityName);
       if (mounted) {
         setState(() {
           _detectedLat = position.latitude;
           _detectedLng = position.longitude;
-          _detectedCity = matched ?? kDefaultCity;
+          _detectedCity = matched;
         });
         _scheduleDraftSave();
       }
     } finally {
       if (mounted) setState(() => _detectingLocation = false);
     }
+  }
+
+  Future<void> _pickCityManually() async {
+    if (!mounted) return;
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            const Text('Select your operating city'),
+            ...kSupportedCities.map(
+              (city) => ListTile(
+                title: Text(city.label),
+                onTap: () => Navigator.pop(sheetContext, city.slug),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || chosen == null) return;
+    final (lat, lng) = cityCenterCoordinates(chosen);
+    setState(() {
+      _detectedCity = chosen;
+      _detectedLat = lat;
+      _detectedLng = lng;
+    });
+    _scheduleDraftSave();
   }
 
   final FoodSellerService _service = FoodSellerService();
@@ -146,8 +163,9 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
       if (!mounted) return;
       setState(() {
         _selectedHotelType = (d['hotelType'] as String?) ?? _selectedHotelType;
-        _selectedSubCategory = (d['subCategory'] as String?) ?? _selectedSubCategory;
-        _detectedCity = d['city'] as String?;
+        _selectedSubCategory =
+            (d['subCategory'] as String?) ?? _selectedSubCategory;
+        _detectedCity = citySlugFromName(d['city'] as String?);
         _detectedLat = (d['lat'] as num?)?.toDouble();
         _detectedLng = (d['lng'] as num?)?.toDouble();
       });
@@ -203,7 +221,9 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
 
     if (_detectedCity == null || _detectedLat == null || _detectedLng == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please tap "Use my current location" first.'), backgroundColor: Colors.redAccent),
+        const SnackBar(
+            content: Text('Please tap "Use my current location" first.'),
+            backgroundColor: Colors.redAccent),
       );
       return;
     }
@@ -258,7 +278,8 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
           builder: (_) => SellerPendingScreen(
             sellerId: uid,
             sellerName: _nameController.text.trim(),
-            categoryName: _selectedSubCategory == 'home_made' ? 'Home Kitchen' : 'Menu',
+            categoryName:
+                _selectedSubCategory == 'home_made' ? 'Home Kitchen' : 'Menu',
           ),
         ),
       );
@@ -278,18 +299,18 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: _text),
+          icon: Icon(Icons.arrow_back, color: context.colors.appBarForeground),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Hotel Registration',
           style: GoogleFonts.outfit(
-            color: _text,
+            color: context.colors.appBarForeground,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -301,17 +322,17 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeader(),
+              _buildHeader(context),
               const SizedBox(height: 28),
-              _buildHotelNameField(),
+              _buildHotelNameField(context),
               const SizedBox(height: 20),
-              _buildHotelTypeSelector(),
+              _buildHotelTypeSelector(context),
               const SizedBox(height: 20),
-              _buildCategorySelector(),
+              _buildCategorySelector(context),
               const SizedBox(height: 20),
-              _buildContactFields(),
+              _buildContactFields(context),
               const SizedBox(height: 32),
-              _buildSubmitButton(),
+              _buildSubmitButton(context),
               const SizedBox(height: 24),
             ],
           ),
@@ -320,12 +341,12 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [_teal, Color(0xFF0D7A6E)],
+        gradient: LinearGradient(
+          colors: [context.colors.accent, context.colors.accentSecondary],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -375,13 +396,13 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
     );
   }
 
-  Widget _buildHotelNameField() {
+  Widget _buildHotelNameField(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,7 +410,7 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
           Text(
             'Hotel / Restaurant Name',
             style: GoogleFonts.outfit(
-              color: _text,
+              color: context.colors.text,
               fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
@@ -397,37 +418,38 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
           const SizedBox(height: 10),
           TextFormField(
             controller: _nameController,
-            style: GoogleFonts.outfit(color: _text, fontSize: 16),
+            style: GoogleFonts.outfit(color: context.colors.text, fontSize: 16),
             decoration: InputDecoration(
               hintText: 'e.g. Hyderabadi Biriyani House',
-              hintStyle: GoogleFonts.outfit(color: _muted, fontSize: 14),
+              hintStyle: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 14),
               filled: true,
-              fillColor: _card2,
+              fillColor: context.colors.subtleFill,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _teal, width: 1.5),
+                borderSide: BorderSide(color: context.colors.accent, width: 1.5),
               ),
-              prefixIcon: const Icon(Icons.store, color: _teal),
+              prefixIcon: Icon(Icons.store, color: context.colors.accent),
             ),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Hotel name is required' : null,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? 'Hotel name is required'
+                : null,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildHotelTypeSelector() {
+  Widget _buildHotelTypeSelector(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -435,7 +457,7 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
           Text(
             'Hotel Type',
             style: GoogleFonts.outfit(
-              color: _text,
+              color: context.colors.text,
               fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
@@ -462,13 +484,13 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
     );
   }
 
-  Widget _buildCategorySelector() {
+  Widget _buildCategorySelector(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -476,7 +498,7 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
           Text(
             'Food Category',
             style: GoogleFonts.outfit(
-              color: _text,
+              color: context.colors.text,
               fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
@@ -484,7 +506,7 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
           const SizedBox(height: 4),
           Text(
             'What type of food do you specialize in?',
-            style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+            style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -494,18 +516,20 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
               (cat) {
                 final isSelected = _selectedSubCategory == cat.key;
                 return GestureDetector(
-                  onTap: () {
+                onTap: () {
                     setState(() => _selectedSubCategory = cat.key);
                     _scheduleDraftSave();
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10,),
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
-                      color: isSelected ? _teal : _card2,
+                      color: isSelected ? context.colors.accent : context.colors.subtleFill,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: isSelected ? _tealLight : _border,
+                        color: isSelected ? context.colors.accentSecondary : context.colors.border,
                       ),
                     ),
                     child: Row(
@@ -516,7 +540,7 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                         Text(
                           cat.label,
                           style: GoogleFonts.outfit(
-                            color: isSelected ? Colors.white : _muted,
+                            color: isSelected ? Colors.white : context.colors.mutedText,
                             fontSize: 13,
                             fontWeight:
                                 isSelected ? FontWeight.w600 : FontWeight.w400,
@@ -534,13 +558,13 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
     );
   }
 
-  Widget _buildContactFields() {
+  Widget _buildContactFields(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -548,7 +572,7 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
           Text(
             'Contact & Address',
             style: GoogleFonts.outfit(
-              color: _text,
+              color: context.colors.text,
               fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
@@ -556,22 +580,22 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
           const SizedBox(height: 12),
           TextFormField(
             controller: _phoneController,
-            style: GoogleFonts.outfit(color: _text, fontSize: 16),
+            style: GoogleFonts.outfit(color: context.colors.text, fontSize: 16),
             keyboardType: TextInputType.phone,
             decoration: InputDecoration(
               hintText: 'Phone Number',
-              hintStyle: GoogleFonts.outfit(color: _muted, fontSize: 14),
+              hintStyle: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 14),
               filled: true,
-              fillColor: _card2,
+              fillColor: context.colors.subtleFill,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _teal, width: 1.5),
+                borderSide: BorderSide(color: context.colors.accent, width: 1.5),
               ),
-              prefixIcon: const Icon(Icons.phone, color: _teal),
+              prefixIcon: Icon(Icons.phone, color: context.colors.accent),
             ),
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'Phone is required' : null,
@@ -579,26 +603,25 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
           const SizedBox(height: 12),
           TextFormField(
             controller: _addressController,
-            style: GoogleFonts.outfit(color: _text, fontSize: 16),
+            style: GoogleFonts.outfit(color: context.colors.text, fontSize: 16),
             maxLines: 2,
             decoration: InputDecoration(
               hintText: 'Hotel Address',
-              hintStyle: GoogleFonts.outfit(color: _muted, fontSize: 14),
+              hintStyle: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 14),
               filled: true,
-              fillColor: _card2,
+              fillColor: context.colors.subtleFill,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _teal, width: 1.5),
+                borderSide: BorderSide(color: context.colors.accent, width: 1.5),
               ),
-              prefixIcon:
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 30),
-                    child: Icon(Icons.location_on, color: _teal),
-                  ),
+              prefixIcon: Padding(
+                padding: EdgeInsets.only(bottom: 30),
+                child: Icon(Icons.location_on, color: context.colors.accent),
+              ),
             ),
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'Address is required' : null,
@@ -614,41 +637,67 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
-                color: _detectedCity != null ? _teal.withValues(alpha: 0.12) : _card2,
+                color: _detectedCity != null
+                    ? context.colors.accent.withValues(alpha: 0.12)
+                    : context.colors.subtleFill,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _detectedCity != null ? _teal : _border),
+                border:
+                    Border.all(color: _detectedCity != null ? context.colors.accent : context.colors.border),
               ),
               child: Row(
                 children: [
-                  if (_detectingLocation) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _teal)) else Icon(_detectedCity != null ? Icons.check_circle_rounded : Icons.my_location_rounded, color: _teal, size: 18),
+                  if (_detectingLocation)
+                    SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: context.colors.accent))
+                  else
+                    Icon(
+                        _detectedCity != null
+                            ? Icons.check_circle_rounded
+                            : Icons.my_location_rounded,
+                        color: context.colors.accent,
+                        size: 18),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       _detectedCity != null
                           ? 'Location set: ${cityLabelFor(_detectedCity!)}'
                           : 'Use my current location (required)',
-                      style: GoogleFonts.outfit(color: _text, fontSize: 14, fontWeight: FontWeight.w600),
+                      style: GoogleFonts.outfit(
+                          color: context.colors.text,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
               ),
             ),
           ),
+          if (_detectedCity == null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _pickCityManually,
+                child: const Text('Choose city manually'),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildSubmitButton() {
+  Widget _buildSubmitButton(BuildContext context) {
     return SizedBox(
       width: double.infinity,
       height: 54,
       child: ElevatedButton(
         onPressed: _isSaving ? null : _onSubmit,
         style: ElevatedButton.styleFrom(
-          backgroundColor: _teal,
+          backgroundColor: context.colors.accent,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: _teal.withValues(alpha: 0.4),
+          disabledBackgroundColor: context.colors.accent.withValues(alpha: 0.4),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -700,10 +749,10 @@ class _TypeTile extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isSelected ? _teal.withValues(alpha: 0.15) : _card2,
+          color: isSelected ? context.colors.accent.withValues(alpha: 0.15) : context.colors.subtleFill,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? _teal : _border,
+            color: isSelected ? context.colors.accent : context.colors.border,
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -712,10 +761,11 @@ class _TypeTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: isSelected ? _teal : _card,
+                color: isSelected ? context.colors.accent : context.colors.surface,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, color: isSelected ? Colors.white : _muted, size: 20),
+              child: Icon(icon,
+                  color: isSelected ? Colors.white : context.colors.mutedText, size: 20),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -725,7 +775,7 @@ class _TypeTile extends StatelessWidget {
                   Text(
                     title,
                     style: GoogleFonts.outfit(
-                      color: isSelected ? _tealLight : _text,
+                      color: isSelected ? context.colors.accentSecondary : context.colors.text,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
@@ -733,7 +783,7 @@ class _TypeTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                    style: GoogleFonts.outfit(color: context.colors.mutedText, fontSize: 12),
                   ),
                 ],
               ),
@@ -743,9 +793,9 @@ class _TypeTile extends StatelessWidget {
               height: 22,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isSelected ? _teal : Colors.transparent,
+                color: isSelected ? context.colors.accent : Colors.transparent,
                 border: Border.all(
-                  color: isSelected ? _teal : _muted,
+                  color: isSelected ? context.colors.accent : context.colors.mutedText,
                   width: 2,
                 ),
               ),

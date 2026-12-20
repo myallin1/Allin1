@@ -24,6 +24,8 @@ import '../../services/pwa_cache_platform_stub.dart'
     if (dart.library.html) '../../services/pwa_cache_platform_web.dart';
 import '../../services/update_service.dart';
 import '../../services/web_version_checker.dart';
+import '../../services/theme_context_extensions.dart';
+import '../../services/hive_cache.dart';
 import '../../widgets/download_app_banner.dart';
 import '../invite_friends_screen.dart';
 import 'hero_earnings_screen.dart';
@@ -38,12 +40,12 @@ class HeroSideDrawer extends StatefulWidget {
 }
 
 class _HeroSideDrawerState extends State<HeroSideDrawer> {
-  static const Color _pink = Color(0xFFFF4FA3);
-  static const Color _pinkSoft = Color(0xFFFF9CCC);
-  static const Color _pinkDark = Color(0xFFBE2A7A);
-  static const Color _text = Color(0xFF1A1A2E);
-  static const Color _muted = Color(0xFF8F5A78);
-  static const Color _red = Color(0xFFFF5252);
+  Color get _pink => context.colors.accent;
+  Color get _pinkSoft => context.colors.accentSecondary;
+  Color get _pinkDark => context.colors.accentSecondary;
+  Color get _text => context.colors.text;
+  Color get _muted => context.colors.mutedText;
+  static const Color _red = Colors.red;
 
   String _status = 'offline';
   int _heroCoins = 0;
@@ -114,7 +116,7 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
 
       if (!WebVersionChecker.instance.isUpdateAvailable) {
         messenger.showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('You already have the latest version.'),
             backgroundColor: _pink,
             behavior: SnackBarBehavior.floating,
@@ -124,7 +126,7 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
       }
 
       messenger.showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Updating…'),
           backgroundColor: _pink,
           behavior: SnackBarBehavior.floating,
@@ -144,7 +146,7 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
     );
     if (!launched && mounted) {
       messenger.showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Unable to open the update link right now.'),
           backgroundColor: _red,
           behavior: SnackBarBehavior.floating,
@@ -174,11 +176,15 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
     if (user == null || _loggingOut) return;
     setState(() => _loggingOut = true);
     try {
-      await FirebaseFirestore.instance.collection('heroes').doc(user.uid).set({
-        'activeRideId': null,
-        'lastUpdated': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true),);
+      await FirebaseFirestore.instance.collection('heroes').doc(user.uid).set(
+        {
+          'activeRideId': null,
+          'lastUpdated': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
       await FirebaseDatabase.instance.ref('online_heroes/${user.uid}').remove();
+      await HiveCache.clearAll();
       await FirebaseAuth.instance.signOut();
     } catch (e) {
       if (!mounted) return;
@@ -210,7 +216,7 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [_pink, _pinkDark],
                   begin: Alignment.topLeft,
@@ -222,7 +228,8 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
                   const CircleAvatar(
                     radius: 28,
                     backgroundColor: Colors.white24,
-                    child: Icon(Icons.local_taxi_rounded, color: Colors.white, size: 28),
+                    child: Icon(Icons.local_taxi_rounded,
+                        color: Colors.white, size: 28),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -234,26 +241,34 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
                               ? user!.displayName!
                               : 'Hero',
                           style: const TextStyle(
-                              color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800,),
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                         if (user?.phoneNumber != null)
                           Text(
                             user!.phoneNumber!,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                            style: const TextStyle(
+                                color: Colors.white70, fontSize: 12),
                           ),
                         const SizedBox(height: 4),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.18),
                             borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.28)),
                           ),
                           child: Text(
                             _status.toUpperCase(),
                             style: GoogleFonts.outfit(
-                              fontSize: 9, color: Colors.white, fontWeight: FontWeight.w800,
+                              fontSize: 9,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -272,13 +287,14 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Material(
-                color: const Color(0xFF10102A),
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: _openHelpSupport,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
                     child: Row(
                       children: [
                         const Text('🪙', style: TextStyle(fontSize: 18)),
@@ -289,21 +305,28 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
                             children: [
                               Text(
                                 'Hero Coins: $_heroCoins',
-                                style: const TextStyle(
-                                  fontSize: 12, color: Color(0xFFEEEEF5), fontWeight: FontWeight.w700,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: context.colors.text,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               Text(
                                 '= Rs.${rupeesValue.toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                  fontSize: 10, color: Color(0xFF6C63FF), fontWeight: FontWeight.w600,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: context.colors.accent,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const Text('Earn more →',
-                            style: TextStyle(fontSize: 9, color: Color(0xFF7777A0)),),
+                        Text(
+                          'Earn more →',
+                          style: TextStyle(
+                              fontSize: 9, color: context.colors.mutedText),
+                        ),
                       ],
                     ),
                   ),
@@ -316,7 +339,7 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     colors: [_pink, _pinkSoft],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -331,11 +354,14 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
                       child: Text(
                         'Claim FREE Paytm Soundbox!',
                         style: GoogleFonts.outfit(
-                          color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
-                    const Icon(Icons.phone_in_talk_rounded, color: Colors.white, size: 16),
+                    const Icon(Icons.phone_in_talk_rounded,
+                        color: Colors.white, size: 16),
                   ],
                 ),
               ),
@@ -343,13 +369,15 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
             const SizedBox(height: 8),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.settings_rounded, color: _pink),
-              title: const Text('Settings', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
+              leading: Icon(Icons.settings_rounded, color: _pink),
+              title: Text('Settings',
+                  style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
               onTap: _openSettings,
             ),
             ListTile(
-              leading: const Icon(Icons.support_agent_rounded, color: _pink),
-              title: const Text('Help & Support', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
+              leading: Icon(Icons.support_agent_rounded, color: _pink),
+              title: Text('Help & Support',
+                  style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
               onTap: _openHelpSupport,
             ),
             // NEW (Aug 11 2026 — Recovery System): escape hatch for the
@@ -359,14 +387,16 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
             // themselves up for new pings without waiting on any
             // automatic timeout.
             ListTile(
-              leading: const Icon(Icons.build_circle_rounded, color: _pink),
-              title: const Text('Incomplete / Stuck Tasks', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
+              leading: Icon(Icons.build_circle_rounded, color: _pink),
+              title: Text('Incomplete / Stuck Tasks',
+                  style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.push(
                   context,
                   MaterialPageRoute<void>(
-                    settings: const RouteSettings(name: '/hero/HeroIncompleteTasksScreen'),
+                    settings: const RouteSettings(
+                        name: '/hero/HeroIncompleteTasksScreen'),
                     builder: (_) => const HeroIncompleteTasksScreen(),
                   ),
                 );
@@ -377,14 +407,16 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
             // monitor. Fetch-on-demand + Hive cached, same architecture
             // as the admin analytics screens — never a live listener.
             ListTile(
-              leading: const Icon(Icons.bar_chart_rounded, color: _pink),
-              title: const Text('Earnings & Online Time', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
+              leading: Icon(Icons.bar_chart_rounded, color: _pink),
+              title: Text('Earnings & Online Time',
+                  style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.push(
                   context,
                   MaterialPageRoute<void>(
-                    settings: const RouteSettings(name: '/hero/HeroEarningsScreen'),
+                    settings:
+                        const RouteSettings(name: '/hero/HeroEarningsScreen'),
                     builder: (_) => const HeroEarningsScreen(),
                   ),
                 );
@@ -400,11 +432,15 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
             // code pointing at the HERO app and a recruitment pitch
             // instead of a "try this app" pitch.
             ListTile(
-              leading: const Icon(Icons.group_add_rounded, color: _pink),
-              title: const Text('Refer a Hero',
-                  style: TextStyle(color: _text, fontWeight: FontWeight.w600),),
-              subtitle: const Text('Share your QR / link and grow the team',
-                  style: TextStyle(color: _muted, fontSize: 11),),
+              leading: Icon(Icons.group_add_rounded, color: _pink),
+              title: Text(
+                'Refer a Hero',
+                style: TextStyle(color: _text, fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                'Share your QR / link and grow the team',
+                style: TextStyle(color: _muted, fontSize: 11),
+              ),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.push(
@@ -420,8 +456,9 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.update_rounded, color: Color(0xFF6C63FF)),
-              title: const Text('Check for Updates', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
+              leading: Icon(Icons.update_rounded, color: _pink),
+              title: Text('Check for Updates',
+                  style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
               onTap: () {
                 Navigator.pop(context);
                 unawaited(_openHeroUpdateUrl());
@@ -430,13 +467,16 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
             ListTile(
               leading: _loggingOut
                   ? const SizedBox(
-                      width: 20, height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: _red),
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: _red),
                     )
                   : const Icon(Icons.logout_rounded, color: _red),
               title: Text(
                 _loggingOut ? 'Going Offline...' : 'Logout / Go Offline',
-                style: const TextStyle(color: _red, fontWeight: FontWeight.w600),
+                style:
+                    TextStyle(color: _red, fontWeight: FontWeight.w600),
               ),
               onTap: _loggingOut ? null : _logoutAndGoOffline,
             ),
@@ -446,7 +486,10 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
               padding: const EdgeInsets.all(20),
               child: Text(
                 'v1.0.0',
-                style: TextStyle(color: _muted.withValues(alpha: 0.6), fontSize: 12, letterSpacing: 0.5),
+                style: TextStyle(
+                    color: _muted.withValues(alpha: 0.6),
+                    fontSize: 12,
+                    letterSpacing: 0.5),
               ),
             ),
           ],
@@ -459,11 +502,6 @@ class _HeroSideDrawerState extends State<HeroSideDrawer> {
 class _HeroHelpSupportScreen extends StatelessWidget {
   const _HeroHelpSupportScreen();
 
-  static const Color _pink = Color(0xFFFF4FA3);
-  static const Color _green = Color(0xFF10B759);
-  static const Color _text = Color(0xFF3D1230);
-  static const Color _muted = Color(0xFF8F5A78);
-
   Future<void> _launchSupport(BuildContext context, Uri uri) async {
     final messenger = ScaffoldMessenger.of(context);
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -471,7 +509,7 @@ class _HeroHelpSupportScreen extends StatelessWidget {
       messenger.showSnackBar(
         const SnackBar(
           content: Text('Unable to open support right now.'),
-          backgroundColor: Color(0xFFFF5252),
+          backgroundColor: Colors.red,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -481,10 +519,10 @@ class _HeroHelpSupportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFBFE),
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: _text,
+        backgroundColor: context.colors.surface,
+        foregroundColor: context.colors.appBarForeground,
         title: Text(
           'Hero Help & Support',
           style: GoogleFonts.outfit(fontWeight: FontWeight.w900),
@@ -497,29 +535,38 @@ class _HeroHelpSupportScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_pink, Color(0xFFFF9CCC)],
+                gradient: LinearGradient(
+                  colors: [context.colors.accent, context.colors.accentSecondary],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x24FF4FA3), blurRadius: 22, offset: Offset(0, 10)),
+                boxShadow: [
+                  BoxShadow(
+                      color: context.colors.accent.withValues(alpha: 0.14),
+                      blurRadius: 22,
+                      offset: Offset(0, 10)),
                 ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.health_and_safety_rounded, color: Colors.white, size: 42),
+                  const Icon(Icons.health_and_safety_rounded,
+                      color: Colors.white, size: 42),
                   const SizedBox(height: 14),
                   Text(
                     'NJ Tech Hero Support',
-                    style: GoogleFonts.outfit(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900),
+                    style: GoogleFonts.outfit(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Need help during live testing? Contact our team instantly.',
-                    style: GoogleFonts.outfit(color: Colors.white.withValues(alpha: 0.92), fontWeight: FontWeight.w700),
+                    style: GoogleFonts.outfit(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
@@ -529,22 +576,24 @@ class _HeroHelpSupportScreen extends StatelessWidget {
               icon: Icons.chat_rounded,
               title: 'WhatsApp Support',
               subtitle: 'Message NJ Tech Hero support',
-              color: _green,
-              onTap: () => _launchSupport(context, Uri.parse('https://wa.me/918681869091')),
+              color: context.colors.accentTertiary,
+              onTap: () => _launchSupport(
+                  context, Uri.parse('https://wa.me/918681869091')),
             ),
             const SizedBox(height: 12),
             _SupportButton(
               icon: Icons.phone_in_talk_rounded,
               title: 'Call for Help',
               subtitle: 'Dial 8681869091',
-              color: _pink,
+              color: context.colors.accent,
               onTap: () => _launchSupport(context, Uri.parse('tel:8681869091')),
             ),
             const SizedBox(height: 16),
             Text(
               'We are monitoring the Erode live test. Stay online only when ready to accept rides.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(color: _muted, fontSize: 12, fontWeight: FontWeight.w700),
+              style: GoogleFonts.outfit(
+                  color: context.colors.mutedText, fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -571,7 +620,7 @@ class _SupportButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: context.colors.surface,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
@@ -581,8 +630,11 @@ class _SupportButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: color.withValues(alpha: 0.22)),
-            boxShadow: const [
-              BoxShadow(color: Color(0x12FF4FA3), blurRadius: 18, offset: Offset(0, 8)),
+            boxShadow: [
+              BoxShadow(
+                  color: context.colors.accent.withValues(alpha: 0.07),
+                  blurRadius: 18,
+                  offset: Offset(0, 8)),
             ],
           ),
           child: Row(
@@ -590,7 +642,9 @@ class _SupportButton extends StatelessWidget {
               Container(
                 width: 50,
                 height: 50,
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(16)),
                 child: Icon(icon, color: color, size: 28),
               ),
               const SizedBox(width: 14),
@@ -598,8 +652,16 @@ class _SupportButton extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: GoogleFonts.outfit(color: _HeroHelpSupportScreen._text, fontSize: 16, fontWeight: FontWeight.w900)),
-                    Text(subtitle, style: GoogleFonts.outfit(color: _HeroHelpSupportScreen._muted, fontSize: 12, fontWeight: FontWeight.w700)),
+                    Text(title,
+                        style: GoogleFonts.outfit(
+                            color: context.colors.text,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900)),
+                    Text(subtitle,
+                        style: GoogleFonts.outfit(
+                            color: context.colors.mutedText,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700)),
                   ],
                 ),
               ),

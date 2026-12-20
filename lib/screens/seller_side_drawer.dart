@@ -12,25 +12,26 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/food_models.dart';
+import '../services/session_service.dart';
 import '../widgets/download_app_banner.dart';
 import 'seller_settings_screen.dart';
 
 class SellerSideDrawer extends StatelessWidget {
   final SellerModel? seller;
-  
+
   const SellerSideDrawer({super.key, this.seller});
 
   static const Color _teal = Color(0xFF11998E);
   static const Color _tealLight = Color(0xFF38EF7D);
-  static const Color _text = Color(0xFF1A1A1A);
-  static const Color _muted = Color(0xFF6B7280);
-  static const Color _bg = Color(0xFFF7FAF8);
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final text = Theme.of(context).colorScheme.onSurface;
+    final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
     return Drawer(
-      backgroundColor: _bg,
+      backgroundColor: bg,
       child: SafeArea(
         child: Column(
           children: [
@@ -50,17 +51,24 @@ class SellerSideDrawer extends StatelessWidget {
                   const CircleAvatar(
                     radius: 28,
                     backgroundColor: Colors.white24,
-                    child: Icon(Icons.storefront_rounded, color: Colors.white, size: 28),
+                    child: Icon(Icons.storefront_rounded,
+                        color: Colors.white, size: 28),
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    user?.displayName?.trim().isNotEmpty ?? false ? user!.displayName! : 'Seller',
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+                    user?.displayName?.trim().isNotEmpty ?? false
+                        ? user!.displayName!
+                        : 'Seller',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800),
                   ),
                   if (user?.email != null)
                     Text(
                       user!.email!,
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                 ],
               ),
@@ -73,7 +81,8 @@ class SellerSideDrawer extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.1)),
                 ),
                 child: Row(
                   children: [
@@ -83,19 +92,26 @@ class SellerSideDrawer extends StatelessWidget {
                         color: _teal.withValues(alpha: 0.2),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.account_balance_wallet_rounded, color: _tealLight, size: 20),
+                      child: const Icon(Icons.account_balance_wallet_rounded,
+                          color: _tealLight, size: 20),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Usage Fee Wallet', style: TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text('Usage Fee Wallet',
+                              style: TextStyle(
+                                  color: muted,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600)),
                           const SizedBox(height: 4),
                           Text(
                             '₹${seller!.walletBalance.toStringAsFixed(2)}',
                             style: TextStyle(
-                              color: seller!.walletBalance < 0 ? Colors.redAccent : Colors.white,
+                              color: seller!.walletBalance < 0
+                                  ? Colors.redAccent
+                                  : Colors.white,
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                             ),
@@ -109,13 +125,15 @@ class SellerSideDrawer extends StatelessWidget {
             if (seller?.role != 'staff')
               ListTile(
                 leading: const Icon(Icons.settings_rounded, color: _teal),
-                title: const Text('Settings', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
+                title: Text('Settings',
+                    style: TextStyle(color: text, fontWeight: FontWeight.w600)),
                 onTap: () {
                   Navigator.pop(context);
                   Navigator.push(
                     context,
                     MaterialPageRoute<void>(
-                      settings: const RouteSettings(name: '/seller/SellerSettingsScreen'),
+                      settings: const RouteSettings(
+                          name: '/seller/SellerSettingsScreen'),
                       builder: (_) => const SellerSettingsScreen(),
                     ),
                   );
@@ -130,13 +148,16 @@ class SellerSideDrawer extends StatelessWidget {
             // clearing app storage. Mirrors that exact same pattern here
             // so every vertical behaves consistently.
             ListTile(
-              leading: const Icon(Icons.logout_rounded, color: Colors.redAccent),
-              title: const Text('Logout', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
+              leading:
+                  const Icon(Icons.logout_rounded, color: Colors.redAccent),
+              title: Text('Logout',
+                  style: TextStyle(color: text, fontWeight: FontWeight.w600)),
               onTap: () async {
                 Navigator.pop(context);
-                await FirebaseAuth.instance.signOut();
+                await SessionService().clearSession();
                 if (context.mounted) {
-                  Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                  Navigator.of(context)
+                      .pushNamedAndRemoveUntil('/', (route) => false);
                 }
               },
             ),
@@ -146,7 +167,10 @@ class SellerSideDrawer extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               child: Text(
                 'v1.0.0',
-                style: TextStyle(color: _muted.withValues(alpha: 0.6), fontSize: 12, letterSpacing: 0.5),
+                style: TextStyle(
+                    color: muted.withValues(alpha: 0.6),
+                    fontSize: 12,
+                    letterSpacing: 0.5),
               ),
             ),
           ],

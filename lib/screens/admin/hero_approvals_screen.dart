@@ -15,19 +15,14 @@ import '../../config/city_config.dart';
 import '../../config/hero_skill_catalog.dart';
 import '../../services/chitti/chitti_voice_service.dart';
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/theme_context_extensions.dart';
 import 'admin_hero_details_screen.dart';
 
 // ── Theme (matches admin dashboard) ────────────────────────────
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 const Color _red = Color(0xFFFF5252);
 const Color _purple = Color(0xFF6C63FF);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x1AFFFFFF);
 
 class HeroApprovalsScreen extends StatefulWidget {
   const HeroApprovalsScreen({super.key});
@@ -68,12 +63,12 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: _text, size: 18),
+          icon: Icon(Icons.arrow_back_ios_new, color: context.colors.appBarForeground, size: 18),
           onPressed: () => Navigator.pop(context),
         ),
         title: Row(
@@ -83,7 +78,7 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
             Text(
               'Hero Approvals',
               style: GoogleFonts.outfit(
-                color: _text,
+                color: context.colors.appBarForeground,
                 fontWeight: FontWeight.w800,
                 fontSize: 18, // FIX (UI standardization, Aug 11 2026): app-bar titles are 18sp app-wide
               ),
@@ -122,7 +117,7 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
                   ],
                 ),
               ),
-              Container(height: 1, color: _border),
+              Container(height: 1, color: context.colors.border),
             ],
           ),
         ),
@@ -157,8 +152,8 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
                     const SizedBox(height: 8),
                     Text(
                       '${snap.error}',
-                      style: const TextStyle(
-                        color: _muted,
+                      style: TextStyle(
+                        color: context.colors.mutedText,
                         fontSize: 12,
                       ),
                       textAlign: TextAlign.center,
@@ -204,7 +199,7 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
                     style: GoogleFonts.outfit(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: _text,
+                      color: context.colors.text,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -212,7 +207,7 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
                     isPendingTab ? 'All heroes are approved!' : 'Nobody has been rejected — nothing to review here.',
                     style: GoogleFonts.notoSansTamil(
                       fontSize: 12,
-                      color: _muted,
+                      color: context.colors.mutedText,
                     ),
                   ),
                 ],
@@ -348,7 +343,7 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: _surface,
+          backgroundColor: ctx.colors.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text(
             'Cannot Approve — Incomplete KYC',
@@ -358,7 +353,7 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
             '"${data['name'] ?? uid}" is missing:\n\n'
             '${missing.map((m) => '• $m').join('\n')}\n\n'
             'Ask the hero to complete these in the app/PWA before approving.',
-            style: const TextStyle(color: _muted),
+            style: TextStyle(color: ctx.colors.mutedText),
           ),
           actions: [
             ElevatedButton(
@@ -375,20 +370,20 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _surface,
+        backgroundColor: ctx.colors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
+        title: Text(
           'Approve Hero',
-          style: TextStyle(color: _text, fontWeight: FontWeight.w700),
+          style: TextStyle(color: ctx.colors.text, fontWeight: FontWeight.w700),
         ),
         content: Text(
           'Approve "${data['name'] ?? uid}"? This will create/merge their captain profile.',
-          style: const TextStyle(color: _muted),
+          style: TextStyle(color: ctx.colors.mutedText),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(color: _muted)),
+            child: Text('Cancel', style: TextStyle(color: ctx.colors.mutedText)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -515,7 +510,7 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: _surface,
+          backgroundColor: ctx.colors.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text(
             'Reject Hero',
@@ -527,20 +522,20 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
             children: [
               Text(
                 'Reject "${data['name'] ?? uid}"? They will be notified.',
-                style: const TextStyle(color: _muted),
+                style: TextStyle(color: ctx.colors.mutedText),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: reasonController,
                 autofocus: true,
                 maxLines: 2,
-                style: const TextStyle(color: _text),
-                decoration: const InputDecoration(
+                style: TextStyle(color: ctx.colors.text),
+                decoration: InputDecoration(
                   hintText: 'Reason for rejection (required)',
-                  hintStyle: TextStyle(color: _muted),
+                  hintStyle: TextStyle(color: ctx.colors.mutedText),
                   filled: true,
-                  fillColor: _card,
-                  border: OutlineInputBorder(),
+                  fillColor: ctx.colors.subtleFill,
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (_) => setDialogState(() {}),
               ),
@@ -549,7 +544,7 @@ class _HeroApprovalsScreenState extends State<HeroApprovalsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel', style: TextStyle(color: _muted)),
+              child: Text('Cancel', style: TextStyle(color: ctx.colors.mutedText)),
             ),
             ElevatedButton(
               onPressed: reasonController.text.trim().isEmpty
@@ -663,21 +658,21 @@ class _ApprovalTabChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? _gold.withValues(alpha: 0.18) : _card,
+          color: selected ? _gold.withValues(alpha: 0.18) : context.colors.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: selected ? _gold : _border),
+          border: Border.all(color: selected ? _gold : context.colors.border),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 15, color: selected ? _gold : _muted),
+            Icon(icon, size: 15, color: selected ? _gold : context.colors.mutedText),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: selected ? _gold : _muted,
+                color: selected ? _gold : context.colors.mutedText,
               ),
             ),
           ],
@@ -729,7 +724,7 @@ class _HeroApprovalCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _card,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0x33FFBB00)),
       ),
@@ -765,16 +760,16 @@ class _HeroApprovalCard extends StatelessWidget {
                   children: [
                     Text(
                       name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
-                        color: _text,
+                        color: context.colors.text,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     if (phone.isNotEmpty)
                       Text(
                         phone,
-                        style: const TextStyle(fontSize: 11, color: _muted),
+                        style: TextStyle(fontSize: 11, color: context.colors.mutedText),
                       ),
                   ],
                 ),
@@ -790,7 +785,7 @@ class _HeroApprovalCard extends StatelessWidget {
               if (createdAt != null)
                 Text(
                   '${createdAt.toDate().day}/${createdAt.toDate().month}',
-                  style: const TextStyle(fontSize: 10, color: _muted),
+                  style: TextStyle(fontSize: 10, color: context.colors.mutedText),
                 ),
             ],
           ),
@@ -809,7 +804,7 @@ class _HeroApprovalCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Skill Hero — ${skills.map(heroSkillLabel).join(', ')}',
-                    style: const TextStyle(fontSize: 11, color: _muted),
+                    style: TextStyle(fontSize: 11, color: context.colors.mutedText),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -822,15 +817,15 @@ class _HeroApprovalCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   vehicleType.isNotEmpty ? vehicleType : 'N/A',
-                  style: const TextStyle(fontSize: 11, color: _muted),
+                  style: TextStyle(fontSize: 11, color: context.colors.mutedText),
                 ),
                 const SizedBox(width: 12),
-                const Icon(Icons.pin, size: 14, color: _muted),
+                Icon(Icons.pin, size: 14, color: context.colors.mutedText),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     vehicleNumber.isNotEmpty ? vehicleNumber : 'N/A',
-                    style: const TextStyle(fontSize: 11, color: _muted),
+                    style: TextStyle(fontSize: 11, color: context.colors.mutedText),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -840,7 +835,7 @@ class _HeroApprovalCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               email,
-              style: const TextStyle(fontSize: 10, color: _muted),
+              style: TextStyle(fontSize: 10, color: context.colors.mutedText),
               overflow: TextOverflow.ellipsis,
             ),
           ],
@@ -856,11 +851,11 @@ class _HeroApprovalCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.cake_rounded, size: 13, color: _muted),
+                Icon(Icons.cake_rounded, size: 13, color: context.colors.mutedText),
                 const SizedBox(width: 6),
                 Text(
                   dob.isNotEmpty ? dob : 'DOB: N/A',
-                  style: const TextStyle(fontSize: 11, color: _muted),
+                  style: TextStyle(fontSize: 11, color: context.colors.mutedText),
                 ),
               ],
             ),
@@ -869,12 +864,12 @@ class _HeroApprovalCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.home_rounded, size: 13, color: _muted),
+                  Icon(Icons.home_rounded, size: 13, color: context.colors.mutedText),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       address,
-                      style: const TextStyle(fontSize: 11, color: _muted),
+                      style: TextStyle(fontSize: 11, color: context.colors.mutedText),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -891,8 +886,8 @@ class _HeroApprovalCard extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: onView,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _muted,
-                    side: const BorderSide(color: _border),
+                    foregroundColor: context.colors.mutedText,
+                    side: BorderSide(color: context.colors.border),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),

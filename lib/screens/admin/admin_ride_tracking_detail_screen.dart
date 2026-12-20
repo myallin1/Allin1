@@ -8,18 +8,12 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/firestore_usage_tracking.dart';
+import '../../services/theme_context_extensions.dart';
 import '../../widgets/allin1_map_widget.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 const Color _green = Color(0xFF00C853);
 const Color _red = Color(0xFFFF5252);
 const Color _amber = Color(0xFFFFBB00);
-
-const Color _pink = Color(0xFFFF4FA3);
 const LatLng _erodeCenter = LatLng(11.3410, 77.7172);
 
 class AdminRideTrackingDetailScreen extends StatefulWidget {
@@ -41,6 +35,13 @@ class AdminRideTrackingDetailScreen extends StatefulWidget {
 
 class _AdminRideTrackingDetailScreenState
     extends State<AdminRideTrackingDetailScreen> {
+  Color get _bg => context.colors.background;
+  Color get _surface => context.colors.surface;
+  Color get _card => context.colors.elevatedSurface;
+  Color get _text => context.colors.text;
+  Color get _muted => context.colors.mutedText;
+  Color get _pink => context.colors.accent;
+
   LatLng? _heroLocation;
   late final StreamSubscription<DatabaseEvent> _liveLocationSub;
 
@@ -185,7 +186,7 @@ class _AdminRideTrackingDetailScreenState
                 if (reached)
                   Text(
                     '${ts.toDate().hour.toString().padLeft(2, '0')}:${ts.toDate().minute.toString().padLeft(2, '0')}',
-                    style: const TextStyle(color: _muted, fontSize: 11),
+                    style: TextStyle(color: _muted, fontSize: 11),
                   ),
               ],
             ),
@@ -201,7 +202,7 @@ class _AdminRideTrackingDetailScreenState
       backgroundColor: _bg,
       appBar: AppBar(
         backgroundColor: _surface,
-        title: const Text(
+        title: Text(
           'Ride Tracking',
           style: TextStyle(color: _text, fontWeight: FontWeight.bold),
         ),
@@ -216,12 +217,12 @@ class _AdminRideTrackingDetailScreenState
             return Center(
               child: Text(
                 'Error: ${snapshot.error}',
-                style: const TextStyle(color: _muted),
+                style: TextStyle(color: _muted),
               ),
             );
           }
           if (!snapshot.hasData || !snapshot.data!.exists) {
-            return const Center(
+            return Center(
               child: CircularProgressIndicator(color: _pink),
             );
           }
@@ -299,7 +300,7 @@ class _AdminRideTrackingDetailScreenState
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: markers.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: Text(
                               'No location data yet',
                               style: TextStyle(color: _muted),
@@ -312,7 +313,7 @@ class _AdminRideTrackingDetailScreenState
                   ),
                 ),
                 if (_heroLocation == null)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text(
                       'Hero live location not available yet (waiting for GPS ping)',
@@ -334,14 +335,14 @@ class _AdminRideTrackingDetailScreenState
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Customer',
                                 style: TextStyle(color: _muted, fontSize: 11),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 customerName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: _text,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -388,14 +389,14 @@ class _AdminRideTrackingDetailScreenState
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Hero',
                                 style: TextStyle(color: _muted, fontSize: 11),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 heroName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: _text,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -403,7 +404,7 @@ class _AdminRideTrackingDetailScreenState
                               if (heroVehicleNumber.isNotEmpty)
                                 Text(
                                   heroVehicleNumber,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: _muted,
                                     fontSize: 11,
                                   ),
@@ -450,7 +451,7 @@ class _AdminRideTrackingDetailScreenState
                             Expanded(
                               child: Text(
                                 pickupAddress,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: _text,
                                   fontSize: 13,
                                 ),
@@ -458,7 +459,7 @@ class _AdminRideTrackingDetailScreenState
                             ),
                           ],
                         ),
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(
                             vertical: 4,
                             horizontal: 8,
@@ -479,7 +480,7 @@ class _AdminRideTrackingDetailScreenState
                             Expanded(
                               child: Text(
                                 dropAddress,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: _text,
                                   fontSize: 13,
                                 ),
@@ -491,13 +492,13 @@ class _AdminRideTrackingDetailScreenState
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'Fare',
                               style: TextStyle(color: _muted, fontSize: 12),
                             ),
                             Text(
                               'Rs.${fare.toStringAsFixed(0)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: _text,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
@@ -523,7 +524,7 @@ class _AdminRideTrackingDetailScreenState
                       children: [
                         Text(
                           'Status: ${status.toUpperCase()}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: _pink,
                             fontWeight: FontWeight.bold,
                             fontSize: 13,

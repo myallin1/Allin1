@@ -13,6 +13,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../services/hive_cache.dart';
+import '../services/firestore_usage_tracking.dart';
 import '../services/local_sync_service.dart';
 import '../services/theme_service.dart';
 
@@ -20,17 +21,17 @@ import '../services/theme_service.dart';
 // screen's PRIMARY/SECONDARY brand color (not a decorative accent), so
 // they get their own local sync rather than the shared app_palette.dart.
 Color kSurface = const Color(0xFF0D0D18);
-Color kCard    = const Color(0xFF141420);
-Color kCard2   = const Color(0xFF1A1A28);
-Color kPurple  = const Color(0xFF7B6FE0);
+Color kCard = const Color(0xFF141420);
+Color kCard2 = const Color(0xFF1A1A28);
+Color kPurple = const Color(0xFF7B6FE0);
 Color kPurple2 = const Color(0xFF7B6FE0);
-Color kText    = const Color(0xFFEEEEF5);
-Color kMuted   = const Color(0xFF7777A0);
-Color kBorder  = const Color(0x267B6FE0);
+Color kText = const Color(0xFFEEEEF5);
+Color kMuted = const Color(0xFF7777A0);
+Color kBorder = const Color(0x267B6FE0);
 const Color kOrange = Color(0xFFE07C6F);
-const Color kGreen  = Color(0xFF3DBA6F);
-const Color kGold   = Color(0xFFF5C542);
-const Color kRed    = Color(0xFFE05555);
+const Color kGreen = Color(0xFF3DBA6F);
+const Color kGold = Color(0xFFF5C542);
+const Color kRed = Color(0xFFE05555);
 
 void _syncProfilePalette(BuildContext context) {
   ThemeService ts;
@@ -79,15 +80,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       _currentUser = user;
-      
+
       // Zero Database Wastage: Try local cache first
       final cachedProfile = await HiveCache.getCachedUserProfile();
       if (cachedProfile != null) {
         if (mounted) {
           setState(() {
-            _nameController.text = cachedProfile['name']?.toString() ?? user.displayName ?? '';
-            _emailController.text = cachedProfile['email']?.toString() ?? user.email ?? '';
-            _phoneController.text = cachedProfile['phone']?.toString() ?? user.phoneNumber ?? '';
+            _nameController.text =
+                cachedProfile['name']?.toString() ?? user.displayName ?? '';
+            _emailController.text =
+                cachedProfile['email']?.toString() ?? user.email ?? '';
+            _phoneController.text =
+                cachedProfile['phone']?.toString() ?? user.phoneNumber ?? '';
           });
         }
       } else {
@@ -106,14 +110,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _loadProfileFromFirestore(String uid) async {
     try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .trackedGet(screen: 'profile', action: 'user_profile');
       final data = doc.data() ?? {};
       final phone = (data['phoneNumber'] as String?)?.trim();
       final phoneAlt = (data['phone'] as String?)?.trim();
       final resolvedPhone = (phone != null && phone.isNotEmpty)
           ? phone
           : (phoneAlt != null && phoneAlt.isNotEmpty ? phoneAlt : null);
-          
+
       final name = data['name'] as String? ?? _currentUser?.displayName ?? '';
       final email = data['email'] as String? ?? _currentUser?.email ?? '';
 
@@ -124,9 +131,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (email.isNotEmpty) _emailController.text = email;
         });
       }
-      
+
       // Warm up the cache for next time
       await HiveCache.cacheUserProfile({
+        'uid': _currentUser?.uid ?? '',
         'name': name,
         'email': email,
         'phone': resolvedPhone ?? '',
@@ -145,19 +153,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (_currentUser != null) {
         final newName = _nameController.text.trim();
         await _currentUser!.updateDisplayName(newName);
-        
+
         // Write to Firestore
         await FirebaseFirestore.instance
             .collection('users')
             .doc(_currentUser!.uid)
-            .set({
-          'name': newName,
-          'email': _emailController.text.trim(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true),);
+            .set(
+          {
+            'name': newName,
+            'email': _emailController.text.trim(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true),
+        );
 
         // Update Local Cache immediately (Zero Wastage)
         await HiveCache.cacheUserProfile({
+          'uid': _currentUser?.uid ?? '',
           'name': newName,
           'email': _emailController.text.trim(),
           'phone': _phoneController.text.trim(),
@@ -210,7 +222,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         title: Text(
           'Profile',
-          style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: kText),
+          style: GoogleFonts.outfit(
+              fontSize: 18, fontWeight: FontWeight.w800, color: kText),
         ),
         actions: [
           if (!_isEditing)
@@ -531,6 +544,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (confirm ?? false) {
               // ── Local-First: wipe cache before signing out ──
               await LocalSyncService.instance.clearAll();
+              await HiveCache.clearAll();
               await FirebaseAuth.instance.signOut();
               if (mounted) {
                 Navigator.of(context).popUntil((route) => route.isFirst);

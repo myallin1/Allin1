@@ -21,10 +21,6 @@ import 'hero_search_radar_screen.dart';
 import 'service_request_tracking_screen.dart';
 
 const Color _kPink = Color(0xFFFF4FA3);
-const Color _kBg = Color(0xFFFFFFFF);
-const Color _kSurface = Color(0xFFF8F8FF);
-const Color _kText = Color(0xFF1A1A2E);
-const Color _kMuted = Color(0xFF9999BB);
 
 class GroceryOrderStatusScreen extends StatelessWidget {
   const GroceryOrderStatusScreen({super.key});
@@ -32,26 +28,30 @@ class GroceryOrderStatusScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
+    final theme = Theme.of(context);
+    final bg = theme.scaffoldBackgroundColor;
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
 
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: bg,
       appBar: AppBar(
-        backgroundColor: _kBg,
+        backgroundColor: bg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: _kText, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              color: text, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text('Order Status',
             style: GoogleFonts.outfit(
-                color: _kText, fontWeight: FontWeight.w800, fontSize: 18)),
+                color: text, fontWeight: FontWeight.w800, fontSize: 18)),
         centerTitle: true,
       ),
       body: user == null
           ? Center(
               child: Text('Please sign in to see your orders.',
-                  style: GoogleFonts.outfit(color: _kMuted)),
+                  style: GoogleFonts.outfit(color: muted)),
             )
           : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               // No .orderBy('createdAt') — same composite-index
@@ -70,7 +70,7 @@ class GroceryOrderStatusScreen extends StatelessWidget {
                 if (snapshot.hasError) {
                   return Center(
                     child: Text('Could not load your orders.',
-                        style: GoogleFonts.outfit(color: _kMuted)),
+                        style: GoogleFonts.outfit(color: muted)),
                   );
                 }
                 final requests = (snapshot.data?.docs ?? [])
@@ -94,7 +94,7 @@ class GroceryOrderStatusScreen extends StatelessWidget {
                           const SizedBox(height: 12),
                           Text('No grocery orders yet',
                               style: GoogleFonts.outfit(
-                                  color: _kText,
+                                  color: text,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 16)),
                           const SizedBox(height: 6),
@@ -102,7 +102,7 @@ class GroceryOrderStatusScreen extends StatelessWidget {
                             'Orders you send will show up here with live status.',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.outfit(
-                                color: _kMuted, fontSize: 13),
+                                color: muted, fontSize: 13),
                           ),
                         ],
                       ),
@@ -130,6 +130,10 @@ class _GroceryOrderStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final details = request.rawDetails;
+    final theme = Theme.of(context);
+    final surface = theme.colorScheme.surface;
+    final text = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
     final status = request.status.isNotEmpty ? request.status : 'pending';
 
     final listText = (details['listText'] as String?)?.trim() ?? '';
@@ -161,7 +165,7 @@ class _GroceryOrderStatusCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: _kSurface,
+          color: surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: const Color(0xFFEEEEF5)),
         ),
@@ -175,7 +179,7 @@ class _GroceryOrderStatusCard extends StatelessWidget {
                   Text(
                     title,
                     style: GoogleFonts.outfit(
-                        color: _kText,
+                        color: text,
                         fontSize: 14,
                         fontWeight: FontWeight.w700),
                     maxLines: 1,
@@ -184,7 +188,7 @@ class _GroceryOrderStatusCard extends StatelessWidget {
                   if (subtitle.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(subtitle,
-                        style: const TextStyle(color: _kMuted, fontSize: 12),
+                        style: TextStyle(color: muted, fontSize: 12),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis),
                   ],

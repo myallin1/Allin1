@@ -33,14 +33,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/db_usage_tracker.dart';
 import '../../widgets/admin/cached_analytics_view.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _purple = Color(0xFF6C63FF);
 
 class AdminSellerPayoutsScreen extends StatefulWidget {
   const AdminSellerPayoutsScreen({super.key});
@@ -51,6 +45,12 @@ class AdminSellerPayoutsScreen extends StatefulWidget {
 }
 
 class _AdminSellerPayoutsScreenState extends State<AdminSellerPayoutsScreen> {
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _accent => Theme.of(context).colorScheme.secondary;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).textTheme.bodyMedium?.color ??
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+
   /// One bounded query per Fetch tap — see CachedAnalyticsView. Pulls
   /// every seller with money owed; sellers who are fully settled
   /// (pendingPayouts == 0) never appear here, which also means a
@@ -113,7 +113,7 @@ class _AdminSellerPayoutsScreenState extends State<AdminSellerPayoutsScreen> {
     final amount = await showDialog<double>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: _card,
+        backgroundColor: _surface,
         title: Text('Settle ${seller['name']}',
             style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700),),
         content: Column(
@@ -127,7 +127,7 @@ class _AdminSellerPayoutsScreenState extends State<AdminSellerPayoutsScreen> {
               controller: controller,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: GoogleFonts.outfit(color: _text),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Amount actually paid (₹)',
                 labelStyle: TextStyle(color: _muted),
               ),
@@ -191,7 +191,7 @@ class _AdminSellerPayoutsScreenState extends State<AdminSellerPayoutsScreen> {
   Widget build(BuildContext context) {
     final externalData = ValueNotifier<List<dynamic>?>(null);
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: _surface,
         title: Text(
@@ -231,7 +231,7 @@ class _AdminSellerPayoutsScreenState extends State<AdminSellerPayoutsScreen> {
                 margin: const EdgeInsets.all(14),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: _card,
+                  color: _surface,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
@@ -256,7 +256,7 @@ class _AdminSellerPayoutsScreenState extends State<AdminSellerPayoutsScreen> {
                     return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: _card,
+                        color: _surface,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
@@ -284,7 +284,7 @@ class _AdminSellerPayoutsScreenState extends State<AdminSellerPayoutsScreen> {
                           const SizedBox(width: 10),
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _purple,
+                              backgroundColor: _accent,
                               padding: const EdgeInsets.symmetric(horizontal: 12),
                             ),
                             onPressed: () => _confirmAndSettle(

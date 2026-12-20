@@ -33,15 +33,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/db_usage_tracker.dart';
 import '../../widgets/admin/cached_analytics_view.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _gold = Color(0xFFFFBB00);
 const Color _red = Color(0xFFFF5252);
-const Color _purple = Color(0xFF6C63FF);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
 
 class UsageFeeLedgerScreen extends StatefulWidget {
   const UsageFeeLedgerScreen({super.key});
@@ -51,6 +45,10 @@ class UsageFeeLedgerScreen extends StatefulWidget {
 }
 
 class _UsageFeeLedgerScreenState extends State<UsageFeeLedgerScreen> {
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).textTheme.bodyMedium?.color ??
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
   // Shared preset ranges replace the old month-only picker, so fees can
   // be totalled over the last 60 minutes right through to all time —
   // all filtered client-side over one fetched snapshot (zero extra reads).
@@ -94,7 +92,7 @@ class _UsageFeeLedgerScreenState extends State<UsageFeeLedgerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: _surface,
         title: Text(
@@ -158,7 +156,7 @@ class _UsageFeeLedgerScreenState extends State<UsageFeeLedgerScreen> {
                 margin: const EdgeInsets.all(14),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: _card,
+                  color: _surface,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
@@ -210,7 +208,7 @@ class _UsageFeeLedgerScreenState extends State<UsageFeeLedgerScreen> {
                     return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: _card,
+                        color: _surface,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(

@@ -21,15 +21,8 @@ import '../../models/hero_wallet_model.dart';
 import '../../services/hero_wallet_service.dart';
 import '../../widgets/cached_cloud_image.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _surface = Color(0xFF12121E);
-const Color _card = Color(0xFF1A1A2E);
 const Color _green = Color(0xFF00C853);
 const Color _red = Color(0xFFFF5252);
-const Color _pink = Color(0xFFFF4FA3);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x1AFFFFFF);
 
 class AdminWalletApprovalsScreen extends StatefulWidget {
   const AdminWalletApprovalsScreen({super.key});
@@ -42,6 +35,13 @@ class AdminWalletApprovalsScreen extends StatefulWidget {
 class _AdminWalletApprovalsScreenState
     extends State<AdminWalletApprovalsScreen> {
   final Set<String> _processing = {};
+
+  Color get _surface => Theme.of(context).colorScheme.surface;
+  Color get _card => Theme.of(context).cardColor;
+  Color get _text => Theme.of(context).colorScheme.onSurface;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _border => Theme.of(context).dividerColor;
+  Color get _accent => Theme.of(context).colorScheme.secondary;
 
   Future<void> _approve(WalletRechargeRequestModel request) async {
     final adminId = FirebaseAuth.instance.currentUser?.uid ?? 'unknown_admin';
@@ -75,10 +75,13 @@ class _AdminWalletApprovalsScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: _card,
+        backgroundColor: Theme.of(context).cardColor,
         title: Text(
           'Reject & Claw Back',
-          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800),
+          style: GoogleFonts.outfit(
+            color: Theme.of(context).colorScheme.onSurface,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -87,17 +90,26 @@ class _AdminWalletApprovalsScreenState
             Text(
               'This will remove ₹${request.amount.toStringAsFixed(0)} from '
               "${request.heroName ?? request.heroId}'s wallet and flag them for review.",
-              style: GoogleFonts.outfit(color: _muted, fontSize: 13),
+              style: GoogleFonts.outfit(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 13,
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: reasonCtrl,
-              style: GoogleFonts.outfit(color: _text),
+              style: GoogleFonts.outfit(
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
               decoration: InputDecoration(
                 hintText: 'Reason (optional)',
-                hintStyle: GoogleFonts.outfit(color: _muted),
-                enabledBorder: const UnderlineInputBorder(
-                  borderSide: BorderSide(color: _border),
+                hintStyle: GoogleFonts.outfit(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                enabledBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(
+                    color: Theme.of(context).dividerColor,
+                  ),
                 ),
               ),
             ),
@@ -106,7 +118,12 @@ class _AdminWalletApprovalsScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Cancel', style: GoogleFonts.outfit(color: _muted)),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.outfit(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -145,7 +162,7 @@ class _AdminWalletApprovalsScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: _surface,
         elevation: 0,
@@ -176,7 +193,9 @@ class _AdminWalletApprovalsScreenState
             );
           }
           if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator(color: _pink));
+             return Center(
+               child: CircularProgressIndicator(color: _accent),
+             );
           }
           final requests = snap.data!;
           if (requests.isEmpty) {
