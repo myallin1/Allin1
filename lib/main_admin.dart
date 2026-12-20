@@ -292,8 +292,15 @@ void main() {
   // first line instead, preserving the same "same zone" invariant.
   SentryFlutter.init(
     (options) {
-      options.dsn =
-          'https://208217846f0b9708dc26f1d5d812eefc@o4511799785553920.ingest.us.sentry.io/4511799822843904';
+      // Windows desktop must not block the first Flutter frame on Sentry's
+      // native startup/network path. Firebase/auth boot already has its own
+      // bounded timeout below; Sentry is optional diagnostics, not a boot
+      // dependency. Keep it enabled on Android/web and disable only for the
+      // Windows runner, where this was observed leaving the branded loading
+      // frame up indefinitely before appRunner started.
+      options.dsn = defaultTargetPlatform == TargetPlatform.windows
+          ? ''
+          : 'https://208217846f0b9708dc26f1d5d812eefc@o4511799785553920.ingest.us.sentry.io/4511799822843904';
       options.tracesSampleRate = 1.0;
     },
     appRunner: () async {
