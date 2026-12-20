@@ -288,3 +288,55 @@ ChittiModel? resolveChittiModel({
   }
   return null;
 }
+
+final Map<String, DateTime> _chittiModelCooldownUntil = <String, DateTime>{};
+
+/// Marks a provider temporarily unhealthy (e.g. HTTP 429/401/5xx/timeout)
+/// so subsequent calls automatically fail over to the next configured model.
+void markChittiModelCooldown(
+  String modelId, {
+  Duration duration = const Duration(seconds: 60),
+}) {
+  _chittiModelCooldownUntil[modelId] = DateTime.now().add(duration);
+}
+
+void clearChittiModelCooldown(String modelId) {
+  _chittiModelCooldownUntil.remove(modelId);
+}
+
+bool isChittiModelCoolingDown(String modelId, {DateTime? now}) {
+  final until = _chittiModelCooldownUntil[modelId];
+  if (until == null) return false;
+  final current = now ?? DateTime.now();
+  if (current.isAfter(until)) {
+    _chittiModelCooldownUntil.remove(modelId);
+    return false;
+  }
+  return true;
+}
+
+/// Returns usable models ordered with [preferredId] first, skipping models
+/// currently in cooldown unless every usable model is cooling down.
+List<ChittiModel> resolveChittiModelCandidates({
+  required String? preferredId,
+  required String Function(ChittiModel) keyFor,
+  bool needsVision = false,
+  DateTime? now,
+}) {
+  bool usable(ChittiModel m) {
+    if (keyFor(m).trim().isEmpty) return false;
+    if (needsVision && !chittiModelSupportsVision(m)) return false;
+    return true;
+  }
+
+  final preferred = chittiModelById(preferredId);
+  final ordered = <ChittiModel>[
+    preferred,
+    ...kChittiModels.where((m) => m.id != preferred.id),
+  ].where(usable).toList(growable: false);
+
+  final healthy = ordered
+      .where((m) => !isChittiModelCoolingDown(m.id, now: now))
+      .toList(growable: false);
+  return healthy.isNotEmpty ? healthy : ordered;
+}

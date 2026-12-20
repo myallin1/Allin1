@@ -510,12 +510,12 @@ Rules:
 - One step only. Do not plan ahead.''';
 
     try {
-      final reply = await _groq.sendMessage(message: prompt);
+      final reply = await _groq.sendRawPrompt(prompt: prompt, jsonMode: true);
       if (reply.trim().isNotEmpty && !_looksLikeServiceError(reply)) {
         return reply;
       }
     } catch (e) {
-      debugPrint('[ChittiScreenLoop] Groq step failed, falling back: $e');
+      debugPrint('[ChittiScreenLoop] strict JSON step failed: $e');
     }
 
     try {

@@ -353,6 +353,7 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
           }
           if (mounted) {
             setState(() {
+              tab.isLoading = false;
               tab.status = res.ending == ChittiLoopEnding.awaitingConfirmation
                   ? 'awaiting_approval'
                   : (res.ending == ChittiLoopEnding.actionFailed ||
@@ -389,42 +390,6 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
         );
       });
       await _persistTabs();
-      try {
-        final res = await ChittiScreenLoop.run(goal);
-        if (!mounted) return;
-        setState(() {
-          tab.isLoading = false;
-          tab.status = res.ending == ChittiLoopEnding.awaitingConfirmation
-              ? 'awaiting_approval'
-              : 'completed';
-          final summaryText = res.transcript.isNotEmpty
-              ? res.transcript.join('\n')
-              : 'Completed ${res.stepsTaken} steps (${res.ending.name}).';
-          tab.messages.add(
-            _ChatMessage(
-              isUser: false,
-              text: summaryText,
-              at: DateTime.now(),
-            ),
-          );
-        });
-        await _persistTabs();
-      } catch (e) {
-        if (!mounted) return;
-        setState(() {
-          tab.isLoading = false;
-          tab.status = 'failed';
-          tab.messages.add(
-            _ChatMessage(
-              isUser: false,
-              text: 'Automation failed: $e',
-              at: DateTime.now(),
-              isError: true,
-            ),
-          );
-        });
-        await _persistTabs();
-      }
       return;
     }
 

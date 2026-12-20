@@ -633,6 +633,12 @@ const List<ChittiTool> kChittiTools = <ChittiTool>[
               'Phone number for whatsapp/call, in the customer own words '
                   '(digits, may include +country code). Omit for maps.',
         },
+        'contactName': <String, dynamic>{
+          'type': 'string',
+          'description':
+              'Contact name to look up on the device when the user names a '
+                  'person or shop instead of giving digits (for call/whatsapp).',
+        },
         'message': <String, dynamic>{
           'type': 'string',
           'description':

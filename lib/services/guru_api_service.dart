@@ -960,6 +960,26 @@ class GuruApiService {
     bool needsVision = false,
   }) => _resolveBackend(needsVision: needsVision);
 
+  /// All configured backends ordered with the preferred model first and
+  /// currently cooling-down providers skipped (unless all are cooling down).
+  Future<List<({ChittiModel model, String key})>>
+      resolveBackendCandidatesDirect({
+    bool needsVision = false,
+  }) async {
+    final keys = await _allKeys();
+    final prefs = await SharedPreferences.getInstance();
+    final preferredId = prefs.getString(kChittiModelPrefsKey);
+    final models = resolveChittiModelCandidates(
+      preferredId: preferredId,
+      keyFor: (m) => keys[m.id] ?? '',
+      needsVision: needsVision,
+    );
+    return models
+        .map((m) => (model: m, key: keys[m.id] ?? ''))
+        .where((entry) => entry.key.isNotEmpty)
+        .toList(growable: false);
+  }
+
   /// NEW (Sep 5 2026 — Nizam: "admin yentha api potrukkaro antha modela
   /// chitti oda chat screen la model maathuramari option kudukanum").
   ///

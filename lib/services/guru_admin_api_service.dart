@@ -214,25 +214,14 @@ class GuruAdminApiService {
       return 'Tell me what you need — DB audit, a KYC check, or which admin screen to open.';
     }
 
-    final backend = await GuruApiService().resolveBackendDirect();
-    if (backend == null) {
-      // NOT a hard failure: no key configured (or genuinely offline)
-      // must not read as broken. ChittiLocalAnswerService's FAQ set is
-      // customer-facing, so this only ever fires for a generic
-      // question that happens to match one — it is not a substitute
-      // admin brain and is not claimed to be one. When it has nothing,
-      // say plainly that no AI is configured rather than naming one
-      // specific provider's key as if the other three didn't exist.
+    final candidates = await GuruApiService().resolveBackendCandidatesDirect();
+    if (candidates.isEmpty) {
       final local = ChittiLocalAnswerService.answer(input);
       if (local != null) return local.text;
       return 'Admin AI is not configured yet — add a Groq, Gemini, '
           'DeepSeek or Claude key in AI Settings before this can respond.';
     }
 
-    final model = backend.model;
-    final isAnthropic = model.id == 'anthropic';
-    final headers = chittiRequestHeaders(model: model, apiKey: backend.key);
-    final textModel = await _chosenModelFor(model);
     var prompt = systemPrompt;
     try {
       final memory = await ChittiNeuralMemoryService.instance
@@ -253,74 +242,167 @@ class GuruAdminApiService {
       // Memory is supplementary; admin chat must continue if Hive is unavailable.
     }
 
-    final Map<String, dynamic> requestPayload = isAnthropic
-        ? <String, dynamic>{
-            'model': textModel,
-            'system': prompt,
-            'messages': _anthropicMessages(history, input),
-            // NEW (Sep 18 2026 — Nizam: replies were getting cut off
-            // mid-explanation): 500 -> 1000. Was tight enough that
-            // longer admin answers (a multi-step how-to, a read with
-            // several numbers to relay) truncated before finishing.
-            'max_tokens': 1000,
+    String? lastFailureMessage;
+    for (final backend in candidates) {
+      final model = backend.model;
+      final isAnthropic = model.id == 'anthropic';
+      final headers = chittiRequestHeaders(model: model, apiKey: backend.key);
+      final textModel = await _chosenModelFor(model);
+
+      final Map<String, dynamic> requestPayload = isAnthropic
+          ? <String, dynamic>{
+              'model': textModel,
+              'system': prompt,
+              'messages': _anthropicMessages(history, input),
+              'max_tokens': 1000,
+            }
+          : <String, dynamic>{
+              'model': textModel,
+              'messages': <Map<String, dynamic>>[
+                {'role': 'system', 'content': prompt},
+                ..._openAiHistory(history),
+                {'role': 'user', 'content': input},
+              ],
+              'temperature': 0.4,
+              'max_tokens': 1000,
+            };
+
+      try {
+        final response = await _client
+            .post(
+              Uri.parse(model.endpoint),
+              headers: headers,
+              body: jsonEncode(requestPayload),
+            )
+            .timeout(_timeout);
+
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          debugPrint('Admin AI request failed (${model.id}): '
+              '${response.statusCode} ${response.body}');
+          if (response.statusCode == 429 ||
+              response.statusCode == 401 ||
+              response.statusCode >= 500) {
+            markChittiModelCooldown(model.id);
+            lastFailureMessage = _explainFailure(response, model);
+            continue;
           }
-        : <String, dynamic>{
-            'model': textModel,
-            'messages': <Map<String, dynamic>>[
-              {'role': 'system', 'content': prompt},
-              ..._openAiHistory(history),
-              {'role': 'user', 'content': input},
-            ],
-            'temperature': 0.4,
-            'max_tokens': 1000,
-          };
+          return _explainFailure(response, model);
+        }
 
-    try {
-      final response = await _client
-          .post(
-            Uri.parse(model.endpoint),
-            headers: headers,
-            body: jsonEncode(requestPayload),
-          )
-          .timeout(_timeout);
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        if (isAnthropic) {
+          final contents = body['content'] as List<dynamic>? ?? const <dynamic>[];
+          final text = contents
+              .where((c) => (c as Map<String, dynamic>)['type'] == 'text')
+              .map((c) =>
+                  (c as Map<String, dynamic>)['text']?.toString().trim() ?? '',)
+              .where((t) => t.isNotEmpty)
+              .join('\n');
+          return text.isEmpty
+              ? 'Admin AI is thinking, but the reply came back empty. Please try again.'
+              : text;
+        }
 
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        debugPrint('Admin AI request failed (${model.id}): '
-            '${response.statusCode} ${response.body}');
-        return _explainFailure(response, model);
+        final choices = body['choices'] as List<dynamic>? ?? const <dynamic>[];
+        if (choices.isEmpty) {
+          lastFailureMessage =
+              'Admin AI did not receive a proper reply. Please ask once more.';
+          continue;
+        }
+        final choiceMessage = (choices.first as Map<String, dynamic>)['message']
+                as Map<String, dynamic>? ??
+            const {};
+        final content = choiceMessage['content']?.toString().trim() ?? '';
+        if (content.isNotEmpty) return content;
+        lastFailureMessage =
+            'Admin AI is thinking, but the reply came back empty. Please try again.';
+      } on TimeoutException {
+        markChittiModelCooldown(model.id);
+        lastFailureMessage =
+            'Admin AI took too long to respond. Please try again.';
+      } catch (error) {
+        debugPrint('Admin AI error (${model.id}): $error');
+        lastFailureMessage =
+            'Admin AI is temporarily unavailable. I will be back shortly.';
       }
-
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
-      if (isAnthropic) {
-        final contents = body['content'] as List<dynamic>? ?? const <dynamic>[];
-        final text = contents
-            .where((c) => (c as Map<String, dynamic>)['type'] == 'text')
-            .map((c) =>
-                (c as Map<String, dynamic>)['text']?.toString().trim() ?? '',)
-            .where((t) => t.isNotEmpty)
-            .join('\n');
-        return text.isEmpty
-            ? 'Admin AI is thinking, but the reply came back empty. Please try again.'
-            : text;
-      }
-
-      final choices = body['choices'] as List<dynamic>? ?? const <dynamic>[];
-      if (choices.isEmpty) {
-        return 'Admin AI did not receive a proper reply. Please ask once more.';
-      }
-      final choiceMessage = (choices.first as Map<String, dynamic>)['message']
-              as Map<String, dynamic>? ??
-          const {};
-      final content = choiceMessage['content']?.toString().trim() ?? '';
-      return content.isEmpty
-          ? 'Admin AI is thinking, but the reply came back empty. Please try again.'
-          : content;
-    } on TimeoutException {
-      return 'Admin AI took too long to respond. Please try again.';
-    } catch (error) {
-      debugPrint('Admin AI error: $error');
-      return 'Admin AI is temporarily unavailable. I will be back shortly.';
     }
+    return lastFailureMessage ??
+        'Admin AI is temporarily unavailable. I will be back shortly.';
+  }
+
+  /// Minimal prompt completion without AppKnowledgeBriefing/memory bloat,
+  /// ideal for strict-JSON automation steps (`ChittiScreenLoop`) with
+  /// automatic failover across distinct configured providers.
+  Future<String> sendRawPrompt({
+    required String prompt,
+    bool jsonMode = false,
+  }) async {
+    final candidates = await GuruApiService().resolveBackendCandidatesDirect();
+    for (final backend in candidates) {
+      final model = backend.model;
+      final isAnthropic = model.id == 'anthropic';
+      final headers = chittiRequestHeaders(model: model, apiKey: backend.key);
+      final textModel = await _chosenModelFor(model);
+
+      final Map<String, dynamic> payload = isAnthropic
+          ? <String, dynamic>{
+              'model': textModel,
+              'messages': <Map<String, dynamic>>[
+                {'role': 'user', 'content': prompt},
+              ],
+              'max_tokens': 400,
+            }
+          : <String, dynamic>{
+              'model': textModel,
+              'messages': <Map<String, dynamic>>[
+                {'role': 'user', 'content': prompt},
+              ],
+              'temperature': 0.1,
+              'max_tokens': 400,
+              if (jsonMode) 'response_format': const {'type': 'json_object'},
+            };
+
+      try {
+        final response = await _client
+            .post(
+              Uri.parse(model.endpoint),
+              headers: headers,
+              body: jsonEncode(payload),
+            )
+            .timeout(_timeout);
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          if (response.statusCode == 429 ||
+              response.statusCode == 401 ||
+              response.statusCode >= 500) {
+            markChittiModelCooldown(model.id);
+          }
+          continue;
+        }
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        if (isAnthropic) {
+          final contents = body['content'] as List<dynamic>? ?? const <dynamic>[];
+          final text = contents
+              .where((c) => (c as Map<String, dynamic>)['type'] == 'text')
+              .map((c) => (c as Map<String, dynamic>)['text']?.toString().trim() ?? '')
+              .where((t) => t.isNotEmpty)
+              .join('\n');
+          if (text.isNotEmpty) return text;
+          continue;
+        }
+        final choices = body['choices'] as List<dynamic>? ?? const <dynamic>[];
+        if (choices.isEmpty) continue;
+        final msg = (choices.first as Map<String, dynamic>)['message']
+                as Map<String, dynamic>? ??
+            const {};
+        final content = msg['content']?.toString().trim() ?? '';
+        if (content.isNotEmpty) return content;
+      } on TimeoutException {
+        markChittiModelCooldown(model.id);
+      } catch (e) {
+        debugPrint('Admin AI raw prompt error (${model.id}): $e');
+      }
+    }
+    return '';
   }
 
   String _adminMemoryTenantId() {

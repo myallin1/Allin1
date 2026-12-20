@@ -170,6 +170,9 @@ class GuruOverlayService extends ChangeNotifier {
   /// Guards against stacked close confirmations — see [requestClose].
   bool _closeDialogOpen = false;
 
+  /// True while a request is currently in flight (LLM/tool execution).
+  bool get sending => _sending;
+
   // NEW (Aug 28 2026 — hands-free conversation in the bubble too).
   //
   // The controller sits on the SERVICE rather than the panel widget on
@@ -885,23 +888,11 @@ class GuruOverlayService extends ChangeNotifier {
       _pendingAgentAction = null;
     }
 
-    // Keep the floating voice/text overlay on the same phone-control path as
-    // ChittiMultiChatScreen. Previously commands such as "open calculator"
-    // fell through to the general chat model and were shown as text instead
-    // of being executed through the accessibility ScreenLoop.
-    if (await _tryHandleScreenAutomation(trimmed)) {
-      _sending = false;
-      notifyListeners();
-      return;
-    }
-
     // TIER 1 — the on-device intent engine (Aug 28 2026).
     //
-    // Mirrors guru_chat_screen.dart exactly; see that file for the
-    // reasoning. This replaces the old pre-router, which understood
-    // booking and nothing else. Anything resolved here costs zero
-    // tokens and works with no network at all — which is most of what
-    // the floating bubble gets asked to do.
+    // Check in-app routes & local commands FIRST so phrases like
+    // "open wallet" or "open orders" navigate inside the app instead of
+    // being hijacked by external Accessibility ScreenLoop ("open ...").
     if (trimmed.isNotEmpty) {
       final local = ChittiLocalIntentEngine.resolve(trimmed);
       if (local != null) {
@@ -917,6 +908,14 @@ class GuruOverlayService extends ChangeNotifier {
           return;
         }
       }
+    }
+
+    // External phone-control path (Accessibility ScreenLoop) for commands
+    // that did not match an in-app route (e.g. "open calculator").
+    if (await _tryHandleScreenAutomation(trimmed)) {
+      _sending = false;
+      notifyListeners();
+      return;
     }
 
     // TIER 1.5 — see guru_chat_screen.dart's twin for the reasoning.
@@ -2103,7 +2102,13 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
           // chitti_conversation_controller.dart.
           final convo = GuruOverlayService.instance.conversation;
           if (convo.isSpeaking) {
-            if (convo.isSelfEcho(words)) return;
+            if (convo.isSelfEcho(words)) {
+              _resetVoiceSilenceTimer();
+              if (_voiceSessionActive) {
+                unawaited(_startVoiceSegment(localeId));
+              }
+              return;
+            }
             if (convo.isStopRequest(words)) {
               unawaited(GuruOverlayService.instance.stopSpeaking());
               _finishVoiceInput();
@@ -2130,6 +2135,7 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
           }
         },
         listenOptions: stt.SpeechListenOptions(
+          localeId: localeId,
           partialResults: false,
           cancelOnError: true,
           listenFor: const Duration(seconds: 12),
@@ -2238,6 +2244,7 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
       _voiceAlternates = const <String>[];
       _voiceSegmentCount = 0;
     });
+    _recoverableSpeechErrors = 0;
     _voiceSessionActive = true;
     await _startVoiceSegment(_conversationLocaleId);
   }
@@ -2269,7 +2276,9 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
       case ChittiConversationStep.listen:
         unawaited(_resumeConversationListening());
       case ChittiConversationStep.speak:
-        if (!convo.isSpeaking) unawaited(_resumeConversationListening());
+        if (!convo.isSpeaking && !service.sending) {
+          unawaited(_resumeConversationListening());
+        }
     }
   }
 
