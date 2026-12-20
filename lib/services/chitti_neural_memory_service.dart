@@ -103,11 +103,18 @@ class ChittiNeuralMemoryService {
   Future<void> clear() async => (await _open()).clear();
 
   Future<void> _trim(Box<dynamic> box) async {
+    final now = DateTime.now();
     final entriesByTenant = <String, List<MapEntry<dynamic, Map<String, dynamic>>>>{};
-    for (final key in box.keys) {
+    for (final key in box.keys.toList()) {
       final raw = box.get(key);
       if (raw is Map) {
         final item = Map<String, dynamic>.from(raw);
+        final rawExpiry = item['expiresAt'] as String?;
+        final expiry = rawExpiry == null ? null : DateTime.tryParse(rawExpiry);
+        if (expiry != null && !expiry.isAfter(now)) {
+          await box.delete(key);
+          continue;
+        }
         final tenant = item['tenantId'] as String? ?? 'default';
         entriesByTenant.putIfAbsent(tenant, () => <MapEntry<dynamic, Map<String, dynamic>>>[])
             .add(MapEntry(key, item));
