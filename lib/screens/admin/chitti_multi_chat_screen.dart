@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/chitti/chitti_accessibility_bridge.dart';
@@ -100,6 +101,53 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
   final Map<String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>
       _bridgeSubs = {};
   int _activeIndex = 0;
+  bool _voiceModeEnabled = true;
+  final stt.SpeechToText _speech = stt.SpeechToText();
+  bool _isListening = false;
+
+  Future<void> _toggleVoiceMode() async {
+    final next = !_voiceModeEnabled;
+    setState(() => _voiceModeEnabled = next);
+    await _box?.put('voiceModeEnabled', next);
+    if (!next) {
+      unawaited(GuruOverlayService.instance.stopSpeaking());
+    }
+  }
+
+  Future<void> _toggleTabMic(_ChittiTaskTab tab) async {
+    if (_isListening) {
+      await _speech.stop();
+      if (mounted) setState(() => _isListening = false);
+      return;
+    }
+    final ok = await _speech.initialize(
+      onError: (_) {
+        unawaited(_speech.stop());
+        if (mounted) setState(() => _isListening = false);
+      },
+      onStatus: (status) {
+        if ((status == 'done' || status == 'notListening') && mounted) {
+          setState(() => _isListening = false);
+        }
+      },
+    );
+    if (!ok || !mounted) return;
+    setState(() => _isListening = true);
+    await _speech.listen(
+      onResult: (result) {
+        final words = result.recognizedWords.trim();
+        if (words.isEmpty || !mounted) return;
+        tab.inputCtrl.text = words;
+        if (result.finalResult) {
+          // Release the recognizer before starting the AI request. This
+          // prevents a late status/result callback from racing the send.
+          unawaited(_speech.stop());
+          setState(() => _isListening = false);
+          unawaited(_handleSend(tab));
+        }
+      },
+    );
+  }
   Box<dynamic>? _box;
 
   @override
@@ -112,6 +160,10 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
   Future<void> _initHive() async {
     try {
       _box = await Hive.openBox<dynamic>(_hiveBoxName);
+      final savedVoiceMode = _box?.get('voiceModeEnabled');
+      if (savedVoiceMode is bool && mounted) {
+        _voiceModeEnabled = savedVoiceMode;
+      }
       final saved = _box?.get('tabs');
       if (saved is List && saved.isNotEmpty) {
         final loaded = saved
@@ -150,6 +202,8 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
 
   @override
   void dispose() {
+    unawaited(_speech.stop());
+    _isListening = false;
     for (final sub in _bridgeSubs.values) {
       sub.cancel();
     }
@@ -432,7 +486,9 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
       // Multi-Chat owns the transcript widget, but Chitti's voice must stay
       // centralized so queueing, barge-in, chunking and stop all behave the
       // same as the global overlay.
-      unawaited(GuruOverlayService.instance.speakAssistantMessage(reply));
+      if (_voiceModeEnabled) {
+        unawaited(GuruOverlayService.instance.speakAssistantMessage(reply));
+      }
       await _persistTabs();
     } catch (e) {
       if (!mounted) return;
@@ -805,6 +861,16 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
         title: const Text('Chitti Multi-Chat'),
         actions: [
           IconButton(
+            tooltip: _voiceModeEnabled ? 'Voice Mode ON' : 'Voice Mode OFF',
+            icon: Icon(
+              _voiceModeEnabled
+                  ? Icons.volume_up_rounded
+                  : Icons.volume_off_rounded,
+              color: _voiceModeEnabled ? Colors.greenAccent : null,
+            ),
+            onPressed: () => unawaited(_toggleVoiceMode()),
+          ),
+          IconButton(
             tooltip: 'Admin Dialer',
             icon: const Icon(Icons.dialpad),
             onPressed: () {
@@ -979,6 +1045,17 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    tooltip: _isListening ? 'Stop Listening' : 'Voice Input',
+                    onPressed: activeTab.isLoading
+                        ? null
+                        : () => unawaited(_toggleTabMic(activeTab)),
+                    icon: Icon(
+                      _isListening ? Icons.stop_rounded : Icons.mic_rounded,
+                      color: _isListening ? Colors.redAccent : null,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   IconButton.filled(
                     onPressed: activeTab.isLoading
                         ? null
