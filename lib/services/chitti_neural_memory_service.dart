@@ -66,8 +66,8 @@ class ChittiNeuralMemoryService {
         .map(Map<String, dynamic>.from)
         .where((item) => item['tenantId'] == tenant)
         .where((item) {
-          final rawExpiry = item['expiresAt'] as String?;
-          final expiry = rawExpiry == null ? null : DateTime.tryParse(rawExpiry);
+          final rawExpiry = item['expiresAt'];
+          final expiry = rawExpiry is String ? DateTime.tryParse(rawExpiry) : null;
           return expiry == null || expiry.isAfter(DateTime.now());
         })
         .toList();
@@ -109,8 +109,8 @@ class ChittiNeuralMemoryService {
       final raw = box.get(key);
       if (raw is Map) {
         final item = Map<String, dynamic>.from(raw);
-        final rawExpiry = item['expiresAt'] as String?;
-        final expiry = rawExpiry == null ? null : DateTime.tryParse(rawExpiry);
+        final rawExpiry = item['expiresAt'];
+        final expiry = rawExpiry is String ? DateTime.tryParse(rawExpiry) : null;
         if (expiry != null && !expiry.isAfter(now)) {
           await box.delete(key);
           continue;
