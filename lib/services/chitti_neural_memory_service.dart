@@ -1,5 +1,7 @@
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'chitti/chitti_memory_extractor.dart';
+
 /// Bounded retrieval memory for shop-specific insights. It does not train or
 /// mutate an AI model; it stores explicit observations for prompt retrieval.
 class ChittiNeuralMemoryService {
@@ -27,7 +29,15 @@ class ChittiNeuralMemoryService {
   }) async {
     final value = insight.trim();
     final type = dimension.trim().toLowerCase();
-    if (value.isEmpty || type.isEmpty || value.length > 240) return;
+    // Defense in depth: callers such as tool execution may write directly
+    // without going through the extractor. Never persist credentials or
+    // one-time secrets even through that lower-level API.
+    if (value.isEmpty ||
+        type.isEmpty ||
+        value.length > 240 ||
+        ChittiMemoryExtractor.containsSecret(value)) {
+      return;
+    }
     final box = await _open();
     final tenant = _cleanTenant(tenantId);
     final key = '$tenant:$type:${value.toLowerCase()}';
