@@ -2145,7 +2145,13 @@ service cloud.firestore {
     // LAPTOP CONTROL & SCREEN SHARE (Admin Remote Control)
     // ==============================================================
     match /chitti_team_tasks/{taskId} {
-      allow read, create: if isAdminAny();
+      // Client-created relay work must always enter at the queue.  Without
+      // this condition an admin client could create a document directly in
+      // `approved`/`codex_working` and bypass the plan + approval gate.  The
+      // server-side relay is the only actor allowed to advance later stages.
+      allow read: if isAdminAny();
+      allow create: if isAdminAny()
+        && request.resource.data.stage == 'queued';
       allow update: if isAdminAny()
         && resource.data.stage == 'cto_plan_ready'
         && request.resource.data.stage == 'approved'
