@@ -8,9 +8,125 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:357526153693:android:30bcdfedcf7e85744aee34",
+        "android_client_info": {
+          "package_name": "com.allin1.admin"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "357526153693-02b0behmsf3k720jujg3e8j82frj04q7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC_GWgATZDWeKL0rk9YJAtA6ubWdUP7ROY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "357526153693-02b0behmsf3k720jujg3e8j82frj04q7.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:357526153693:android:9f78cf16b073e2d34aee34",
+        "android_client_info": {
+          "package_name": "com.allin1.customer"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "357526153693-02b0behmsf3k720jujg3e8j82frj04q7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC_GWgATZDWeKL0rk9YJAtA6ubWdUP7ROY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "357526153693-02b0behmsf3k720jujg3e8j82frj04q7.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:357526153693:android:6f860a8e969004104aee34",
+        "android_client_info": {
+          "package_name": "com.allin1.hero"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "357526153693-02b0behmsf3k720jujg3e8j82frj04q7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC_GWgATZDWeKL0rk9YJAtA6ubWdUP7ROY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "357526153693-02b0behmsf3k720jujg3e8j82frj04q7.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:357526153693:android:a2937cde720700384aee34",
+        "android_client_info": {
+          "package_name": "com.allin1.seller"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "357526153693-02b0behmsf3k720jujg3e8j82frj04q7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC_GWgATZDWeKL0rk9YJAtA6ubWdUP7ROY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "357526153693-02b0behmsf3k720jujg3e8j82frj04q7.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:357526153693:android:52a73ef55b9073544aee34",
         "android_client_info": {
-          "package_name": "com.njtech.admininallin1"
+          "package_name": "com.allin1.admin"
         }
       },
       "oauth_client": [
@@ -18,7 +134,7 @@
           "client_id": "357526153693-399a57f0ikqf6pv614n6kvbbhp0kjp4f.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.njtech.admininallin1",
+            "package_name": "com.allin1.admin",
             "certificate_hash": "ae43992557cdb097b9d1a9818098f43b471658de"
           }
         },
@@ -26,7 +142,7 @@
           "client_id": "357526153693-dq128d1rln2oll3nlt0t14s8a48sldpb.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.njtech.admininallin1",
+            "package_name": "com.allin1.admin",
             "certificate_hash": "f444a3b7ed46fdafe11f23431c7630a9fa3fa492"
           }
         },
@@ -34,7 +150,7 @@
           "client_id": "357526153693-o5b144hsevu60tapfto2not8qohro1c4.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.njtech.admininallin1",
+            "package_name": "com.allin1.admin",
             "certificate_hash": "d52e6496c707ab671543bef27e3007bca879a667"
           }
         },
@@ -42,7 +158,7 @@
           "client_id": "357526153693-rnblb8qc0pb5lju7f35ddkjsk9fck0qq.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.njtech.admininallin1",
+            "package_name": "com.allin1.admin",
             "certificate_hash": "3a0178d24a8b30afdb6ac7a689f00d14656c1809"
           }
         },
@@ -71,7 +187,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:357526153693:android:d3356697afadca7b4aee34",
         "android_client_info": {
-          "package_name": "com.njtech.allin1"
+          "package_name": "com.allin1"
         }
       },
       "oauth_client": [
@@ -79,7 +195,7 @@
           "client_id": "357526153693-8se8ke2j7kckkbe2oimvcakbu1e50065.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.njtech.allin1",
+            "package_name": "com.allin1",
             "certificate_hash": "3a0178d24a8b30afdb6ac7a689f00d14656c1809"
           }
         },
@@ -87,8 +203,16 @@
           "client_id": "357526153693-946ci9ftc76nahg6f09kov4tt3dl49i6.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.njtech.allin1",
+            "package_name": "com.allin1",
             "certificate_hash": "d52e6496c707ab671543bef27e3007bca879a667"
+          }
+        },
+        {
+          "client_id": "357526153693-lot8tk43a7ibj5evdmivi561h8vdt8n1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.allin1",
+            "certificate_hash": "f444a3b7ed46fdafe11f23431c7630a9fa3fa492"
           }
         },
         {
@@ -116,7 +240,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:357526153693:android:04dc889017e1a6774aee34",
         "android_client_info": {
-          "package_name": "com.njtech.allin1.seller"
+          "package_name": "com.allin1.seller"
         }
       },
       "oauth_client": [
@@ -124,8 +248,16 @@
           "client_id": "357526153693-cm4tqtjv3aotfs4p0st0ushvt8hgkh8r.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.njtech.allin1.seller",
+            "package_name": "com.allin1.seller",
             "certificate_hash": "3a0178d24a8b30afdb6ac7a689f00d14656c1809"
+          }
+        },
+        {
+          "client_id": "357526153693-sprjl2e2rudp6gn6i711tghlk8p75r25.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.allin1.seller",
+            "certificate_hash": "d52e6496c707ab671543bef27e3007bca879a667"
           }
         },
         {
@@ -153,7 +285,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:357526153693:android:7e71dc52bbaec2e74aee34",
         "android_client_info": {
-          "package_name": "com.njtech.heroallin1"
+          "package_name": "com.allin1.hero"
         }
       },
       "oauth_client": [
@@ -161,7 +293,7 @@
           "client_id": "357526153693-1klluv003l537g03gf4ijmdpeojk0ld2.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.njtech.heroallin1",
+            "package_name": "com.allin1.hero",
             "certificate_hash": "3a0178d24a8b30afdb6ac7a689f00d14656c1809"
           }
         },
@@ -169,7 +301,7 @@
           "client_id": "357526153693-1vek5p1e97ditmcsih1gvg67m8spe0pd.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.njtech.heroallin1",
+            "package_name": "com.allin1.hero",
             "certificate_hash": "d52e6496c707ab671543bef27e3007bca879a667"
           }
         },
@@ -198,7 +330,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:357526153693:android:078b09a3ccc29cf64aee34",
         "android_client_info": {
-          "package_name": "com.njtech.myallin1"
+          "package_name": "com.allin1.customer"
         }
       },
       "oauth_client": [
@@ -206,7 +338,7 @@
           "client_id": "357526153693-4roph0ocpi0otlm2k55ir0du6uo11ejm.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.njtech.myallin1",
+            "package_name": "com.allin1.customer",
             "certificate_hash": "d52e6496c707ab671543bef27e3007bca879a667"
           }
         },
@@ -214,7 +346,7 @@
           "client_id": "357526153693-eff3j7bdf6nmq6gacp9fdqhef9vrrtif.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.njtech.myallin1",
+            "package_name": "com.allin1.customer",
             "certificate_hash": "3a0178d24a8b30afdb6ac7a689f00d14656c1809"
           }
         },

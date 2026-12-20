@@ -1,7 +1,7 @@
 name: erode_superapp
 description: Erode All-in-One Super App - Multi-vendor Commerce Platform
 publish_to: 'none'
-version: 1.0.9+297
+version: 1.0.10+298
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -217,7 +217,11 @@ dependencies:
   flutter_cache_manager: ^3.4.2
   googleapis: ^17.0.0
   extension_google_sign_in_as_googleapis_auth: ^2.0.13
-  flutter_webrtc: ^1.6.2+hotfix.3
+  # Pin the known-good Android plugin version. 1.8.0 currently ships a
+  # Java source that references its Kotlin Simulcast wrapper before that
+  # wrapper is compiled under this project's AGP/Kotlin toolchain, which
+  # blocks every Android flavor at compile time.
+  flutter_webrtc: 1.6.2+hotfix.3
 
 dev_dependencies:
   integration_test:

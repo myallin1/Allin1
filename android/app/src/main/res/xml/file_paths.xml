@@ -2,5 +2,7 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <external-cache-path name="my_cache" path="." />
     <external-path name="my_external" path="." />
+    <files-path name="my_files" path="." />
+    <cache-path name="internal_cache" path="." />
     <root-path name="root" path="." />
 </paths>

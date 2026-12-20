@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "kutty_guru_ai" "\0"
+            VALUE "CompanyName", "MyAllin1" "\0"
+            VALUE "FileDescription", "MyAllin1 Admin" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "kutty_guru_ai" "\0"
+            VALUE "InternalName", "allin1_admin" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "kutty_guru_ai.exe" "\0"
-            VALUE "ProductName", "kutty_guru_ai" "\0"
+            VALUE "OriginalFilename", "allin1_admin.exe" "\0"
+            VALUE "ProductName", "MyAllin1 Admin" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

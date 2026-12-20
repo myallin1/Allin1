@@ -23,7 +23,9 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.DISABLE_KEYGUARD"/>
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <!-- SYSTEM_ALERT_WINDOW is an Admin-only Chitti capability. It is added
+         from the admin flavor manifest so customer, seller, and hero release
+         artifacts do not request a sensitive overlay permission. -->
     <!-- TASK 1 (Aug 8 2026): required for
          Permission.ignoreBatteryOptimizations in
          hero_ride_notification_service.dart's
@@ -55,20 +57,6 @@
          the My Day task reminders both. It pairs with the boot receiver
          registered below; the permission alone does nothing. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
-    <!-- NOT vestigial: required by AppUpdateChecker/update_service.dart's
-         one-tap self-update flow (OpenFilex.open() on a downloaded APK from
-         GitHub Releases needs this to launch Android's package installer).
-         Keep alongside the FileProvider below, which the installer intent
-         also depends on. If this build is ever distributed through Play
-         Store instead of sideloaded, note that Play Store already handles
-         updates itself — this self-download-and-install path is only for
-         the sideloaded/direct-APK distribution channel and should probably
-         be disabled for a Play-distributed build, since Play's policies
-         discourage apps installing other APKs outside Play's own update
-         mechanism. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 
     <application
         android:label="${appName}"
@@ -160,6 +148,22 @@
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="upi"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="geo"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL"/>
+            <data android:scheme="tel"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="tel"/>
         </intent>
     </queries>
 </manifest>

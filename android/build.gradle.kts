@@ -23,6 +23,97 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// flutter_webrtc's Android module contains a Kotlin helper referenced by a
+// Java source file. With the current AGP/Kotlin toolchain Gradle may schedule
+// Java compilation before Kotlin compilation, so javac cannot see that helper
+// even though it is present in the plugin sources. Make the dependency
+// explicit for that module only; this does not change runtime behavior.
+subprojects {
+    if (name == "flutter_webrtc") {
+        // The plugin keeps one Kotlin source under src/main/java. Newer AGP
+        // source-set handling does not include that file in compileKotlin,
+        // even though Java sources in the same module reference it.
+        tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+            source(fileTree(projectDir.resolve("src/main/java")) {
+                include("**/*.kt")
+            })
+        }
+
+        tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+            val variant = name
+                .removePrefix("compile")
+                .removeSuffix("JavaWithJavac")
+            if (variant.isNotEmpty()) {
+                dependsOn("compile${variant}Kotlin")
+                // flutter_webrtc's Java sources reference its Kotlin helper,
+                // but this legacy plugin does not expose Kotlin output to
+                // javac automatically under the current AGP toolchain.
+                classpath = project.files(
+                    classpath,
+                    layout.buildDirectory.dir(
+                        "tmp/kotlin-classes/${variant.lowercase()}"
+                    )
+                )
+            }
+        }
+    }
+
+    // GeneratedPluginRegistrant.java is compiled by the app module and
+    // references Kotlin plugin classes from sibling Flutter plugin modules.
+    // With the current Kotlin/AGP combination those classes are not always
+    // visible on javac's compile classpath for the selected flavor.  Add the
+    // matching Kotlin outputs and dependencies for the app Java compile task.
+    if (name == "app") {
+        tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+            val variant = name
+                .removePrefix("compile")
+                .removeSuffix("JavaWithJavac")
+            if (variant.isNotEmpty()) {
+                // App flavors are named AdminDebug/AdminRelease while
+                // library plugins expose only debug/release variants.
+                val pluginVariant = when {
+                    variant.endsWith("Debug") -> "Debug"
+                    variant.endsWith("Release") -> "Release"
+                    variant.endsWith("Profile") -> "Profile"
+                    else -> variant
+                }
+                // These two FlutterFire plugins expose Kotlin plugin classes
+                // directly in GeneratedPluginRegistrant.java. Register their
+                // library Kotlin compile tasks explicitly; relying only on
+                // the sibling task-name scan is racy during project setup.
+                val flutterFirePlugins = listOf("firebase_analytics", "firebase_performance")
+                flutterFirePlugins.forEach { pluginName ->
+                    if (rootProject.findProject(":$pluginName") != null) {
+                        dependsOn(":$pluginName:compile${pluginVariant}Kotlin")
+                    }
+                }
+                val kotlinProjects = rootProject.subprojects.filter { sibling ->
+                    sibling != project &&
+                        sibling.tasks.names.contains("compile${pluginVariant}Kotlin")
+                }
+                dependsOn(
+                    kotlinProjects.map { sibling ->
+                        sibling.tasks.named("compile${pluginVariant}Kotlin")
+                    }
+                )
+                classpath = project.files(
+                    classpath,
+                    flutterFirePlugins.map { pluginName ->
+                        rootProject.layout.buildDirectory.dir(
+                            "$pluginName/tmp/kotlin-classes/${pluginVariant.lowercase()}"
+                        )
+                    },
+                    kotlinProjects.map { sibling ->
+                        sibling.layout.buildDirectory.dir(
+                            "tmp/kotlin-classes/${pluginVariant.lowercase()}"
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+
 // FIX (build failure): sentry_flutter (and other older Flutter
 // plugins pulled from pub cache) ship their own Android module with a
 // Kotlin compiler config pinned to languageVersion "1.6" -- Kotlin
