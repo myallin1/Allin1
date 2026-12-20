@@ -11,8 +11,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/chitti/chitti_accessibility_bridge.dart';
 import '../../services/chitti/chitti_contact_resolver.dart';
+import '../../services/chitti/chitti_memory_extractor.dart';
 import '../../services/chitti/chitti_orchestrator_service.dart';
 import '../../services/chitti/chitti_screen_loop.dart';
+import '../../services/chitti_neural_memory_service.dart';
 import '../../services/guru_admin_api_service.dart';
 import '../../services/guru_overlay_service.dart';
 import 'admin_dialer_screen.dart';
@@ -488,6 +490,24 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
       // same as the global overlay.
       if (_voiceModeEnabled) {
         unawaited(GuruOverlayService.instance.speakAssistantMessage(reply));
+      }
+      final candidates = ChittiMemoryExtractor.extractFromTurn(
+        userText: raw,
+        verifiedAction: isDevTask ? 'admin_task:$raw' : null,
+      );
+      if (candidates.isNotEmpty) {
+        final tenantId = FirebaseAuth.instance.currentUser?.uid ?? 'admin';
+        for (final c in candidates) {
+          unawaited(
+            ChittiNeuralMemoryService.instance.record(
+              dimension: c.kind.name,
+              insight: c.value,
+              tenantId: tenantId,
+              confidence: c.confidence,
+              expiresAt: c.expiresAt,
+            ),
+          );
+        }
       }
       await _persistTabs();
     } catch (e) {
