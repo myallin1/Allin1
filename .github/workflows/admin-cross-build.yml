@@ -59,11 +59,30 @@ jobs:
         run: |
           if [ ! -f .env ]; then touch .env; fi
 
+      - name: Configure stable Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/admin-release.jks
+          cat > android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=admin-release.jks
+          EOF
+
       - name: Build Admin Android APK
         run: |
           for attempt in 1 2 3; do
             echo "Android build attempt $attempt..."
-            if flutter build apk --flavor admin -t lib/main_admin.dart --debug; then
+            if flutter build apk --flavor admin -t lib/main_admin.dart --release; then
               exit 0
             fi
             sleep 15
@@ -74,7 +93,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: admin-android-apk
-          path: build/app/outputs/flutter-apk/app-admin-debug.apk
+          path: build/app/outputs/flutter-apk/app-admin-release.apk
           retention-days: 7
 
   admin-windows:
