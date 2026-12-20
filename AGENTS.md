@@ -1,3 +1,78 @@
+# Codex Work Completion Protocol (User-Mandated)
+
+- Windows runner accepts `--console` to open a live diagnostic console when
+  launched outside a terminal. Console stream redirection checks successful
+  `freopen_s` results; startup/window creation diagnostics go to stderr.
+  Build/install verification is required before claiming this flag is live.
+
+- Windows remote host revokes PIN authorization and rotates its session PIN
+  when the peer disconnects/fails and before asynchronous stop cleanup.
+  Reconnection must authenticate again; installed binaries require rebuilding
+  before this source change can be claimed as live verified.
+
+## Admin mobile development bridge (in progress)
+
+- Codex GitHub issues use an exact `[chitti-codex]` marker and are handled by
+  `tools/codex_issue_worker.js` on this laptop using its ChatGPT-signed-in
+  Codex CLI. An `@codex` issue mention alone does not start implementation.
+- The Codex worker accepts only open issues authored by `myallin1`. It posts
+  a `[chitti-codex-plan]` comment, waits for a later owner-authored
+  `[chitti-codex-approved]` comment, then codes in an isolated Git worktree
+  and opens a draft PR. It never merges or deploys. Up to five issues run
+  concurrently. Chitti's Development Monitor displays their GitHub labels and
+  PR links; the user supervises Chitti from the Admin app.
+- `tools/start_codex_issue_worker.ps1` starts this runner at Windows login.
+  An off or sleeping laptop cannot process these issues. This path uses the
+  ChatGPT login on the laptop, not a paid API key. Its child Codex process
+  omits this desktop app's stale `CODEX_WINDOWS_REGISTERED_CORE` setting so
+  the installed sandbox runtime can run; it does not disable sandboxing.
+- Live laptop smoke evidence: owner issue #298 reached plan, approval, and
+  review-ready; draft PR #299 contains only the requested documentation file.
+  That proves issue-to-PR on this repo, not phone UI, app build/install, or
+  delivery across all registered projects.
+
+- Admin app tasks use `antigravity_bridge_tasks` in Firestore. A queued task is
+  not proof that the laptop IDE has received it.
+- `tools/antigravity_bridge_worker.js` is the laptop consumer. It requires
+  either Google Application Default Credentials supplied outside this
+  repository or `--firebase-cli-account` with the signed-in project account.
+  The latter creates a process-lifetime ADC file in the user's temp folder.
+  Never embed credentials in app code or commit a service-account file.
+- `tools/start_bridge_worker.ps1` starts the worker hidden at user login.
+  Firestore snapshot listening handles new tasks; an infrequent recovery query
+  requeues tasks whose worker lease expired. A sleeping/off laptop cannot
+  process bridge tasks until it starts again.
+- The worker runs Antigravity in plan mode first. Only an admin approval of
+  `awaiting_approval` may advance a task to coding. Coding uses a separate Git
+  worktree and opens a draft PR; a draft PR is not a verified build or release.
+- Firestore client rules allow admin reads/creates and only the approval
+  transition. Worker status changes require server credentials.
+- This bridge has not been verified end to end on a phone. Do not describe it
+  as connected or complete until a live task reaches a reviewed PR and build.
+
+These rules apply to every task worked on in this repository:
+
+- Treat a started task as active until the requested end state is actually
+  reached and verified. Do not stop at a plan, partial patch, or plausible
+  explanation.
+- Before editing, inspect the current worktree, relevant source files, routes,
+  providers, tests, and applicable child `AGENTS.md` files.
+- Work in a loop: audit current behavior, identify the concrete cause,
+  implement the fix, re-audit the affected surface, run the strongest
+  practical analyzer/tests, and fix every failure found. Repeat until the
+  audit is clean or a genuine external blocker requires user direction.
+- After every meaningful edit, inspect the current files/diff again. Do not
+  rely only on intent, a grep with no obvious hit, or an old report.
+- Match verification scope to the request: a narrow check cannot prove a
+  repository-wide requirement. For broad work, maintain a written audit with
+  findings, fixed items, remaining items, and evidence.
+- Do not claim completion while known required work remains. If verification
+  is slow or inconclusive, report it accurately and continue with other safe
+  evidence-gathering or fixes; do not call an unverified result green.
+- Preserve unrelated user changes. Use localized patches, keep documentation
+  and durable project instructions in sync, and leave the repository
+  buildable and reviewable.
+
 # Allin1 Super App - Trae AI Developer Guidelines
 
 ## 1. Project Context & Brand Identity
@@ -134,6 +209,23 @@ have to re-derive them from source:
   top-level keys before looking anywhere else.
 
 ## 10. Unified Popup, Admin Lazy-Load & KYC Guard Contracts (Aug 8 2026)
+
+### Chitti Work-History Resume Contract (Nov 14 2026)
+
+- `ChittiWorkHistoryService` is local-first and archive-only: work items must
+  not be deleted from the user's recoverable history.
+- A saved item may carry a safe named route and JSON-primitive arguments. The
+  route must pass `isRouteSafeToRestore()` before it is persisted or opened.
+- Saved route checkpoints are tagged with the originating app flavor; a
+  customer checkpoint must not be blindly pushed by the seller, hero, or admin
+  app. Cross-flavor items remain visible and shareable, but Continue falls back
+  safely instead of guessing a route.
+- Continue must never reopen checkout, payment, OTP, verification, or other
+  state-changing routes. If a saved route is missing or invalid, remain in the
+  history screen and show a recoverable message rather than crashing.
+- Named-route breadcrumbs are only a best-effort resume point; unnamed
+  `MaterialPageRoute`s and transaction screens must not be guessed or silently
+  reconstructed.
 
 - **Unified Accept/Minimize/Reject popup**: both the taxi ping dialog
   (`_PingCountdownDialog` in `hero_home_screen.dart`) and the service-
@@ -282,9 +374,29 @@ have to re-derive them from source:
   through the seller's own menu — do NOT reintroduce a global
   custom-hotel grid.
 
+- **Firestore collection-group reads need an explicit recursive rule.** A
+  nested rule such as `sellers/{sellerId}/mobile_listings/{listingId}` is
+  not sufficient for `collectionGroup('mobile_listings')`; use the
+  version-2 collection-ID recursive match for authenticated reads, while
+  keeping seller-owned writes in the nested rule. Collection-group rules
+  apply to that collection ID at every path, so reserve it for this data.
+  Validate locally with the Firestore Emulator and never deploy rules
+  without explicit user approval.
+
 ## 11. Known Bugs & Audits (Aug 27 2026)
 
 - **Custom Hotel Order Payout Bug (DO NOT FIX UNLESS INSTRUCTED):** In `service_request_service.dart` (`_completeAndCreditSeller`), the system attempts to credit a seller using `details['subtotal']`. However, `custom_hotel_view_screen.dart` stores the order value as `details['totalAmount']`. If an admin manually completes the task without a hero-entered `finalAmount`, `creditAmount` evaluates to `0.0`, resulting in a ₹0 payout for the seller. **This is a known structural bug documented for future reference.**
+
+- **`MainActivity.kt` nullable-`Intent` Kotlin compile error (fixed Oct 10 2026):**
+  `maybeWakeOverLockScreen(intent: Intent?)` stored its null-checks in two local
+  `val`s and combined them with `!isAssistWake && !isIncomingCall`, so Kotlin
+  could NOT smart-cast `intent`; the bare `intent.removeExtra(...)` calls failed
+  to compile and were blocking **every** Android build (`assembleCustomerRelease`
+  died before the Dart mattered). Fixed to `intent?.removeExtra(...)`. The
+  sibling functions (`maybeHandleOpenDialer` / `maybeHandleAssistTrigger`) are
+  fine — their inline `if (intent?.getBooleanExtra(...) != true) return` guard
+  DOES smart-cast. If this shape is ever reintroduced, it is a build error, not a
+  runtime warning.
 
 ## 12. Chitti AI Agent Contracts (Aug 27 2026)
 
@@ -718,8 +830,37 @@ minute ago.
 
 1. Run `flutter analyze` and ensure ZERO errors.
 2. Run `graphify update .` to keep the AST graph current (as per Section 4).
+   - **The `graphify` console script is NOT on PATH on this machine.**
+     The Python module IS installed, so the command that actually works is
+     `python -m graphify update .` (verified twice on Oct 10 2026: it
+     re-extracted 684 files and rewrote `graphify-out/graph.json` +
+     `GRAPH_REPORT.md`). Do not conclude "graphify is not installed" from
+     the bare `graphify` command failing.
 3. Remove stale or contradictory text from documentation.
 4. Ensure branch naming, versioning, and CHANGELOG updates are complete if applicable.
+
+### 15a. Stale-build trap — an APK can ship OLD Dart code (verified twice, Oct 10 2026)
+
+`flutter build apk --release --flavor <f> -t lib/main_<f>.dart` can finish
+with **exit code 0 while shipping the PREVIOUS Dart snapshot**. Symptom: a
+string you just changed still renders the old text on the device even
+though the source and the APK timestamp are both new. This is the single
+most time-wasting trap in this repo — it has already produced a full round
+of "the fix didn't work" that was actually "the fix was never in the
+binary".
+
+Rules:
+- **After any user-visible change, prove the new build actually landed
+  before judging the result.** Cheapest check: look for a string you just
+  changed on the device (`strings`-style grep on the APK is unreliable
+  when the literal contains Tamil/UTF-16 text — compare the RENDERED
+  screen instead).
+- If the old text/UI is still showing, run `flutter clean` and rebuild
+  once. That has fixed it every time so far; do not start debugging the
+  Dart code before you have ruled this out.
+- Do not trust "Build succeeded" alone as evidence that a change is on the
+  device — that status is about the build, not about which snapshot went
+  into it.
 
 ## 16. Mandatory Self-Audit Before Reporting Done (Sep 18 2026)
 
@@ -795,8 +936,8 @@ Gemini auditing Claude, either auditing Antigravity).
 
 - **Centralized Error Reporting across all 4 apps (Customer, Hero, Seller, Admin)**:
   - Error pipeline is on-device Hive first (`app_error_log` box, capped at 500 entries, 5-minute deduplication window).
-  - Background throttled sync to Firestore collection `/app_error_reports/{id}` with 15-minute signature throttle to strictly protect free-tier Spark quotas.
-  - Security rules in `firestore.rules`: authenticated users can `create` error reports; admins can `read`, `list`, `update`, and `delete`.
+  - Background throttled sync to Firestore collection `/app_error_reports/{id}` with 15-minute signature throttle to strictly protect free-tier Spark quotas. Universal client sync writes `authUid` and runs across active sessions.
+  - Security rules in `firestore.rules`: authenticated users can `create` error reports; admins can `read`, `list`, `update`, and `delete`. TopBar bug report button in Chitti is strictly gated behind `currentAppVariant == 'admin'`.
 - **Zero App Crashes / Crash Immunity (`PlatformDispatcher.instance.onError`)**:
   - `PlatformDispatcher.instance.onError` in all 4 apps (`main_customer.dart`, `main_hero.dart`, `main_seller.dart`, `main_admin.dart`) MUST always return `true`. Returning `false` allows the host OS (Android/iOS) to terminate/force-close the app process.
   - Calling previous Sentry/crash handlers must be wrapped in `try { ... } catch (_) {}` to guarantee no downstream exception kills the app.
@@ -937,3 +1078,211 @@ Under NO circumstances may any agent begin writing, editing, or deleting code im
   Chitti opens the overlay bubble (`announceAssistantMessage`) and informs
   the customer in Tamil & English ("Unga phone market-la ₹X–₹Y varai pogum")
   with spoken TTS and action chips.
+- **The Mobiles hub opens on a STOREFRONT, not a bare grid** (Oct 10 2026).
+  `mobile_store_home.dart` (`MobileStoreHome`) renders as the first sliver of
+  the New Mobiles tab: an auto-scrolling offer carousel
+  (`SignatureMobileService.getActiveOffers()` — one read, static fallback
+  slides when the store has none), gradient category tiles, a trust strip, and
+  a "Trending" rail built from listings the tab has ALREADY fetched (zero
+  extra reads). It is presentation-only: navigation is delegated through
+  `onOpenCategory` / `onSwitchToUsed`, and `MobileListingsTab.onSelectTab`
+  carries the tab jump back up to `MobileHubScreen` (the "Pre-Owned" tile).
+  The hub bottom nav also paints a soft pink pill behind the active tab. The
+  old `_buildSignatureEmptyHeroCard()` was removed — the storefront now owns
+  that store-entry role.
+
+## 24. Performance Contracts (Oct 10 2026)
+
+- **`lib/widgets/on_screen.dart` (`widgetIsOnScreen`) is the ONE gate for
+  "should this auto-animation tick?".** The dashboard home is a
+  `SingleChildScrollView` that eagerly builds ~71 `AutoImageSlider` /
+  `AutoWidgetSlider` tiles, each with its own 3 s `Timer.periodic`. Every one
+  used to keep ticking while scrolled far off-screen, which is ~24
+  `setState`/second (plus a 1.2 s cross-fade each) for pixels nobody can see.
+  `AutoWidgetSlider`, `AutoImageSlider`, `BannerAdsSlider` and the dashboard's
+  `_CategorySlidingBanner` now call `widgetIsOnScreen(context)` inside their
+  timer callback and simply skip the tick when it is false. Any NEW auto-scroll
+  widget must do the same — do not add a bare `Timer.periodic` + `setState`.
+- **The check is TWO conditions, and neither is redundant.** `TickerMode.of`
+  catches a MUTED tab; the viewport-rect test catches a tile merely scrolled
+  away. An `IndexedStack` lays its hidden children out in the SAME box, so the
+  rect test cannot tell an inactive tab apart — only `TickerMode` can.
+- **`dashboard_screen.dart` wraps each IndexedStack child in
+  `TickerMode(enabled: _navIndex == i)`.** This is what makes the switch
+  meaningful: `IndexedStack` + `AutomaticKeepAliveClientMixin` keep every
+  visited tab MOUNTED (that is what makes tab switching instant), but they also
+  keep every timer and `AnimationController` inside them alive. Muting an
+  inactive tab stops all of it — `AnimationController`s (e.g. the Diwali diya
+  flame in `diwali_decoration.dart`) respect `TickerMode` for free. Removing
+  this wrapper silently restores the old always-on behaviour.
+- **`device_diagnostics_screen.dart` runs the two connectivity probes with
+  `Future.wait`**, not sequentially (4 s Wi-Fi timeout + up to 4 s + 3 s GPS
+  timeouts stacked = a ~11 s spinner on step 1). It also pre-resolves the
+  customer's phone in the BACKGROUND (`_resolveCustomerPhone` in `initState`)
+  so the "Get Verified Price" tap never awaits a network round-trip.
+- **Cold-load: `web/index.html` preloads `main.dart.js`.** The ~9 MB bundle
+  starts downloading during HTML parse instead of waiting for
+  `flutter_bootstrap.js` to inject the tag. Deliberately NO `crossorigin`
+  attribute — adding one makes the preload a CORS fetch the real no-cors
+  script tag cannot reuse, causing a DOUBLE download.
+- **Measured cold-load facts (do not re-derive):** `main.dart.js` 8.96 MB and
+  `canvaskit.wasm` 6.89 MB uncompressed, served brotli by Firebase Hosting;
+  repeat opens cost ~0 bytes (service worker). `web/index.html.bak` was being
+  deployed (56 KB dead) and has been deleted — do not re-create it.
+- **Deliberately NOT changed, and why** (so this is not re-litigated):
+  `app_splash.mp4` (2.07 MB) is the branded boot video every flavor plays on
+  purpose — do not remove/defer it without Nizam. `MapSimulationService`'s 1 s
+  tick is Nizam's explicitly requested fake-vehicles feature on the customer
+  app. `SentryFlutter.init` must stay before `runApp` to catch early errors
+  (§18). The two bundled catalog JSONs are only 11 KB / 47 KB, so `compute()`
+  would cost more than it saves.
+- **Deferred loading (`deferred as`) for map/webrtc/video is NOT done and is a
+  dedicated round, not a quick edit.** `package:flutter_map/` alone is imported
+  directly by 9 files (`allin1_map_widget.dart`, `location_picker_screen.dart`,
+  `bike_booking_screen.dart`, the bike_taxi screens...). Deferring only works
+  if EVERY non-deferred importer is converted, so it is an invasive change with
+  real breakage risk — do it with a full test pass, not opportunistically.
+
+- **Mobile Hub landing (Oct 14 2026):** Store categories and Featured phones
+  precede the offers/trust sections in `mobile_store_home.dart`. Exchange and
+  diagnostics remain reachable through compact actions using existing handlers.
+  `MobileHubScreen` wraps its four retained tabs in `TickerMode`; the storefront
+  offer timer checks `widgetIsOnScreen`. Preserve these visibility gates and the
+  existing fetching, pagination, checkout and order contracts. Design scope is
+  recorded in `docs/mobile-hub-Design.md`.
+
+## 25. Mobile Hub Five-Section Navigation (Oct 14 2026)
+
+- Visual tabs: New Mobiles, Used Mobiles, Accessories, Service, Order & Status.
+- `MobileHubTab.fromLegacyIndex` preserves existing `initialTab` 0/1/2/3
+  destinations (New/Used/Service/Status), mapping to visual 0/1/3/4. Use
+  `initialSection` for explicit new navigation; `/exchange` remains Used.
+- Accessories reuses `SignatureMobilesScreen(embedded: true, lockCategory:
+  true, initialCategory: accessory)` and mounts on first visit. Service owns
+  diagnostics and a locked sparePart catalog link. New and Used catalog entry
+  points are locked to their respective category.
+- Category lock hides cross-category chips/global offer banners and survives
+  Clear filters. UI filters service results again because the existing error
+  fallback can return all starter categories. Preserve this fallback guard.
+- No model, service, rules, payment, delivery or Chitti contracts changed.
+- Customer mobile listing page 1 uses a 15-minute Hive cache keyed by
+  condition. A cached page deliberately has no Firestore cursor and therefore
+  reports `hasMore: false`; pagination is only enabled after a fresh network
+  page, so a local cache can never fabricate a `startAfterDocument` cursor.
+- Customer mobile partner offers use the same 15-minute cache-first policy;
+  seller/admin offer writes remain live and unchanged, and the next refresh
+  after expiry sees the current offer state.
+
+## Usage telemetry cost guard (Nov 16 2026)
+
+- `DbUsageTracker` is approximate diagnostics, not a billing ledger. It must
+  not create one Firestore write per user session. It flushes at most every 15
+  minutes and only when pending reads reach 100 or writes reach 10; small
+  counters remain in memory until a threshold is reached or an explicit
+  `flushNow()` is requested.
+- Do not shorten this interval or remove the thresholds while scaling. The
+  tracked application reads/writes are independent of the telemetry document
+  write itself.
+
+## 26. Signature Checkout and Promo Eligibility (Oct 15 2026)
+
+- The previous section records the five-tab change only. The later checkout
+  audit adds model and service changes; do not apply its no-backend statement
+  to this follow-up.
+- `SignaturePromoCode` may restrict eligible product IDs and listed product
+  price range. Empty IDs and null price bounds preserve older unrestricted
+  codes. `minOrder` still applies to order subtotal. Customer checkout and
+  `SignatureMobileService.placeOrder` both validate eligibility; admin owns
+  the discount value. Do not add a fixed exchange/promo amount to banners.
+- `placeOrder` uses a stable client order ID on retries and validates current
+  product price and stock. It does not reserve inventory: customer rules give
+  no product write permission. Keep this limitation visible to fulfillment.
+- Doorstep checkout passes `persistWithRequest` to
+  `ServiceRequestService.createServiceRequest` to batch the order and service
+  request documents. The optional hook is null for all other callers, which
+  keep their existing write, RTDB mirror and hero broadcast sequence. A batch
+  commit followed by dispatch failure raises `SignatureOrderDispatchException`
+  with the saved order so tracking can open and staff can intervene.
+- Checkout quote mode makes no Firestore service request and uploads no photo;
+  standalone Sell/Exchange continues its booking workflow.
+
+## 27. Admin Embedded Browser Session, Power & Back Contracts (Nov 11 2026)
+
+- **`AdminWebViewPower` (`lib/services/admin_webview_power.dart`) uses
+  coalesced source leases (`setSourceActive`) and window foreground state
+  (`setForeground`), never bare single-tab `setActive` overrides.**
+  Android's `WebView.pauseTimers()` freezes timers process-wide across ALL
+  WebViews (`AdminWebTabsScreen` and `AdminClaudeDevTabsScreen`). Both
+  `AdminWebTabsScreen` (`'web_tabs'`) and `AdminClaudeDevTabsScreen`
+  (`'claude_dev_tabs'`, active when `widget.visible && (_segment == 0 ||
+  _segment == 1)`) own named leases; `SuperAdminHomeScreen._goToTab()` must
+  NOT call `AdminWebViewPower.setActive(active: index == 5)` directly.
+- **`inactive` stays in the foreground (`AdminWebViewSession.isForegroundLifecycle`).**
+  Only `paused` / `hidden` / `detached` pause WebViews, so Android IME,
+  Autofill, Password Manager, and notification overlays never freeze in-flight
+  OAuth flows.
+- **Embedded `AdminTabbedBrowserScreen` (`embedded: true`) must NOT wrap in
+  `PopScope`, pop `Navigator`, or manage `AdminWebViewPower` itself.**
+  `AdminClaudeDevTabsScreen` owns `'claude_dev_tabs'` power and routes back
+  presses through `AdminClaudeDevTabsScreen.goBackIfPossible()` ->
+  `AdminTabbedBrowserScreen.goBackIfPossible()` (`_segment == 0`) or
+  `AdminWebBrowserScreen.goBackIfPossible(sessionKey: 'chatgpt')`
+  (`_segment == 1`), so Back never pops `SuperAdminHomeScreen` to black or
+  finishes `MainActivity`.
+- **`AdminWebViewSession.configureController(..., useChromeUserAgent: true)`
+  must complete BEFORE `controller.loadRequest(...)`.** It enables third-party
+  cookies and strips `; wv` / `Version/x.y` from Android WebView's runtime UA
+  (keeping the real Chromium version aligned with native Client Hints instead
+  of hardcoding `Android 13; Chrome/124.0.0.0`). Never call synchronous
+  `setUserAgent` after or before `loadRequest` asynchronously.
+- **`AdminWebViewSession.sanitizePersistableUrl` strips transient ChatGPT auth
+  query flags (`lightweight_authenticated`, `mweb_fallback`) and drops
+  transient OAuth/error URLs (`auth.openai.com/error`, `/auth/*`,
+  `accounts.google.com`, etc. for `sessionKey != null`)** on both read
+  (`_restoreOrLoad`) and write (`_rememberUrl`).
+- **`MainActivity.onStop()` calls `CookieManager.getInstance().flush()`**
+  so Chromium WebView OAuth/session cookies persist to SQLite immediately when
+  switching apps (e.g. Gmail OTP) or stopping the activity.
+- **Embedded `AdminTabbedBrowserScreen` tracks `_restoringTabs` during async
+  session restore and wraps `_emptyTabsView()` in a `LayoutBuilder` +
+  `SingleChildScrollView`** so landscape cold-starts never flash or trigger
+  a `RenderFlex` overflow (which also cascades into `SentryFlutter`'s async
+  `debugTransformDebugCreator` deactivated-ancestor exception).
+
+## 28. Mobile Seller Portal, Shop Offers & Admin Control Contracts (Nov 12 2026)
+
+- **Store ID + PIN provisioning & placeholder UID migration:**
+  `FoodSellerService.migratePlaceholderSellerIfNeeded` (called after `cred.user != null`
+  in `login_screen.dart`) migrates `sellers/mob_*` or `sellers/tech_*` placeholder documents along with
+  both `mobile_listings` and `shop_offers` subcollections onto the signed-in Firebase
+  Auth `uid`, rewriting `sellerId`. `firestore.rules` explicitly scopes placeholder
+  deletions to `(sellerId.matches('^mob_.*') || sellerId.matches('^tech_.*'))` with matching `authEmail == request.auth.token.email`.
+  `FoodSellerService.deleteMobileSeller` deletes `mobile_listings` and `shop_offers`
+  subcollections in batches before deleting the seller document so orphaned items
+  do not persist in collection-group queries.
+- **Mobile Technician / Service Role & Category Support:**
+  - `SellerModel` and `createMobileSellerWithCode` support `serviceRole` (`'shop'`, `'technician'`, or `'both'`).
+  - Technicians receive `TECH-XXXX` credentials and can log in directly via the shortcut on the Seller App Login screen (`Store / Tech PIN` tab).
+  - `SellerMobileDashboardScreen` provides a dedicated **Repairs (🛠️)** tab streaming `electronics_service` requests (`intent: 'mobile_repair'`) assigned to that technician (or unassigned in the pool), with phone model, issue breakdown, direct customer `tel:` calling, and lifecycle stage chips (`diagnosing`, `spare_parts`, `in_progress`, `ready_for_pickup`, `completed`).
+  - For pure technician accounts (`serviceRole == 'technician'`), the Repairs tab is prioritized on dashboard launch.
+- **Seller Shop Offers (`sellers/{sellerId}/shop_offers/{offerId}`):**
+  - Firestore rules authorize nested owner/admin CRUD under `sellers/{sellerId}/shop_offers`
+    AND root-level collection-group reads via `match /{path=**}/shop_offers/{offerId} { allow read: if isAuth(); }`.
+  - `MobileListingService.fetchActiveShopOffers()` reads via `.collectionGroup('shop_offers').limit(limit).get()`
+    with NO `.where()` or `.orderBy()` (Spark-plan safe, zero composite indexes required),
+    filtering `isActive == true`, excluding `isOpen == false` mobile sellers via single-equality
+    `_fetchClosedMobileSellerIds()`, and sorting client-side.
+  - Both `SellerMobileDashboardScreen` (`Offers` tab) and `AdminSignatureStoreScreen`
+    (`_SellerOffersSheet`) share `MobileListingService.saveSellerOffer` / `setOfferActive` /
+    `deleteSellerOffer` and support both cross-platform `pickAndCropMenuPhoto` Cloudinary upload
+    and direct Image URL entry.
+- **Customer Mobile Hub Offer Carousel (`mobile_store_home.dart`):**
+  `_buildOfferCarousel()` is NOT gated behind seasonal `DiwaliVisibility`; it merges active
+  partner `ShopOffer`s and `SignatureOffer`s (falling back to `_kFallbackOffers` only when both
+  are empty) and lets customers filter `MobileListingsTab` by a shop directly from an offer sheet.
+- **Admin Monitoring without per-row listeners (`AGENTS.md §10`):**
+  `_MobileSellerCard` in `admin_signature_store_screen.dart` holds NO per-row `StreamBuilder`;
+  Admin opens `_SellerStockSheet`, `_SellerOffersSheet`, or `AdminServiceRequestsScreen`
+  (`sellerIdFilter`) on demand for one seller at a time. Mobile Seller dashboard enquiries tab
+  drives `sellerStage` + `status` (`completed`/`cancelled`) updates within Clause 6's
+  `hasOnly(['sellerStage', 'sellerStageAt', 'updatedAt', 'status', 'pingExpiresAt'])` contract.

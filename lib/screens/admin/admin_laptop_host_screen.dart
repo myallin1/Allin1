@@ -163,9 +163,13 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
             _status = 'Connected — Admin Mobile is viewing this desktop.';
           } else if (state ==
               RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+            _pinAuthorized = false;
+            _sessionPin = _generatePin();
             _status = 'Viewer disconnected.';
           } else if (state ==
               RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
+            _pinAuthorized = false;
+            _sessionPin = _generatePin();
             _status = 'Connection failed. Restart sharing to retry.';
           }
         });
@@ -353,6 +357,9 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
   }
 
   Future<void> _stopSharing({bool updateUi = true}) async {
+    // Revoke input before asynchronous connection cleanup can yield.
+    _pinAuthorized = false;
+    _sessionPin = _generatePin();
     await _sessionSub?.cancel();
     _sessionSub = null;
     await _answerIceSub?.cancel();
