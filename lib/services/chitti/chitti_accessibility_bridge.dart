@@ -9,16 +9,36 @@ class ChittiAccessibilityBridge {
 
   static final instance = ChittiAccessibilityBridge._();
 
-  static const _channel = MethodChannel('com.njtech.allin1/accessibility');
+  static const _channel = MethodChannel('com.allin1/accessibility');
 
   // Callback to handle incoming voice commands from the floating bubble
-  void Function(String)? onVoiceCommandReceived;
+  void Function(String)? _onVoiceCommandReceived;
+  set onVoiceCommandReceived(void Function(String)? callback) {
+    _onVoiceCommandReceived = callback;
+    final pending = _pendingVoiceCommand;
+    _pendingVoiceCommand = null;
+    if (callback != null && pending != null) callback(pending);
+  }
 
   /// Fires when the system's assistant gesture (power-button long-press,
   /// home-swipe) invokes ChittiVoiceInteractionSession — including from
   /// the lock screen. No spoken text comes with this one: it means "the
   /// admin wants Chitti, open the panel and start listening now."
-  void Function()? onAssistTriggered;
+
+  // Native intents can arrive while Flutter is still mounting. Keep the
+  // one-shot assistant event until main_admin.dart attaches its callback.
+  bool _pendingAssistTrigger = false;
+  String? _pendingVoiceCommand;
+
+  set onAssistTriggered(void Function()? callback) {
+    _onAssistTriggered = callback;
+    if (callback != null && _pendingAssistTrigger) {
+      _pendingAssistTrigger = false;
+      callback();
+    }
+  }
+
+  void Function()? _onAssistTriggered;
 
   /// Callback when a new SMS arrives via SmsReceiver
   void Function(String sender, String body)? onSmsReceived;
@@ -75,11 +95,21 @@ class ChittiAccessibilityBridge {
       if (call.method == 'onVoiceCommand') {
         final args = call.arguments as Map?;
         final command = args?['command'] as String?;
-        if (command != null && onVoiceCommandReceived != null) {
-          onVoiceCommandReceived!(command);
+        if (command != null && command.trim().isNotEmpty) {
+          final callback = _onVoiceCommandReceived;
+          if (callback != null) {
+            callback(command);
+          } else {
+            _pendingVoiceCommand = command;
+          }
         }
       } else if (call.method == 'onAssistTriggered') {
-        onAssistTriggered?.call();
+        final callback = _onAssistTriggered;
+        if (callback != null) {
+          callback();
+        } else {
+          _pendingAssistTrigger = true;
+        }
       } else if (call.method == 'onSmsReceived') {
         final args = call.arguments as Map?;
         final sender = args?['sender'] as String? ?? 'Unknown';
@@ -101,7 +131,8 @@ class ChittiAccessibilityBridge {
         // A 'connected' event is the START of a call — open the session
         // BEFORE logging, so this line lands inside the new call's group
         // rather than trailing the previous call's.
-        if (event == 'connected' && ChittiCallScreeningService.currentSessionId == null) {
+        if (event == 'connected' &&
+            ChittiCallScreeningService.currentSessionId == null) {
           ChittiCallScreeningService.beginSession(number ?? '');
         }
         await ChittiCallScreeningService.writeLog(
@@ -109,10 +140,12 @@ class ChittiAccessibilityBridge {
           callerNumber: number,
         );
         if (event == 'connected') {
-          await ChittiCallScreeningService.instance.startScreening(number ?? '');
+          await ChittiCallScreeningService.instance
+              .startScreening(number ?? '');
         } else if (event == 'ended') {
           _lastCallEndedAt = DateTime.now();
-          ChittiCallScreeningService.instance.stopScreening(recordingPath: recordingPath);
+          ChittiCallScreeningService.instance
+              .stopScreening(recordingPath: recordingPath);
           final endedNumber = (number ?? '').trim();
           if (endedNumber.isNotEmpty) {
             onCallEndedWithNumber?.call(endedNumber);
@@ -128,10 +161,13 @@ class ChittiAccessibilityBridge {
     // to see if we missed the call connected event during engine boot
     Future.microtask(() async {
       try {
-        final activeState = await _channel.invokeMapMethod<String, String>('getActiveCallState');
+        final activeState = await _channel
+            .invokeMapMethod<String, String>('getActiveCallState');
         final event = activeState?['event'];
         final number = activeState?['number'];
-        if (event == 'connected' && number != null && ChittiCallScreeningService.currentSessionId == null) {
+        if (event == 'connected' &&
+            number != null &&
+            ChittiCallScreeningService.currentSessionId == null) {
           ChittiCallScreeningService.beginSession(number);
         }
         await ChittiCallScreeningService.writeLog(
@@ -177,9 +213,29 @@ class ChittiAccessibilityBridge {
     } catch (_) {}
   }
 
+  /// Returns the package currently visible to the accessibility service.
+  /// This is intentionally exposed so WhatsApp automation can be scoped to
+  /// WhatsApp instead of allowing a model to assume the foreground app.
+  Future<String?> activePackageName() async {
+    try {
+      return await _channel.invokeMethod<String>('activePackageName');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> isWhatsAppActive() async {
+    try {
+      return await _channel.invokeMethod<bool>('isWhatsAppActive') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Map<String, bool>> checkCallPermissions() async {
     try {
-      final res = await _channel.invokeMapMethod<String, bool>('checkCallPermissions');
+      final res =
+          await _channel.invokeMapMethod<String, bool>('checkCallPermissions');
       return Map<String, bool>.from(res ?? {});
     } catch (_) {
       return {};
@@ -211,7 +267,8 @@ class ChittiAccessibilityBridge {
   /// [isDefaultDialer] again after the admin returns to this screen.
   Future<String> requestDefaultDialerRole() async {
     try {
-      final res = await _channel.invokeMethod<String>('requestDefaultDialerRole');
+      final res =
+          await _channel.invokeMethod<String>('requestDefaultDialerRole');
       return res ?? 'no outcome returned';
     } catch (e) {
       return 'requestDefaultDialerRole threw: $e';
@@ -226,7 +283,8 @@ class ChittiAccessibilityBridge {
 
   Future<bool> clickElement(String text) async {
     try {
-      final res = await _channel.invokeMethod<bool>('clickElement', {'text': text});
+      final res =
+          await _channel.invokeMethod<bool>('clickElement', {'text': text});
       return res ?? false;
     } catch (_) {
       return false;
@@ -245,9 +303,27 @@ class ChittiAccessibilityBridge {
     }
   }
 
+  Future<bool> shareWhatsAppImage({
+    required String phone,
+    required String caption,
+    required String imagePath,
+  }) async {
+    try {
+      final result = await _channel.invokeMethod<bool>('shareWhatsAppImage', {
+        'phone': phone,
+        'caption': caption,
+        'imagePath': imagePath,
+      });
+      return result ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> scroll(String direction) async {
     try {
-      final res = await _channel.invokeMethod<bool>('scroll', {'direction': direction});
+      final res =
+          await _channel.invokeMethod<bool>('scroll', {'direction': direction});
       return res ?? false;
     } catch (_) {
       return false;
@@ -283,7 +359,22 @@ class ChittiAccessibilityBridge {
 
   Future<bool> launchApp(String label) async {
     try {
-      final res = await _channel.invokeMethod<bool>('launchApp', {'label': label});
+      final res =
+          await _channel.invokeMethod<bool>('launchApp', {'label': label});
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Mirrors the current Chitti task in the native floating layer while
+  /// another app is in front. Empty text removes the mirror.
+  Future<bool> setChittiStatus(String? status) async {
+    try {
+      final res = await _channel.invokeMethod<bool>(
+        'setChittiStatus',
+        {'status': status},
+      );
       return res ?? false;
     } catch (_) {
       return false;
@@ -322,7 +413,11 @@ class ChittiAccessibilityBridge {
   /// in AI Settings also applies to this native call-stream engine,
   /// which is otherwise a completely separate TextToSpeech instance
   /// (see ChittiCallVoice.kt's header) that never saw it before.
-  Future<bool> speakOnCallStream(String text, String locale, {String? voiceName}) async {
+  Future<bool> speakOnCallStream(
+    String text,
+    String locale, {
+    String? voiceName,
+  }) async {
     try {
       final res = await _channel.invokeMethod<bool>('speakOnCallStream', {
         'text': text,
@@ -360,7 +455,8 @@ class ChittiAccessibilityBridge {
   /// permission shows up as a message instead of silence.
   Future<String> placeCall(String number) async {
     try {
-      final res = await _channel.invokeMethod<String>('placeCall', {'number': number});
+      final res =
+          await _channel.invokeMethod<String>('placeCall', {'number': number});
       return res ?? 'No response from the dialer.';
     } catch (e) {
       return 'Could not place the call: $e';
@@ -394,6 +490,15 @@ class ChittiAccessibilityBridge {
     }
   }
 
+  Future<String> pinDialerShortcut() async {
+    try {
+      final res = await _channel.invokeMethod<String>('pinDialerShortcut');
+      return res ?? 'Could not pin shortcut.';
+    } catch (e) {
+      return 'Could not pin shortcut: $e';
+    }
+  }
+
   /// Starts or stops call recording mid-call. Returns whether recording
   /// is actually running afterwards — not just what was requested, so
   /// the in-call screen can't show "recording" when the recorder failed
@@ -401,7 +506,8 @@ class ChittiAccessibilityBridge {
   /// recognition in full-conversation mode).
   Future<bool> setCallRecording({required bool enabled}) async {
     try {
-      final res = await _channel.invokeMethod<bool>('setCallRecording', {'enabled': enabled});
+      final res = await _channel
+          .invokeMethod<bool>('setCallRecording', {'enabled': enabled});
       return res ?? false;
     } catch (_) {
       return false;
@@ -419,7 +525,8 @@ class ChittiAccessibilityBridge {
   /// screening pipeline's own cached state.
   Future<Map<String, dynamic>?> getActiveCallInfo() async {
     try {
-      final res = await _channel.invokeMapMethod<String, dynamic>('getActiveCallInfo');
+      final res =
+          await _channel.invokeMapMethod<String, dynamic>('getActiveCallInfo');
       return res;
     } catch (_) {
       return null;

@@ -134,6 +134,9 @@ enum ChittiLoopEnding {
 
   /// A tap/type reported failure.
   actionFailed,
+
+  /// The admin stopped the agent while it was working.
+  cancelled,
 }
 
 @immutable
@@ -143,6 +146,7 @@ class ChittiLoopResult {
     required this.stepsTaken,
     this.pendingStep,
     this.pendingReason = '',
+    this.pendingScreen = '',
     this.transcript = const <String>[],
   });
 
@@ -153,6 +157,7 @@ class ChittiLoopResult {
   /// front of the admin.
   final ChittiScreenStep? pendingStep;
   final String pendingReason;
+  final String pendingScreen;
 
   /// What was actually done, in order — for reporting back.
   final List<String> transcript;
@@ -180,6 +185,10 @@ class ChittiLoopResult {
         return isTamil
             ? 'ஒரு step வேலை செய்யல, அதனால நிறுத்திட்டேன் பாஸ்.'
             : "A step didn't go through, so I stopped there.";
+      case ChittiLoopEnding.cancelled:
+        return isTamil
+            ? 'நீங்க சொன்னதால் இந்த phone task-ஐ நிறுத்திட்டேன் பாஸ்.'
+            : 'Stopped this phone task as requested.';
     }
   }
 }
@@ -198,11 +207,79 @@ class ChittiScreenLoop {
   /// Never throws — every exit is a ChittiLoopResult the caller can
   /// speak, because this runs hands-free and an unhandled error here
   /// would leave Chitti silent mid-task.
-  static Future<ChittiLoopResult> run(String goal) async {
-    final transcript = <String>[];
-    var steps = 0;
+  static Future<ChittiLoopResult> run(
+    String goal, {
+    List<String> previousSteps = const [],
+    bool Function()? isCancelled,
+  }) async {
+    final transcript = <String>[...previousSteps];
+    var steps = transcript.length;
+
+    // Deterministic navigation commands do not need a model round-trip. This
+    // keeps voice navigation responsive and avoids asking a model to invent a
+    // label for a standard system action.
+    final normalizedGoal = goal.trim().toLowerCase();
+    const knownApps = <String, String>{
+      'whatsapp': 'WhatsApp',
+      'chrome': 'Chrome',
+      'calculator': 'Calculator',
+      'settings': 'Settings',
+      'youtube': 'YouTube',
+      'camera': 'Camera',
+      'gallery': 'Gallery',
+    };
+    final openMatch = RegExp(r'^(?:open|launch)\s+(.+)$')
+        .firstMatch(normalizedGoal);
+    if (openMatch != null) {
+      final appKey = openMatch.group(1)!.trim();
+      final appLabel = knownApps[appKey];
+      if (appLabel != null) {
+        final ok = await ChittiAccessibilityBridge.instance.launchApp(appLabel);
+        return ChittiLoopResult(
+          ending:
+              ok ? ChittiLoopEnding.goalReached : ChittiLoopEnding.actionFailed,
+          stepsTaken: steps + 1,
+          transcript: <String>['launch_app $appLabel'],
+        );
+      }
+    }
+    if (normalizedGoal == 'back' || normalizedGoal == 'go back') {
+      final ok = await ChittiAccessibilityBridge.instance.goBack();
+      return ChittiLoopResult(
+        ending: ok ? ChittiLoopEnding.goalReached : ChittiLoopEnding.actionFailed,
+        stepsTaken: steps + 1,
+        transcript: <String>[...transcript, 'go_back'],
+      );
+    }
+    if (normalizedGoal == 'home' || normalizedGoal == 'go home') {
+      final ok = await ChittiAccessibilityBridge.instance.goHome();
+      return ChittiLoopResult(
+        ending: ok ? ChittiLoopEnding.goalReached : ChittiLoopEnding.actionFailed,
+        stepsTaken: steps + 1,
+        transcript: <String>[...transcript, 'go_home'],
+      );
+    }
+    if (normalizedGoal == 'next' ||
+        normalizedGoal == 'go next' ||
+        normalizedGoal == 'forward' ||
+        normalizedGoal == 'go forward') {
+      final ok = await ChittiAccessibilityBridge.instance.clickElement('Next') ||
+          await ChittiAccessibilityBridge.instance.clickElement('Forward');
+      return ChittiLoopResult(
+        ending: ok ? ChittiLoopEnding.goalReached : ChittiLoopEnding.actionFailed,
+        stepsTaken: steps + 1,
+        transcript: <String>[...transcript, 'next'],
+      );
+    }
 
     while (steps < kMaxSteps) {
+      if (isCancelled?.call() ?? false) {
+        return ChittiLoopResult(
+          ending: ChittiLoopEnding.cancelled,
+          stepsTaken: steps,
+          transcript: transcript,
+        );
+      }
       final screen = await _readScreenSafely();
       if (screen.isEmpty) {
         return ChittiLoopResult(
@@ -212,7 +289,8 @@ class ChittiScreenLoop {
         );
       }
 
-      final reply = await _askModel(goal: goal, screen: screen, done: transcript);
+      final reply =
+          await _askModel(goal: goal, screen: screen, done: transcript);
       final step = ChittiScreenStep.parse(reply);
       if (step == null) {
         return ChittiLoopResult(
@@ -241,14 +319,28 @@ class ChittiScreenLoop {
           stepsTaken: steps,
           pendingStep: step,
           pendingReason: decision.reason,
+          pendingScreen: screen,
           transcript: transcript,
         );
       }
 
+      if (isCancelled?.call() ?? false) {
+        return ChittiLoopResult(
+          ending: ChittiLoopEnding.cancelled,
+          stepsTaken: steps,
+          transcript: transcript,
+        );
+      }
       final ok = await _perform(step);
       steps++;
       transcript.add('${step.action} ${step.target}'.trim());
       if (!ok) {
+        // Accessibility nodes can be briefly unavailable while an Android
+        // screen is settling. Retry only actions whose second execution is
+        // safe/idempotent; never double-tap a clickable control, because a
+        // toggle or submit button could otherwise be activated twice.
+        final recovered = await _retryStableAction(step);
+        if (recovered) continue;
         return ChittiLoopResult(
           ending: ChittiLoopEnding.actionFailed,
           stepsTaken: steps,
@@ -266,7 +358,47 @@ class ChittiScreenLoop {
 
   /// Runs a single step the admin has just approved, so the caller can
   /// resume after an awaitingConfirmation stop.
-  static Future<bool> performApproved(ChittiScreenStep step) => _perform(step);
+  static Future<bool> performApproved(
+    ChittiScreenStep step, {
+    required String approvedScreen,
+  }) async {
+    final currentScreen = await _readScreenSafely();
+    if (currentScreen.isEmpty || approvedScreen.trim().isEmpty) return false;
+
+    // Accessibility trees can legitimately change between the confirmation
+    // sheet and the user's tap (focus, cursor, clock, loading labels). A raw
+    // whole-screen equality check made those harmless changes invalidate a
+    // valid approval. Keep the stale-screen protection, but require the
+    // approved target to still be present before executing it.
+    final target = step.target.trim();
+    final screenStillRelevant = target.isEmpty ||
+        currentScreen.toLowerCase().contains(target.toLowerCase());
+    if (!screenStillRelevant) return false;
+
+    // Re-run the deterministic safety gate against the live screen. A user
+    // approval belongs to the screen they saw; it must not silently carry
+    // across a navigation/loading transition into a payment, identity, or
+    // outbound-send screen.
+    final currentDecision = ChittiScreenAgent.assess(
+      actionType: step.action,
+      targetText: step.target,
+      screenText: currentScreen,
+    );
+    final approvedDecision = ChittiScreenAgent.assess(
+      actionType: step.action,
+      targetText: step.target,
+      screenText: approvedScreen,
+    );
+    if (currentDecision.needsConfirmation &&
+        !approvedDecision.needsConfirmation) {
+      debugPrint(
+        '[ChittiScreenLoop] approval became stale: '
+        '${currentDecision.reason}',
+      );
+      return false;
+    }
+    return _perform(step);
+  }
 
   static Future<String> _readScreenSafely() async {
     try {
@@ -291,7 +423,8 @@ class ChittiScreenLoop {
         case 'inputtext':
           return await bridge.inputText(step.target, step.text);
         case 'scroll':
-          return await bridge.scroll(step.target.isEmpty ? 'down' : step.target);
+          return await bridge
+              .scroll(step.target.isEmpty ? 'down' : step.target);
         case 'go_back':
         case 'goback':
           return await bridge.goBack();
@@ -311,6 +444,41 @@ class ChittiScreenLoop {
     }
   }
 
+  static Future<bool> _retryStableAction(ChittiScreenStep step) async {
+    const retryable = <String>{
+      'type',
+      'input',
+      'inputtext',
+      'scroll',
+      'go_back',
+      'goback',
+      'go_home',
+      'gohome',
+      'launch_app',
+      'launchapp',
+    };
+    if (!retryable.contains(step.action)) return false;
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final currentScreen = await _readScreenSafely();
+    if (currentScreen.isEmpty) return false;
+    final target = step.target.trim();
+    if (target.isNotEmpty &&
+        !currentScreen.toLowerCase().contains(target.toLowerCase())) {
+      return false;
+    }
+    // A transition may have exposed a sensitive screen between attempts.
+    // Do not silently carry the original non-confirming decision across it.
+    final decision = ChittiScreenAgent.assess(
+      actionType: step.action,
+      targetText: step.target,
+      screenText: currentScreen,
+    );
+    if (decision.needsConfirmation) {
+      return false;
+    }
+    return _perform(step);
+  }
+
   /// Groq first (latency + cost), active provider as fallback.
   static Future<String> _askModel({
     required String goal,
@@ -319,8 +487,9 @@ class ChittiScreenLoop {
   }) async {
     // The screen dump can be long; the tail is usually the actionable
     // part but the head carries the title, so keep both ends.
-    final trimmedScreen =
-        screen.length > 2500 ? '${screen.substring(0, 1500)}\n…\n${screen.substring(screen.length - 900)}' : screen;
+    final trimmedScreen = screen.length > 2500
+        ? '${screen.substring(0, 1500)}\n…\n${screen.substring(screen.length - 900)}'
+        : screen;
 
     final prompt = '''
 You are controlling an Android phone for the app's admin, one step at a time.
@@ -342,7 +511,9 @@ Rules:
 
     try {
       final reply = await _groq.sendMessage(message: prompt);
-      if (reply.trim().isNotEmpty && !_looksLikeServiceError(reply)) return reply;
+      if (reply.trim().isNotEmpty && !_looksLikeServiceError(reply)) {
+        return reply;
+      }
     } catch (e) {
       debugPrint('[ChittiScreenLoop] Groq step failed, falling back: $e');
     }
