@@ -39,6 +39,7 @@ import '../../services/chitti_wakeword_service.dart';
 import '../../services/cloudinary_upload_service.dart';
 import '../../services/firestore_usage_tracking.dart';
 import '../../services/theme_context_extensions.dart';
+import 'chitti_conversations_screen.dart';
 import 'chitti_dev_monitor_screen.dart';
 
 const String _kGroqKeyPrefsKey = 'personal_ai_api_key';
@@ -1226,16 +1227,29 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
           ),
         ),
         const SizedBox(height: 20),
-        Text(
-          'AI-Recorded Appointments',
-          style: GoogleFonts.outfit(
-            color: _text,
-            fontWeight: FontWeight.w700,
-            fontSize: 12.5,
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const ChittiConversationsScreen(),
+            ),
+          ),
+          icon: const Icon(Icons.forum_rounded, color: _purple, size: 18),
+          label: Text(
+            'Open Phone Logs & Chitti Conversations',
+            style: GoogleFonts.outfit(
+              color: _purple,
+              fontWeight: FontWeight.w600,
+              fontSize: 12.5,
+            ),
+          ),
+          style: OutlinedButton.styleFrom(
+            side: const BorderSide(color: _purple),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         ),
-        const SizedBox(height: 8),
-        _buildAppointmentsList(),
       ],
     );
   }
@@ -1272,6 +1286,9 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
     );
   }
 
+  // Kept as a compatibility helper for older callers; the configuration page
+  // now links to ChittiConversationsScreen instead of duplicating call data.
+  // ignore: unused_element
   Widget _buildAppointmentsList() {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
