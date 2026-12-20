@@ -13,6 +13,7 @@ import '../../services/chitti/chitti_contact_resolver.dart';
 import '../../services/chitti/chitti_orchestrator_service.dart';
 import '../../services/chitti/chitti_screen_loop.dart';
 import '../../services/guru_admin_api_service.dart';
+import '../../services/guru_overlay_service.dart';
 import 'admin_dialer_screen.dart';
 import 'admin_whatsapp_multi_send_screen.dart';
 
@@ -417,13 +418,21 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
         history: history,
       );
       if (!mounted) return;
+      final isDevTask = RegExp(
+        r'\b(fix|build|implement|refactor|deploy|commit|bug|issue|pr|bridge|codex|antigravity|code)\b',
+        caseSensitive: false,
+      ).hasMatch(raw);
       setState(() {
         tab.isLoading = false;
-        tab.status = 'awaiting_approval';
+        tab.status = isDevTask ? 'awaiting_approval' : 'completed';
         tab.messages.add(
           _ChatMessage(isUser: false, text: reply, at: DateTime.now()),
         );
       });
+      // Multi-Chat owns the transcript widget, but Chitti's voice must stay
+      // centralized so queueing, barge-in, chunking and stop all behave the
+      // same as the global overlay.
+      unawaited(GuruOverlayService.instance.speakAssistantMessage(reply));
       await _persistTabs();
     } catch (e) {
       if (!mounted) return;

@@ -589,6 +589,12 @@ class GuruOverlayService extends ChangeNotifier {
     unawaited(_speak(text));
   }
 
+  /// Speaks a reply produced by another Chitti surface without opening a
+  /// second overlay or duplicating the message there. Admin Multi-Chat uses
+  /// this bridge because it owns its own transcript UI but must share the
+  /// same serialized, interruptible TTS channel.
+  Future<void> speakAssistantMessage(String text) => _speak(text);
+
   /// Lifts the panel back above anything inserted after it.
   ///
   /// FIX (Aug 28 2026 — Nizam: the popup "city popup ku mela kaatama
