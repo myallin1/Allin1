@@ -1,4 +1,4 @@
-package com.njtech.allin1
+package com.allin1
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,12 +15,14 @@ import android.content.Intent
 // less risk. See PhoneCallService.showInCallNotification().
 class ChittiCallNotificationActionReceiver : BroadcastReceiver() {
     companion object {
-        const val ACTION_HANGUP = "com.njtech.allin1.action.CALL_HANGUP"
-        const val ACTION_TOGGLE_SPEAKER = "com.njtech.allin1.action.CALL_TOGGLE_SPEAKER"
+        const val ACTION_ANSWER = "com.allin1.action.CALL_ANSWER"
+        const val ACTION_HANGUP = "com.allin1.action.CALL_HANGUP"
+        const val ACTION_TOGGLE_SPEAKER = "com.allin1.action.CALL_TOGGLE_SPEAKER"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
+            ACTION_ANSWER -> PhoneCallService.answerActiveCall(context)
             ACTION_HANGUP -> PhoneCallService.hangUpActiveCall(context)
             ACTION_TOGGLE_SPEAKER -> PhoneCallService.toggleSpeakerOnActiveCall(context)
         }

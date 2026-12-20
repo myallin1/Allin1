@@ -1,10 +1,12 @@
-package com.njtech.allin1
+package com.allin1
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,6 +20,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
+import android.widget.TextView
 import android.net.Uri
 import android.provider.Settings
 import java.util.Locale
@@ -31,7 +34,9 @@ class ChittiAccessibilityService : AccessibilityService() {
 
     private var windowManager: WindowManager? = null
     private var floatingBubble: ImageView? = null
+    private var statusPanel: TextView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
+    private var statusLayoutParams: WindowManager.LayoutParams? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -168,10 +173,88 @@ class ChittiAccessibilityService : AccessibilityService() {
     private fun removeFloatingBubble() {
         mainHandler.post {
             try {
+                if (statusPanel != null && windowManager != null) {
+                    windowManager?.removeView(statusPanel)
+                    statusPanel = null
+                }
                 if (floatingBubble != null && windowManager != null) {
                     windowManager?.removeView(floatingBubble)
                     floatingBubble = null
                 }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    /** Mirrors the active Chitti task outside the Flutter Activity. */
+    fun setChittiStatus(status: String?) {
+        mainHandler.post {
+            val text = status?.trim().orEmpty()
+            try {
+                if (text.isEmpty()) {
+                    if (statusPanel != null && windowManager != null) {
+                        windowManager?.removeView(statusPanel)
+                        statusPanel = null
+                    }
+                    return@post
+                }
+                if (windowManager == null ||
+                    (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M &&
+                        !Settings.canDrawOverlays(this))) {
+                    return@post
+                }
+                val density = resources.displayMetrics.density
+                val panel = statusPanel ?: TextView(this).also { view ->
+                    view.setTextColor(Color.WHITE)
+                    view.setTextSize(13f)
+                    view.setPadding(
+                        (14 * density).toInt(),
+                        (10 * density).toInt(),
+                        (14 * density).toInt(),
+                        (10 * density).toInt(),
+                    )
+                    view.maxLines = 3
+                    view.ellipsize = android.text.TextUtils.TruncateAt.END
+                    view.background = GradientDrawable().apply {
+                        setColor(Color.argb(232, 32, 28, 46))
+                        cornerRadius = 18 * density
+                        setStroke((1 * density).toInt(), Color.argb(120, 255, 120, 190))
+                    }
+                    view.setOnClickListener {
+                        try {
+                            val intent = Intent(this, MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                putExtra("assist_trigger", true)
+                                putExtra("assist_wake", true)
+                            }
+                            startActivity(intent)
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+                    }
+                    statusPanel = view
+                    val params = WindowManager.LayoutParams(
+                        (300 * density).toInt(),
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                        } else {
+                            WindowManager.LayoutParams.TYPE_PHONE
+                        },
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                        PixelFormat.TRANSLUCENT,
+                    ).apply {
+                        gravity = Gravity.BOTTOM or Gravity.END
+                        x = (12 * density).toInt()
+                        y = (112 * density).toInt()
+                    }
+                    statusLayoutParams = params
+                    windowManager?.addView(view, params)
+                    view
+                }
+                panel.text = "Chitti  •  $text"
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -234,7 +317,7 @@ class ChittiAccessibilityService : AccessibilityService() {
                             e.printStackTrace()
                         }
                         try {
-                            val mainActivityClass = Class.forName("com.njtech.allin1.MainActivity")
+                            val mainActivityClass = Class.forName("com.allin1.MainActivity")
                             val callbackField = mainActivityClass.getField("voiceCommandCallback")
                             val callback = callbackField.get(null) as? kotlin.jvm.functions.Function1<String, Unit>
                             callback?.invoke(command)
@@ -254,8 +337,8 @@ class ChittiAccessibilityService : AccessibilityService() {
     // Accessibility Actions
     fun performClick(text: String): Boolean {
         val rootNode = rootInActiveWindow ?: return false
-        val nodes = rootNode.findAccessibilityNodeInfosByText(text)
-        if (nodes.isNullOrEmpty()) return false
+        val nodes = findNodesByTextOrDescription(rootNode, text)
+        if (nodes.isEmpty()) return false
         for (node in nodes) {
             if (node.isClickable) {
                 node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
@@ -273,10 +356,39 @@ class ChittiAccessibilityService : AccessibilityService() {
         return false
     }
 
+    /**
+     * Flutter exposes Semantics labels as contentDescription on Android,
+     * while many native controls expose visible text.  Search both so a
+     * voice action remains stable across Flutter and native screens.
+     */
+    private fun findNodesByTextOrDescription(
+        root: AccessibilityNodeInfo,
+        query: String
+    ): List<AccessibilityNodeInfo> {
+        val needle = query.trim()
+        if (needle.isEmpty()) return emptyList()
+        val result = LinkedHashSet<AccessibilityNodeInfo>()
+        root.findAccessibilityNodeInfosByText(needle)?.let { result.addAll(it) }
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            val description = node.contentDescription?.toString().orEmpty()
+            if (description.equals(needle, ignoreCase = true) ||
+                description.contains(needle, ignoreCase = true)) {
+                result.add(node)
+            }
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let(queue::addLast)
+            }
+        }
+        return result.toList()
+    }
+
     fun performInput(label: String, text: String): Boolean {
         val rootNode = rootInActiveWindow ?: return false
-        val nodes = rootNode.findAccessibilityNodeInfosByText(label)
-        if (nodes.isNullOrEmpty()) return false
+        val nodes = findNodesByTextOrDescription(rootNode, label)
+        if (nodes.isEmpty()) return false
         for (node in nodes) {
             val parent = node.parent ?: continue
             for (i in 0 until parent.childCount) {
@@ -308,6 +420,71 @@ class ChittiAccessibilityService : AccessibilityService() {
         traverseNode(rootNode, sb)
         return sb.toString()
     }
+
+    /**
+     * Returns the package currently exposed to the accessibility service.
+     * Flutter uses this as a hard boundary before offering WhatsApp-specific
+     * read/reply actions; generic click/type must never be mistaken for a
+     * WhatsApp session.
+     */
+    fun activePackageName(): String =
+        rootInActiveWindow?.packageName?.toString().orEmpty()
+
+    fun isWhatsAppActive(): Boolean {
+        val packageName = activePackageName()
+        return packageName == "com.whatsapp" ||
+            packageName == "com.whatsapp.w4b"
+    }
+
+    /**
+     * NEW (Nov 11 2026 — Chitti WhatsApp Image Broadcast):
+     * Shares an image+caption to a specific WhatsApp contact via
+     * Android Intent.ACTION_SEND. Opens WhatsApp's share sheet
+     * with the image pre-loaded and caption pre-filled, targeted
+     * to the specific phone number via WhatsApp's send URL.
+     * The user (or Chitti's accessibility Send tap) completes the send.
+     */
+    fun shareImageToWhatsApp(phone: String, caption: String, imagePath: String): Boolean {
+        return try {
+            val imageFile = java.io.File(imagePath)
+            if (!imageFile.exists()) return false
+
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                applicationContext,
+                "${applicationContext.packageName}.fileProvider",
+                imageFile
+            )
+
+            val targetPackage = when {
+                packageManager.getLaunchIntentForPackage("com.whatsapp.w4b") != null ->
+                    "com.whatsapp.w4b"
+                packageManager.getLaunchIntentForPackage("com.whatsapp") != null ->
+                    "com.whatsapp"
+                else -> return false
+            }
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/*"
+                `package` = targetPackage
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, caption)
+                putExtra("jid", "${phone}@s.whatsapp.net")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            applicationContext.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    /**
+     * NEW (Nov 11 2026): Checks if WhatsApp is currently the foreground app.
+     * Called from Flutter MethodChannel to verify before auto-tapping Send.
+     */
+    fun isWhatsAppForeground(): Boolean = isWhatsAppActive()
 
     private fun traverseNode(node: AccessibilityNodeInfo?, sb: StringBuilder) {
         if (node == null) return

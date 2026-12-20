@@ -19,33 +19,37 @@ import '../../services/chitti_overlay_service.dart';
 import '../../services/db_usage_tracker.dart';
 import '../../services/dynamic_app_layout_service.dart';
 import '../../services/firestore_usage_tracking.dart';
-import '../../services/guru_overlay_service.dart';
 import '../../services/map_simulation_service.dart';
 import '../../services/pwa_cache_platform_stub.dart'
     if (dart.library.html) '../../services/pwa_cache_platform_web.dart';
 import '../../services/service_requests_listener.dart';
 import '../../services/sos_dispatch_service.dart';
+import '../../services/session_service.dart';
 import '../../services/web_version_checker.dart';
 import '../../widgets/admin/admin_reorderable_tile_list.dart';
 import '../../widgets/admin_incoming_call_dialog.dart';
 import '../../widgets/download_app_banner.dart';
 import 'admin_affiliate_leads_screen.dart';
+import '../settings_screen.dart';
 import 'admin_affiliate_qr_screen.dart';
 import 'admin_ai_dev_studio_screen.dart';
 import 'admin_ai_settings_screen.dart';
 import 'admin_antigravity_bridge_screen.dart';
 import 'admin_app_versions_screen.dart';
 import 'admin_call_services_screen.dart';
+import 'admin_call_testing_hub_screen.dart';
 import 'admin_chitti_lens_screen.dart';
 import 'admin_claude_dev_tabs_screen.dart';
 import 'admin_cloudinary_dashboard_screen.dart';
 import 'admin_cm_presentation_screen.dart';
+import 'admin_crm_screen.dart';
+import 'admin_whatsapp_multi_send_screen.dart';
+import 'chitti_multi_chat_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_dialer_screen.dart';
 import 'admin_food_orders_screen.dart';
 import 'admin_gift_coupons_screen.dart';
 import 'admin_home_banner_screen.dart';
-import 'admin_signature_store_screen.dart';
 import 'admin_laptop_control_screen.dart';
 import 'admin_map_simulation_screen.dart';
 import 'admin_my_day_screen.dart';
@@ -55,6 +59,7 @@ import 'admin_payment_reconciliation_screen.dart';
 import 'admin_qr_generator_screen.dart';
 import 'admin_seller_payouts_screen.dart';
 import 'admin_service_requests_screen.dart';
+import 'admin_signature_store_screen.dart';
 import 'admin_sos_kyc_approvals_screen.dart';
 import 'admin_taxi_rides_screen.dart';
 import 'admin_ux_audit_screen.dart';
@@ -80,12 +85,12 @@ class SuperAdminHomeScreen extends StatefulWidget {
 }
 
 class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
-  static const Color _bg = Color(0xFF0A0A12);
-  static const Color _surface = Color(0xFF12121E);
+  Color get _bg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _surface => Theme.of(context).colorScheme.surface;
   static const Color _purple = Color(0xFF6C63FF);
   static const Color _orange = Color(0xFFFF6B35);
   static const Color _gold = Color(0xFFFFBB00);
-  static const Color _text = Color(0xFFEEEEF5);
+  Color get _text => Theme.of(context).colorScheme.onSurface;
 
   // ── New-request sound/vibration alert ────────────────────────
   // Admin app-open-only alert (no Blaze plan → no background Cloud
@@ -154,31 +159,38 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
         .collection('sos_kyc_requests')
         .where('status', isEqualTo: 'pending')
         .trackedSnapshots();
-    _alertSub = _waitingRequestsStream.listen(_onWaitingRequestsChanged,
-        onError: (Object e) {
-      debugPrint('[SuperAdminHome] Alert listener error: $e');
-    },);
+    _alertSub = _waitingRequestsStream.listen(
+      _onWaitingRequestsChanged,
+      onError: (Object e) {
+        debugPrint('[SuperAdminHome] Alert listener error: $e');
+      },
+    );
     // FIX (Aug 29 2026 — Emergency Responder dispatch): matches the
     // identical fix on hero_home_screen.dart's own SOS stream. An
     // emergency that a hero has claimed and is actively calling the
     // customer about is not resolved — admin's live SOS badge should
     // keep counting it, not drop it the instant a hero says "I'm
     // Responding".
-    _sosAlertsStream = FirebaseFirestore.instance
-        .collection('sos_alerts')
-        .where('status', whereIn: [
-          SosAlertStatus.active,
-          SosAlertStatus.claimed,
-          SosAlertStatus.escalated,
-        ],)
-        .trackedSnapshots();
+    _sosAlertsStream =
+        FirebaseFirestore.instance.collection('sos_alerts').where(
+      'status',
+      whereIn: [
+        SosAlertStatus.active,
+        SosAlertStatus.claimed,
+        SosAlertStatus.escalated,
+      ],
+    ).trackedSnapshots();
 
     // DB usage monitor — side-channel count, shares the same
     // broadcast stream StreamBuilder already listens to, no extra reads.
-    _waitingRequestsStream.listen((s) => DbUsageTracker.instance
-        .recordRead(s.docs.length, 'admin_home_waiting_requests'),);
-    _sosAlertsStream.listen((s) => DbUsageTracker.instance
-        .recordRead(s.docs.length, 'admin_home_sos_alerts'),);
+    _waitingRequestsStream.listen(
+      (s) => DbUsageTracker.instance
+          .recordRead(s.docs.length, 'admin_home_waiting_requests'),
+    );
+    _sosAlertsStream.listen(
+      (s) => DbUsageTracker.instance
+          .recordRead(s.docs.length, 'admin_home_sos_alerts'),
+    );
 
     // Live in-app Customer calling listener
     _liveIncomingCallsSub = ChittiLiveCallService.instance
@@ -186,7 +198,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
         .listen((calls) {
       if (!mounted) return;
       final activeCallIds = calls.map((c) => c.callId).toSet();
-      _dismissedIncomingCallIds.removeWhere((id) => !activeCallIds.contains(id));
+      _dismissedIncomingCallIds
+          .removeWhere((id) => !activeCallIds.contains(id));
 
       if (calls.isEmpty || _currentlyShowingIncomingCallId != null) return;
 
@@ -218,15 +231,13 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
       });
     });
 
-    AdminShellNav.register(_goToTab);
+    AdminShellNav.register(_goToTab, backHandler: _goBackTab);
+    unawaited(ChittiOverlayService.loadTapMode());
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ChittiOverlayService.instance.show(
-        context,
-        onTapChitti: () => GuruOverlayService.instance.show(autoStartMic: true),
-      );
-    });
+    // Admin uses the single global Guru/Chitti launcher mounted by
+    // main_admin.dart. Do not also mount the legacy companion here: having
+    // both root overlays alive is what made the admin UI show two robots and
+    // occasionally put one over a form heading.
   }
 
   StreamSubscription<List<ChittiLiveCallState>>? _liveIncomingCallsSub;
@@ -283,7 +294,7 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
   void _showSnack(BuildContext context, String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg, style: const TextStyle(color: _text)),
+        content: Text(msg, style: TextStyle(color: _text)),
         backgroundColor: _surface,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -295,9 +306,10 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
   }
 
   Future<void> _logout(BuildContext context) async {
-    await FirebaseAuth.instance.signOut();
+    await SessionService().clearSession();
     if (context.mounted) {
-      unawaited(Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false));
+      unawaited(
+          Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false));
     }
   }
 
@@ -330,13 +342,57 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
   // (IndexedStack keeps it mounted exactly as before), so switching back
   // and forth after the first visit is still instant with no re-listen.
   final Set<int> _visitedTabs = {0};
+  final List<int> _tabHistory = [];
+  final List<GlobalKey<NavigatorState>> _tabNavKeys = List.generate(
+    8,
+    (_) => GlobalKey<NavigatorState>(),
+  );
 
-  void _goToTab(int index) {
+  void _goToTab(int index, {bool recordHistory = true}) {
+    if (recordHistory && index != _tabIndex) {
+      _tabHistory.add(_tabIndex);
+      if (_tabHistory.length > 25) {
+        _tabHistory.removeAt(0);
+      }
+    }
     setState(() {
       _tabIndex = index;
       _visitedTabs.add(index);
     });
     unawaited(AdminWebViewPower.setActive(active: index == 5));
+  }
+
+  bool _goBackTab() {
+    // The bottom Back control represents the admin's overall workflow
+    // history. If the admin moved between tabs, return to the previous tab
+    // as one stage instead of walking through every nested screen first.
+    if (_tabHistory.isNotEmpty) {
+      final prev = _tabHistory.removeLast();
+      _goToTab(prev, recordHistory: false);
+      return true;
+    }
+    // Only when there is no cross-tab history left do we unwind a screen
+    // pushed inside the current tab. The nested Navigator remains mounted,
+    // so each tab still restores its exact previous screen and scroll state.
+    final currentNav = _tabNavKeys[_tabIndex].currentState;
+    if (currentNav != null && currentNav.canPop()) {
+      currentNav.pop();
+      return true;
+    }
+    if (_tabIndex != 0) {
+      _goToTab(0, recordHistory: false);
+      return true;
+    }
+    return false;
+  }
+
+  Widget _buildTabNavigator(int index, WidgetBuilder builder) {
+    return Navigator(
+      key: _tabNavKeys[index],
+      onGenerateRoute: (_) => MaterialPageRoute<void>(
+        builder: builder,
+      ),
+    );
   }
 
   // FIX (per Nizam's request): App Settings / Check for Updates / Logout
@@ -374,13 +430,14 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
     // NEW (Sep 5 2026): on the Web tab (GitHub/Browser), back walks the
     // active segment's own history first.
     if (_tabIndex == 5) {
-      unawaited(AdminWebTabsScreen.goBackIfPossible().then((wentBack) {
-        if (!wentBack && mounted) _goToTab(0);
-      }),);
+      unawaited(
+        AdminWebTabsScreen.goBackIfPossible().then((wentBack) {
+          if (!wentBack && mounted) _goBackTab();
+        }),
+      );
       return;
     }
-    if (_tabIndex != 0) {
-      _goToTab(0);
+    if (_goBackTab()) {
       return;
     }
     if (kIsWeb) {
@@ -409,69 +466,63 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
         _handleBackPress();
       },
       child: Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: _bg,
-      drawer: _buildDrawer(context),
-      body: SafeArea(
-        child: IndexedStack(
-          index: _tabIndex,
-          children: [
-            _buildOverviewTab(context),
-            // UI REORG (per Nizam's request, Aug 31 2026): Hero,
-            // Electronics, SOS Verify, Food Orders, Custom and Grocery
-            // used to each be their own always-mounted bottom-nav tab —
-            // 7 tabs total made the bar cramped and buried the thing
-            // admin actually wanted one tap away (Chitti AI Config).
-            // They're now reached via tiles on this single "Services"
-            // tab (pushed on tap, not tabbed) — same screens, same
-            // badges, zero backend/data changes, just a navigation
-            // reshuffle. See _buildServicesTab below.
-            _buildServicesTab(context),
-            // NEW (per Nizam's request): Chitti AI Configuration is now
-            // a direct bottom-nav tab instead of a Drawer -> AI Settings
-            // scroll-down button — "udane access pannamudila" (couldn't
-            // get to it instantly). Same lazy-mount-once-visited pattern
-            // as the old per-type tabs above.
-            if (_visitedTabs.contains(2)) const AdminAiSettingsScreen(key: ValueKey('chitti_ai_tab')) else const SizedBox.shrink(),
-            // NEW (Sep 1 2026): a 4th tab holding
-            // the two development-automation screens together. Both
-            // already existed and were reachable only by scrolling deep
-            // inside Chitti AI Configuration ("2 options ah iruku... 4th
-            // optiona intha development section 2um intha section kulla
-            // inner la 2screen optiona set panni"). This tab only
-            // NAVIGATES to them — neither screen's own logic, service,
-            // or backend wiring is touched, and their existing buttons
-            // in AI Settings keep working, so nothing that already
-            // depended on them can break.
-            _buildDevelopmentTab(context),
-            // NEW (Sep 20 2026 — Nizam: "atha namma bottom la irukka dev
-            // and web ku between la vacharlam"): AI Dev Studio
-            // (Claude, Gemini & Antigravity Copilot) directly on bottom nav.
-            if (_visitedTabs.contains(4)) const AdminAiDevStudioScreen(key: ValueKey('ai_dev_studio_tab')) else const SizedBox.shrink(),
-            // NEW (Sep 4 2026 — Nizam: "namma main page bottom la athu
-            // oru button ah irukanum apo than admin app kulla yenga
-            // poitu vanthalum ... same screen la irukum, app close
-            // pannitu vanthalum").
-            //
-            // As a TAB rather than a pushed screen, the WebView stays
-            // mounted in this IndexedStack while he moves between tabs,
-            // so switching away and back reloads nothing.
-            // GitHubEmbeddedScreen's own static controller covers
-            // leaving the screen entirely, and it now restores the last
-            // page after the process is killed.
-            //
-            // NEW (Sep 5 2026 — Nizam: in-app browser beside GitHub).
-            // AdminWebTabsScreen houses GitHub and Browser side by side.
-            if (_visitedTabs.contains(5)) AdminWebTabsScreen(key: const ValueKey('github_tab'), visible: _tabIndex == 5) else const SizedBox.shrink(),
-            // NEW (Sep 22 2026 — Nizam: 7th bottom tab, "Claude" split
-            // into an embedded Claude Code session + development
-            // activity monitor, same segment pattern as the Web tab
-            // above. See admin_claude_dev_tabs_screen.dart's header.
-            if (_visitedTabs.contains(6)) const AdminClaudeDevTabsScreen(key: ValueKey('claude_tab')) else const SizedBox.shrink(),
-          ],
+        key: _scaffoldKey,
+        backgroundColor: _bg,
+        drawer: _buildDrawer(context),
+        body: SafeArea(
+          child: IndexedStack(
+            index: _tabIndex,
+            children: [
+              _buildTabNavigator(0, _buildOverviewTab),
+              _buildTabNavigator(1, _buildServicesTab),
+              if (_visitedTabs.contains(2))
+                _buildTabNavigator(
+                  2,
+                  (_) => const AdminAiSettingsScreen(
+                      key: ValueKey('chitti_ai_tab')),
+                )
+              else
+                const SizedBox.shrink(),
+              _buildTabNavigator(3, _buildDevelopmentTab),
+              if (_visitedTabs.contains(4))
+                _buildTabNavigator(
+                  4,
+                  (_) => const AdminAiDevStudioScreen(
+                    key: ValueKey('ai_dev_studio_tab'),
+                  ),
+                )
+              else
+                const SizedBox.shrink(),
+              if (_visitedTabs.contains(5))
+                _buildTabNavigator(
+                  5,
+                  (_) => AdminWebTabsScreen(
+                    key: const ValueKey('github_tab'),
+                    visible: _tabIndex == 5,
+                  ),
+                )
+              else
+                const SizedBox.shrink(),
+              if (_visitedTabs.contains(6))
+                _buildTabNavigator(
+                  6,
+                  (_) => const AdminClaudeDevTabsScreen(
+                      key: ValueKey('claude_tab')),
+                )
+              else
+                const SizedBox.shrink(),
+              if (_visitedTabs.contains(7))
+                _buildTabNavigator(
+                  7,
+                  (_) => const AdminCallTestingHubScreen(
+                      key: ValueKey('calls_tab')),
+                )
+              else
+                const SizedBox.shrink(),
+            ],
+          ),
         ),
-      ),
-      bottomNavigationBar: _buildBottomNav(),
+        bottomNavigationBar: _buildBottomNav(),
       ),
     );
   }
@@ -502,18 +553,21 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                 ),
                 InkWell(
                   onTap: () async {
-                    await DynamicAppLayoutService.instance.resetSectionOrder('super_admin_home.services');
+                    await DynamicAppLayoutService.instance
+                        .resetSectionOrder('super_admin_home.services');
                     if (context.mounted) {
                       _showSnack(context, 'Services layout reset to default');
                     }
                   },
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.restart_alt, size: 13, color: _text.withValues(alpha: 0.4)),
+                        Icon(Icons.restart_alt,
+                            size: 13, color: _text.withValues(alpha: 0.4)),
                         const SizedBox(width: 4),
                         Text(
                           'Reset Order',
@@ -626,7 +680,7 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                        builder: (_) => const AdminCallServicesScreen(),
+                        builder: (_) => const AdminCallTestingHubScreen(),
                       ),
                     ),
                   ),
@@ -658,8 +712,7 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                     waitingStream: _waitingRequestsStream,
                     child: _ManageTile(
                       label: 'Grocery Orders',
-                      subtitle:
-                          'Review DMart cart screenshots, assign heroes',
+                      subtitle: 'Review DMart cart screenshots, assign heroes',
                       iconSvg: FluentEmojiFlat.shopping_cart,
                       color: _orange,
                       onTap: () => Navigator.push(
@@ -707,18 +760,22 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                 ),
                 InkWell(
                   onTap: () async {
-                    await DynamicAppLayoutService.instance.resetSectionOrder('super_admin_home.development');
+                    await DynamicAppLayoutService.instance
+                        .resetSectionOrder('super_admin_home.development');
                     if (context.mounted) {
-                      _showSnack(context, 'Development layout reset to default');
+                      _showSnack(
+                          context, 'Development layout reset to default');
                     }
                   },
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.restart_alt, size: 13, color: _text.withValues(alpha: 0.4)),
+                        Icon(Icons.restart_alt,
+                            size: 13, color: _text.withValues(alpha: 0.4)),
                         const SizedBox(width: 4),
                         Text(
                           'Reset Order',
@@ -754,7 +811,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const ChittiDevMonitorScreen(),),
+                        builder: (_) => const ChittiDevMonitorScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -766,13 +824,15 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                   // between la vei").
                   child: _ManageTile(
                     label: 'AI Dev Studio (Claude & Gemini)',
-                    subtitle: 'Dual AI copilot, screenshot issue reporter & tasks',
+                    subtitle:
+                        'Dual AI copilot, screenshot issue reporter & tasks',
                     iconSvg: FluentEmojiFlat.desktop_computer,
                     color: _purple,
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const AdminAiDevStudioScreen(),),
+                        builder: (_) => const AdminAiDevStudioScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -807,13 +867,15 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                   id: 'whatsapp_studio',
                   child: _ManageTile(
                     label: 'WhatsApp AI & Market Studio',
-                    subtitle: 'WhatsApp Web, chat order creator & 2nd hand mobile rates',
+                    subtitle:
+                        'WhatsApp Web, chat order creator & 2nd hand mobile rates',
                     iconSvg: FluentEmojiFlat.mobile_phone,
                     color: _purple,
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const AdminWhatsAppStudioScreen(),),
+                        builder: (_) => const AdminWhatsAppStudioScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -821,13 +883,15 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                   id: 'antigravity_bridge',
                   child: _ManageTile(
                     label: 'Antigravity IDE Remote Bridge',
-                    subtitle: 'Dispatch voice/text prompts & screenshots to Laptop IDE',
+                    subtitle:
+                        'Dispatch voice/text prompts & screenshots to Laptop IDE',
                     iconSvg: FluentEmojiFlat.laptop,
                     color: const Color(0xFF00E5FF),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const AdminAntigravityBridgeScreen(),),
+                        builder: (_) => const AdminAntigravityBridgeScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -845,7 +909,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const AdminLaptopControlScreen(),),
+                        builder: (_) => const AdminLaptopControlScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -864,7 +929,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const ChittiConversationsScreen(),),
+                        builder: (_) => const ChittiConversationsScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -878,7 +944,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const ChittiDebugLogsScreen(),),
+                        builder: (_) => const ChittiDebugLogsScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -896,7 +963,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const AdminDialerScreen(),),
+                        builder: (_) => const AdminDialerScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -916,7 +984,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const AdminMyDayScreen(),),
+                        builder: (_) => const AdminMyDayScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -931,7 +1000,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const ClayGalleryScreen(),),
+                        builder: (_) => const ClayGalleryScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -946,7 +1016,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const AdminChittiLensScreen(),),
+                        builder: (_) => const AdminChittiLensScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -964,7 +1035,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const AdminCmPresentationScreen(),),
+                        builder: (_) => const AdminCmPresentationScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -1002,7 +1074,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                   // already-live Claude session visible again.
                   child: _ManageTile(
                     label: 'Claude Desktop',
-                    subtitle: 'Claude Code, embedded — stays open across app restarts',
+                    subtitle:
+                        'Claude Code, embedded — stays open across app restarts',
                     iconSvg: FluentEmojiFlat.desktop_computer,
                     color: _purple,
                     onTap: () => openInClaudeBrowserTab(
@@ -1049,19 +1122,55 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
     // before). isServicesAggregate replaces the old per-type
     // requestType/isSos/isFoodOrders dots with one combined "something
     // needs review" dot on the Services tab itself.
-    final List<({String icon, String label, bool isServicesAggregate, IconData? materialIcon})> items = [
-      (icon: FluentEmojiFlat.bar_chart, label: 'Overview', isServicesAggregate: false, materialIcon: null),
-      (icon: '', label: 'Services', isServicesAggregate: true, materialIcon: Icons.apps_rounded),
-      (icon: '', label: 'Chitti AI', isServicesAggregate: false, materialIcon: Icons.smart_toy_rounded),
+    final List<
+        ({
+          String icon,
+          String label,
+          bool isServicesAggregate,
+          IconData? materialIcon
+        })> items = [
+      (
+        icon: FluentEmojiFlat.bar_chart,
+        label: 'Overview',
+        isServicesAggregate: false,
+        materialIcon: null
+      ),
+      (
+        icon: '',
+        label: 'Services',
+        isServicesAggregate: true,
+        materialIcon: Icons.apps_rounded
+      ),
+      (
+        icon: '',
+        label: 'Chitti AI',
+        isServicesAggregate: false,
+        materialIcon: Icons.smart_toy_rounded
+      ),
       // NEW (Sep 1 2026): Development & Automation — see
       // _buildDevelopmentTab. No badge stream: nothing here is a queue
       // waiting on the admin, so a dot would be noise.
-      (icon: '', label: 'Dev', isServicesAggregate: false, materialIcon: Icons.terminal_rounded),
+      (
+        icon: '',
+        label: 'Dev',
+        isServicesAggregate: false,
+        materialIcon: Icons.terminal_rounded
+      ),
       // NEW (Sep 20 2026 — Nizam: "atha namma bottom la irukka dev and web ku between la vacharlam"):
       // AI Dev Studio (Claude, Gemini & Antigravity).
-      (icon: '', label: 'AI Studio', isServicesAggregate: false, materialIcon: Icons.auto_awesome_rounded),
+      (
+        icon: '',
+        label: 'AI Studio',
+        isServicesAggregate: false,
+        materialIcon: Icons.auto_awesome_rounded
+      ),
       // NEW (Sep 5 2026): Web (GitHub + Browser), one tap from anywhere.
-      (icon: '', label: 'Web', isServicesAggregate: false, materialIcon: Icons.language_rounded),
+      (
+        icon: '',
+        label: 'Web',
+        isServicesAggregate: false,
+        materialIcon: Icons.language_rounded
+      ),
       // NEW (Sep 22 2026 — Nizam: "claude ku poganum new va claude
       // create pannu 7th optiona"). Distinct from "AI Studio" above —
       // that tab is the dual Claude/Gemini/Antigravity chat workspace
@@ -1069,7 +1178,18 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
       // Claude Code browser session (same one the Dev tab's "Claude
       // Desktop" tile opens) split alongside the dev-activity monitor
       // — see admin_claude_dev_tabs_screen.dart's own header.
-      (icon: '', label: 'Claude', isServicesAggregate: false, materialIcon: Icons.smart_toy_outlined),
+      (
+        icon: '',
+        label: 'Claude',
+        isServicesAggregate: false,
+        materialIcon: Icons.smart_toy_outlined
+      ),
+      (
+        icon: '',
+        label: 'Calls',
+        isServicesAggregate: false,
+        materialIcon: Icons.call_rounded
+      ),
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1077,59 +1197,148 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
         border: Border(top: BorderSide(color: _purple.withValues(alpha: 0.15))),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.15),
-              blurRadius: 16,
-              offset: const Offset(0, -4),),
+            color: Colors.black.withValues(alpha: 0.15),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
         ],
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          children: List.generate(items.length, (i) {
-            final active = _tabIndex == i;
-            final item = items[i];
-            return Expanded(
-              child: InkWell(
-                onTap: () => _goToTab(i),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: Opacity(
-                            opacity: active ? 1.0 : 0.55,
-                            child: item.materialIcon != null
-                                ? Icon(item.materialIcon,
-                                    color: active ? _gold : _text.withValues(alpha: 0.55), size: 22,)
-                                : SvgPicture.string(item.icon),
-                          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_tabHistory.isNotEmpty || _tabIndex != 0)
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _purple.withValues(alpha: 0.08),
+                  border: Border(
+                    bottom: BorderSide(color: _purple.withValues(alpha: 0.12)),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    InkWell(
+                      onTap: _goBackTab,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.arrow_back_ios_new_rounded,
+                                size: 13, color: _purple),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Back',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: _purple,
+                              ),
+                            ),
+                          ],
                         ),
-                        if (item.isServicesAggregate)
-                          Positioned(
-                            top: -4,
-                            right: -8,
-                            child: _ServicesAggregateWaitingDot(
-                                waitingStream: _waitingRequestsStream,
-                                sosKycWaitingStream: _sosKycWaitingStream,),
-                          ),
-                      ],
+                      ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(item.label,
-                        style: TextStyle(
-                            fontSize: 9.5,
-                            color: active ? _gold : _text.withValues(alpha: 0.55),
-                            fontWeight:
-                                active ? FontWeight.w700 : FontWeight.w400,),),
-                  ],),
+                    const Spacer(),
+                    Text(
+                      'Tab ${_tabIndex + 1}/8 · ${items[_tabIndex].label}',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: _text.withValues(alpha: 0.55),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            );
-          }),
+            Row(
+              children: [
+                for (int i = 0; i < 4; i++) _buildBottomNavItem(i, items[i]),
+              ],
+            ),
+            Divider(height: 1, color: _purple.withValues(alpha: 0.12)),
+            Row(
+              children: [
+                for (int i = 4; i < items.length; i++)
+                  _buildBottomNavItem(i, items[i]),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomNavItem(
+    int i,
+    ({
+      String icon,
+      String label,
+      bool isServicesAggregate,
+      IconData? materialIcon,
+    }) item,
+  ) {
+    final active = _tabIndex == i;
+    return Expanded(
+      child: InkWell(
+        onTap: () => _goToTab(i),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: Opacity(
+                      opacity: active ? 1.0 : 0.55,
+                      child: item.materialIcon != null
+                          ? Icon(
+                              item.materialIcon,
+                              color: active
+                                  ? _gold
+                                  : _text.withValues(alpha: 0.55),
+                              size: 18,
+                            )
+                          : SvgPicture.string(item.icon),
+                    ),
+                  ),
+                  if (item.isServicesAggregate)
+                    Positioned(
+                      top: -4,
+                      right: -6,
+                      child: _ServicesAggregateWaitingDot(
+                        waitingStream: _waitingRequestsStream,
+                        sosKycWaitingStream: _sosKycWaitingStream,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: active ? _gold : _text.withValues(alpha: 0.55),
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1259,7 +1468,7 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   '🔐 Allin1 HQ',
                   style: TextStyle(
                     color: _text,
@@ -1334,6 +1543,63 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
             sectionKey: 'super_admin_home.manage',
             tiles: [
               AdminHomeTile(
+                id: 'call_services_top',
+                child: _CallServicesTile(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdminCallTestingHubScreen(),
+                    ),
+                  ),
+                ),
+              ),
+              AdminHomeTile(
+                id: 'customer_crm',
+                child: _ManageTile(
+                  label: 'Customer CRM & Follow-ups',
+                  subtitle:
+                      'Mobile service, new/used phones, accessories history',
+                  iconSvg: FluentEmojiFlat.telephone_receiver,
+                  color: const Color(0xFF00C853),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdminCrmScreen(),
+                    ),
+                  ),
+                ),
+              ),
+              AdminHomeTile(
+                id: 'chitti_multi_chat',
+                child: _ManageTile(
+                  label: 'Chitti Multi-Chat & Offline Call',
+                  subtitle: 'Multi-tab task chats, offline contact calling',
+                  iconSvg: FluentEmojiFlat.robot,
+                  color: const Color(0xFF6C63FF),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ChittiMultiChatScreen(),
+                    ),
+                  ),
+                ),
+              ),
+              AdminHomeTile(
+                id: 'whatsapp_multi_send',
+                child: _ManageTile(
+                  label: 'WhatsApp Multi-Send (5+ Members)',
+                  subtitle: 'Select contacts by name & send one-by-one',
+                  iconSvg: FluentEmojiFlat.speech_balloon,
+                  color: const Color(0xFF25D366),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdminWhatsappMultiSendScreen(),
+                    ),
+                  ),
+                ),
+              ),
+              AdminHomeTile(
                 id: 'taxi_transportation',
                 // Hero Booking Status and Electronics Booking used to
                 // be tiles here too — they're now their own bottom-nav
@@ -1371,8 +1637,7 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
                   waitingStream: _waitingRequestsStream,
                   child: _ManageTile(
                     label: 'Grocery Orders',
-                    subtitle:
-                        'Review DMart cart screenshots, assign heroes',
+                    subtitle: 'Review DMart cart screenshots, assign heroes',
                     iconSvg: FluentEmojiFlat.shopping_cart,
                     color: _orange,
                     onTap: () => Navigator.push(
@@ -1443,8 +1708,8 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, 12),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
               // FIX (UI standardization, Aug 11 2026): section headers
               // are 16sp app-wide, distinct from 18sp app-bar titles.
               child: Text(
@@ -1462,543 +1727,801 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
-            ListTile(
-              leading: const Icon(Icons.settings_outlined, color: _gold),
-              title: const Text('App Settings', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Commission, fares, ads, credentials',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const CommissionSettingsScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.support_agent_rounded, color: Color(0xFFE05555)),
-              title: const Text('Admin AI Configuration', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Paste your Groq + Gemini API keys',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminAiSettingsScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.local_offer_outlined, color: Color(0xFFFF4FA3)),
-              title: const Text('Erode Offers', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Manage shop offers shown to customers',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminErodeOffersScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.handshake_outlined, color: Color(0xFF00E676)),
-              title: const Text('🤝 Partner Shop Onboarding', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Digital agreement & shop onboarding for 5 cities',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminPartnerAgreementScreen()),
-                );
-              },
-            ),
-            // NEW (Aug 19 2026 — Nizam's "home page banner offer"
-            // request). Separate feature/collection from Erode Offers
-            // above — see admin_home_banner_screen.dart.
-            ListTile(
-              leading: const Icon(Icons.view_carousel_outlined, color: Color(0xFFB21FFF)),
-              title: const Text('Home Page Banner Offers', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Manage the sliding banner on the customer home page',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminHomeBannerScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.phone_iphone_rounded, color: Color(0xFFFF4FA3)),
-              title: const Text('Signature Allin1 Store', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Mobile orders, products & videos, offers, promo codes',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminSignatureStoreScreen()),
-                );
-              },
-            ),
-            // NEW (CTO mandate — Synthetic QA Test-Bot, Step 2: Side
-            // Hamburger Tray Integration): "must not be hidden — must be
-            // directly accessible as a dedicated menu item inside the
-            // Admin app's Side Hamburger Drawer/Tray", per the CTO's
-            // exact wording. Read-only screen, no existing tile touched.
-            ListTile(
-              leading: const Icon(Icons.fact_check_outlined, color: Color(0xFF00C853)),
-              title: const Text('UX Audit Reports', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Synthetic QA bot findings across core screens',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminUxAuditScreen()),
-                );
-              },
-            ),
-            // NEW (per Nizam's bug report — "new ride vanthurukku, atha
-            // vera hero ku assign pandra step yenga irukunu therila"):
-            // AdminTaxiRidesScreen already existed (live rides list +
-            // manual hero reassignment for VIP/timed-out bookings) but
-            // had ZERO navigation entry point anywhere in the app —
-            // genuinely unreachable except by editing code. This is the
-            // fix, and it's also exactly where the new ride-alert
-            // notification's tap now navigates to.
-            ListTile(
-              leading: const Icon(Icons.local_taxi_rounded, color: Color(0xFFFF9800)),
-              title: const Text('Taxi Rides', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Live rides + manual hero assignment',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    // Named to match admin_alert_notification_service.dart's
-                    // dedupe check — without this, opening Taxi from the
-                    // drawer and THEN tapping a ride notification would
-                    // still stack a second copy (each with its own live
-                    // rides listener). Same name = one instance, always.
-                    settings: const RouteSettings(name: '/admin/taxi-rides'),
-                    builder: (_) => const AdminTaxiRidesScreen(),
+                  ListTile(
+                    leading: const Icon(Icons.palette_outlined, color: _purple),
+                    title: Text('Theme & Preferences',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Switch White / System Dark / Brand themes',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const SettingsScreen()),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-            // NEW (per Nizam's request, final pre-launch testing stage):
-            // "customer usage tracking" — landing page visits + APK
-            // downloads (per app) + total signups, to monitor organic
-            // link usage outside the Play Store.
-            ListTile(
-              leading: const Icon(Icons.query_stats_rounded, color: Color(0xFF00E5FF)),
-              title: const Text('Customer Usage Tracking', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Landing page visits, downloads, signups',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const CustomerUsageTrackingScreen()),
-                );
-              },
-            ),
-            // NEW (per Nizam's "Self vs MyAllin1" payment-split
-            // request): when a hero marks a ride paid via the company's
-            // own MyAllin1 UPI, that money never touches the hero's
-            // wallet — it needs its own admin-facing verify/reconcile
-            // page. Also surfaces the pre-existing "Payment Not
-            // Received" dispute flag (hero_ride_screen.dart /
-            // hero_history_screen.dart), which had zero admin
-            // visibility before this screen.
-            ListTile(
-              leading: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF00C853)),
-              title: const Text('Payments Received', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('MyAllin1 UPI collections + unpaid-ride disputes',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const PaymentsReceivedScreen()),
-                );
-              },
-            ),
-            // NEW (re-audit, Sep 2026 — closes the gap where
-            // payment_orders (PhonePe checkouts) had zero admin
-            // visibility, including cascadeFailed rows where PhonePe
-            // took a customer's money but the linked order was deleted
-            // mid-payment — see admin_payment_reconciliation_screen.dart.
-            ListTile(
-              leading: const Icon(Icons.sync_problem_rounded, color: Color(0xFF6C63FF)),
-              title: const Text('PhonePe Reconciliation', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('PhonePe checkout orders + failed cascades',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminPaymentReconciliationScreen()),
-                );
-              },
-            ),
-            // NEW (food-seller re-audit, Sep 2026 — closes a real gap:
-            // sellers/{id}.pendingPayouts was credited on every completed
-            // order but nothing anywhere ever wrote totalSettled, so the
-            // Seller Earnings screen's "Settled" figure was permanently
-            // stuck at ₹0.00 — see admin_seller_payouts_screen.dart.
-            ListTile(
-              leading: const Icon(Icons.payments_rounded, color: Color(0xFFFFBB00)),
-              title: const Text('Seller Payouts', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Record offline settlements owed to sellers',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminSellerPayoutsScreen()),
-                );
-              },
-            ),
-            // NEW (Aug 11 2026 — Nizam's "Phase 2" revenue-tracking
-            // audit request): real-time, chronological feed of every
-            // platform infra usage-fee deduction (see
-            // HeroWalletService.flushUsageCost() /
-            // usage_fee_ledger_screen.dart), which had zero admin-side
-            // visibility before this screen — the fee was being deducted
-            // correctly but recorded nowhere Admin could see it.
-            // NEW (Aug 11 2026 — Nizam's request): surfaces what
-            // customers actually want (top places / hotels / vehicles /
-            // services) so supply can be pointed at real demand. Reads a
-            // single aggregate doc — see customer_demand_screen.dart.
-            ListTile(
-              leading: const Icon(Icons.insights_rounded, color: Color(0xFF00B8D4)),
-              title: const Text('Customer Demand', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Top places, hotels, vehicles & services customers use',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const CustomerDemandScreen()),
-                );
-              },
-            ),
-            // NEW (Aug 11 2026): admin queue for bug reports filed by the
-            // customer app's AI agent (guru_chat_screen's report_app_bug
-            // tool → app_bug_reports).
-            ListTile(
-              leading: const Icon(Icons.bug_report_rounded, color: Color(0xFFFF5252)),
-              title: const Text('Bug Reports', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Issues customers reported through the AI agent',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const BugReportsScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.bolt_rounded, color: Color(0xFF00E5FF)),
-              title: const Text('Antigravity IDE Remote', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Direct bridge to Laptop Antigravity IDE with screenshot upload',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminAntigravityBridgeScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.bolt_rounded, color: Color(0xFFFFBB00)),
-              title: const Text('Usage Fee Ledger', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Live feed of infra usage fees deducted from heroes',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const UsageFeeLedgerScreen()),
-                );
-              },
-            ),
-            // NEW (Aug 11 2026 — Test Data Cleanup System): the `orders`
-            // collection (cart_screen.dart's catalog checkout) had no
-            // admin screen at all before this. Minimal list + delete
-            // screen so dev/test junk in there can be cleaned up too.
-            ListTile(
-              leading: const Icon(Icons.delete_sweep_rounded, color: Color(0xFFFF5252)),
-              title: const Text('Orders Cleanup', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Remove test/dummy catalog orders',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminOrdersCleanupScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.cloud_done_rounded, color: Colors.blue),
-              title: const Text('Cloudinary Dashboard', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Manage media, check usage, delete unused images',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminCloudinaryDashboardScreen()),
-                );
-              },
-            ),
-            // NEW (Aug 12 2026 — "Zero-Budget Escape Hatch" follow-up):
-            // hardcoded-URL QR generator for poster/flex boards. See
-            // admin_qr_generator_screen.dart's header for why the URL is
-            // hardcoded rather than pulled from config.
-            ListTile(
-              leading: const Icon(Icons.qr_code_2_rounded, color: Color(0xFFFF4FA3)),
-              title: const Text('Poster QR Generator', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Generate the official app QR for posters/flex',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminQrGeneratorScreen()),
-                );
-              },
-            ),
-            // NEW (Aug 12 2026 — "QR Monkey" affiliate system): trackable
-            // referral QR codes for hero recruitment, customer growth
-            // campaigns, and seller onboarding agents. See
-            // admin_affiliate_qr_screen.dart / affiliate_service.dart.
-            ListTile(
-              leading: const Icon(Icons.share_rounded, color: Color(0xFFFF4FA3)),
-              title: const Text('Affiliate QR Generator', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Trackable referral QR codes with live scan/signup stats',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminAffiliateQrScreen()),
-                );
-              },
-            ),
-            // NEW (Aug 12 2026 — Nizam: "yevlo peru link kulla vanthanga,
-            // yevlo peru login pandranga... mobile number and mail id
-            // list... pdf and excel export"): the WHO behind the QR
-            // counters, with filters, funnel analytics and CSV export.
-            // Uses incremental fetch (only rows newer than the local
-            // cache) to keep Firestore reads down — see the screen's
-            // header for the full reasoning.
-            ListTile(
-              leading: const Icon(Icons.insights_rounded, color: Color(0xFFFF4FA3)),
-              title: const Text('QR Leads & Analytics', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Who joined via QR + contacts, filters & CSV export',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminAffiliateLeadsScreen()),
-                );
-              },
-            ),
-            // NEW (Aug 12 2026 — isolated, watermarked internal load-test
-            // harness). See admin_map_simulation_screen.dart's header for
-            // why this exists ONLY here, never in the customer/hero apps.
-            ListTile(
-              leading: const Icon(Icons.speed_rounded, color: Color(0xFFFF3B30)),
-              title: const Text('Map Load-Test (Internal)', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              subtitle: Text('Fake-vehicle stress test — admin-only, watermarked',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const AdminMapSimulationScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.update_rounded, color: _purple),
-              title: const Text('Check for Updates', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-              // FIX (per Nizam's bug report — "checking update kudutha
-              // athu hero app or customer app ah open pannividuthu,
-              // admin pwa update pannala"): this used to just
-              // pushReplacement back to this same screen — not a real
-              // update check at all, so the Admin PWA genuinely never
-              // updated no matter how many times this was tapped. Now
-              // calls the real WebVersionChecker + PWA-cache-clear-and-
-              // reload mechanism (same one the Customer app's drawer
-              // uses) — it reloads THIS tab's own URL (Uri.base), so it
-              // can never accidentally jump to the Hero/Customer PWA.
-              onTap: () {
-                Navigator.pop(context);
-                unawaited(_runAdminManualUpdateCheck(context));
-              },
-            ),
-            // NEW (Sep 2026 — CTO review of PR #61): sits right next to
-            // "Check for Updates" — the two are the same activity ("is
-            // my build current, and can I get back to a working one").
-            // Fetches the latest release on tap rather than requiring
-            // this screen to keep one loaded at all times, matching how
-            // ChittiDevMonitorScreen's own equivalent button already
-            // works.
-            ListTile(
-              leading: const Icon(Icons.history_rounded, color: _purple),
-              title: const Text('App Versions & Rollback',
-                  style: TextStyle(color: _text, fontWeight: FontWeight.w600),),
-              subtitle: Text('Switch to an older build if the latest has a problem',
-                  style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-              onTap: () async {
-                Navigator.pop(context);
-                final messenger = ScaffoldMessenger.of(context);
-                final snap = await ChittiDevMonitorService.fetch();
-                final release = snap.latestRelease;
-                if (release == null) {
-                  messenger.showSnackBar(
-                    const SnackBar(
-                        content: Text('No published release found yet.'),),
-                  );
-                  return;
-                }
-                if (!context.mounted) return;
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => AdminAppVersionsScreen(release: release),
+                  ListTile(
+                    leading: const Icon(Icons.settings_outlined, color: _gold),
+                    title: Text('App Settings',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Commission, fares, ads, credentials',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const CommissionSettingsScreen()),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-            StreamBuilder<DocumentSnapshot>(
-              stream: FirebaseFirestore.instance.collection('system_settings').doc('app_status').trackedSnapshots(),
-              builder: (context, snapshot) {
-                final data = snapshot.data?.data() as Map<String, dynamic>?;
-                final simMode = data?['simulation_mode'] as String? ?? 'off';
-                
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.airport_shuttle, color: Color(0xFFB21FFF), size: 20),
-                          SizedBox(width: 12),
-                          Text('Customer App Demo Vehicles', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text('Shows fake vehicles on CUSTOMER phones',
-                          style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-                      const SizedBox(height: 12),
-                      SegmentedButton<String>(
-                        style: SegmentedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          selectedBackgroundColor: const Color(0xFFB21FFF).withValues(alpha: 0.2),
-                          foregroundColor: _text,
-                          selectedForegroundColor: const Color(0xFFB21FFF),
-                          side: const BorderSide(color: Color(0xFF262636)),
+                  ListTile(
+                    leading: const Icon(Icons.support_agent_rounded,
+                        color: Color(0xFFE05555)),
+                    title: Text('Admin AI Configuration',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Paste your Groq + Gemini API keys',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminAiSettingsScreen()),
+                      );
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.local_offer_outlined,
+                        color: Color(0xFFFF4FA3)),
+                    title: Text('Erode Offers',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Manage shop offers shown to customers',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminErodeOffersScreen()),
+                      );
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.handshake_outlined,
+                        color: Color(0xFF00E676)),
+                    title: Text('🤝 Partner Shop Onboarding',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Digital agreement & shop onboarding for 5 cities',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const AdminPartnerAgreementScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (Aug 19 2026 — Nizam's "home page banner offer"
+                  // request). Separate feature/collection from Erode Offers
+                  // above — see admin_home_banner_screen.dart.
+                  ListTile(
+                    leading: const Icon(Icons.view_carousel_outlined,
+                        color: Color(0xFFB21FFF)),
+                    title: Text('Home Page Banner Offers',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Manage the sliding banner on the customer home page',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminHomeBannerScreen()),
+                      );
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.phone_iphone_rounded,
+                        color: Color(0xFFFF4FA3)),
+                    title: Text('Signature Allin1 Store',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Mobile orders, products & videos, offers, promo codes',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminSignatureStoreScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (CTO mandate — Synthetic QA Test-Bot, Step 2: Side
+                  // Hamburger Tray Integration): "must not be hidden — must be
+                  // directly accessible as a dedicated menu item inside the
+                  // Admin app's Side Hamburger Drawer/Tray", per the CTO's
+                  // exact wording. Read-only screen, no existing tile touched.
+                  ListTile(
+                    leading: const Icon(Icons.fact_check_outlined,
+                        color: Color(0xFF00C853)),
+                    title: Text('UX Audit Reports',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Synthetic QA bot findings across core screens',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminUxAuditScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (per Nizam's bug report — "new ride vanthurukku, atha
+                  // vera hero ku assign pandra step yenga irukunu therila"):
+                  // AdminTaxiRidesScreen already existed (live rides list +
+                  // manual hero reassignment for VIP/timed-out bookings) but
+                  // had ZERO navigation entry point anywhere in the app —
+                  // genuinely unreachable except by editing code. This is the
+                  // fix, and it's also exactly where the new ride-alert
+                  // notification's tap now navigates to.
+                  ListTile(
+                    leading: const Icon(Icons.local_taxi_rounded,
+                        color: Color(0xFFFF9800)),
+                    title: Text('Taxi Rides',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Live rides + manual hero assignment',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          // Named to match admin_alert_notification_service.dart's
+                          // dedupe check — without this, opening Taxi from the
+                          // drawer and THEN tapping a ride notification would
+                          // still stack a second copy (each with its own live
+                          // rides listener). Same name = one instance, always.
+                          settings:
+                              const RouteSettings(name: '/admin/taxi-rides'),
+                          builder: (_) => const AdminTaxiRidesScreen(),
                         ),
-                        segments: const [
-                          ButtonSegment(value: 'off', label: Text('Off', style: TextStyle(fontSize: 11))),
-                          ButtonSegment(value: 'normal', label: Text('Normal', style: TextStyle(fontSize: 11))),
-                          ButtonSegment(value: 'busy', label: Text('Busy', style: TextStyle(fontSize: 11))),
-                          ButtonSegment(value: 'peak', label: Text('Peak', style: TextStyle(fontSize: 11))),
-                        ],
-                        selected: {simMode},
-                        onSelectionChanged: (newSelection) {
-                          FirebaseFirestore.instance.collection('system_settings').doc('app_status').set(
-                            {'simulation_mode': newSelection.first}, SetOptions(merge: true),
-                          );
-                        },
-                      ),
-                      const Divider(color: Color(0xFF262636), height: 32),
-                    ],
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.layers_rounded, color: Color(0xFFB21FFF), size: 20),
-                      SizedBox(width: 12),
-                      Text('Map View Filters', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Local simulation controls for demo purposes',
-                      style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11),),
-                  const SizedBox(height: 12),
+                  // NEW (per Nizam's request, final pre-launch testing stage):
+                  // "customer usage tracking" — landing page visits + APK
+                  // downloads (per app) + total signups, to monitor organic
+                  // link usage outside the Play Store.
                   ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.public_rounded, color: Color(0xFF4CAF50), size: 16),
+                    leading: const Icon(Icons.query_stats_rounded,
+                        color: Color(0xFF00E5FF)),
+                    title: Text('Customer Usage Tracking',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Landing page visits, downloads, signups',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
                     ),
-                    title: const Text('Live Map Simulation', style: TextStyle(color: _text, fontSize: 13, fontWeight: FontWeight.w600)),
-                    subtitle: Text('Default traffic mode', style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11)),
                     onTap: () {
-                      MapSimulationService.instance.start();
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Simulation Started: Normal'), backgroundColor: Color(0xFF4CAF50)));
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const CustomerUsageTrackingScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (per Nizam's "Self vs MyAllin1" payment-split
+                  // request): when a hero marks a ride paid via the company's
+                  // own MyAllin1 UPI, that money never touches the hero's
+                  // wallet — it needs its own admin-facing verify/reconcile
+                  // page. Also surfaces the pre-existing "Payment Not
+                  // Received" dispute flag (hero_ride_screen.dart /
+                  // hero_history_screen.dart), which had zero admin
+                  // visibility before this screen.
+                  ListTile(
+                    leading: const Icon(Icons.account_balance_wallet_rounded,
+                        color: Color(0xFF00C853)),
+                    title: Text('Payments Received',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'MyAllin1 UPI collections + unpaid-ride disputes',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const PaymentsReceivedScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (re-audit, Sep 2026 — closes the gap where
+                  // payment_orders (PhonePe checkouts) had zero admin
+                  // visibility, including cascadeFailed rows where PhonePe
+                  // took a customer's money but the linked order was deleted
+                  // mid-payment — see admin_payment_reconciliation_screen.dart.
+                  ListTile(
+                    leading: const Icon(Icons.sync_problem_rounded,
+                        color: Color(0xFF6C63FF)),
+                    title: Text('PhonePe Reconciliation',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'PhonePe checkout orders + failed cascades',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const AdminPaymentReconciliationScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (food-seller re-audit, Sep 2026 — closes a real gap:
+                  // sellers/{id}.pendingPayouts was credited on every completed
+                  // order but nothing anywhere ever wrote totalSettled, so the
+                  // Seller Earnings screen's "Settled" figure was permanently
+                  // stuck at ₹0.00 — see admin_seller_payouts_screen.dart.
+                  ListTile(
+                    leading: const Icon(Icons.payments_rounded,
+                        color: Color(0xFFFFBB00)),
+                    title: Text('Seller Payouts',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Record offline settlements owed to sellers',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminSellerPayoutsScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (Aug 11 2026 — Nizam's "Phase 2" revenue-tracking
+                  // audit request): real-time, chronological feed of every
+                  // platform infra usage-fee deduction (see
+                  // HeroWalletService.flushUsageCost() /
+                  // usage_fee_ledger_screen.dart), which had zero admin-side
+                  // visibility before this screen — the fee was being deducted
+                  // correctly but recorded nowhere Admin could see it.
+                  // NEW (Aug 11 2026 — Nizam's request): surfaces what
+                  // customers actually want (top places / hotels / vehicles /
+                  // services) so supply can be pointed at real demand. Reads a
+                  // single aggregate doc — see customer_demand_screen.dart.
+                  ListTile(
+                    leading: const Icon(Icons.insights_rounded,
+                        color: Color(0xFF00B8D4)),
+                    title: Text('Customer Demand',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Top places, hotels, vehicles & services customers use',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const CustomerDemandScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (Aug 11 2026): admin queue for bug reports filed by the
+                  // customer app's AI agent (guru_chat_screen's report_app_bug
+                  // tool → app_bug_reports).
+                  ListTile(
+                    leading: const Icon(Icons.bug_report_rounded,
+                        color: Color(0xFFFF5252)),
+                    title: Text('Bug Reports',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Issues customers reported through the AI agent',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const BugReportsScreen()),
+                      );
                     },
                   ),
                   ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFF9800).withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.two_wheeler_rounded, color: Color(0xFFFF9800), size: 16),
+                    leading: const Icon(Icons.bolt_rounded,
+                        color: Color(0xFF00E5FF)),
+                    title: Text('Antigravity IDE Remote',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Direct bridge to Laptop Antigravity IDE with screenshot upload',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
                     ),
-                    title: const Text('4 Bikes & 3 Parcels', style: TextStyle(color: _text, fontSize: 13, fontWeight: FontWeight.w600)),
-                    subtitle: Text('Custom filter mode', style: TextStyle(color: _text.withValues(alpha: 0.5), fontSize: 11)),
                     onTap: () {
-                      MapSimulationService.instance.start(density: SimulationDensity.custom4B3P);
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Simulation Started: Custom'), backgroundColor: Color(0xFFFF9800)));
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const AdminAntigravityBridgeScreen()),
+                      );
                     },
                   ),
-                  const Divider(color: Color(0xFF262636), height: 32),
-                ],
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.logout_rounded, color: Color(0xFFFF5252)),
-              title: const Text('Logout',
-                  style: TextStyle(color: Color(0xFFFF5252), fontWeight: FontWeight.w600),),
-              onTap: () {
-                Navigator.pop(context);
-                _logout(context);
-              },
-            ),
-            const SizedBox(height: 20),
-            // NEW (CTO mandate — Universal Side Tray Banner): same
-            // "Download App" CTA as the Customer app's drawer, now
-            // shared via widgets/download_app_banner.dart.
-            const DownloadAppBanner(appVariant: 'admin'),
+                  ListTile(
+                    leading: const Icon(Icons.bolt_rounded,
+                        color: Color(0xFFFFBB00)),
+                    title: Text('Usage Fee Ledger',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Live feed of infra usage fees deducted from heroes',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const UsageFeeLedgerScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (Aug 11 2026 — Test Data Cleanup System): the `orders`
+                  // collection (cart_screen.dart's catalog checkout) had no
+                  // admin screen at all before this. Minimal list + delete
+                  // screen so dev/test junk in there can be cleaned up too.
+                  ListTile(
+                    leading: const Icon(Icons.delete_sweep_rounded,
+                        color: Color(0xFFFF5252)),
+                    title: Text('Orders Cleanup',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Remove test/dummy catalog orders',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminOrdersCleanupScreen()),
+                      );
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.cloud_done_rounded,
+                        color: Colors.blue),
+                    title: Text('Cloudinary Dashboard',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Manage media, check usage, delete unused images',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const AdminCloudinaryDashboardScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (Aug 12 2026 — "Zero-Budget Escape Hatch" follow-up):
+                  // hardcoded-URL QR generator for poster/flex boards. See
+                  // admin_qr_generator_screen.dart's header for why the URL is
+                  // hardcoded rather than pulled from config.
+                  ListTile(
+                    leading: const Icon(Icons.qr_code_2_rounded,
+                        color: Color(0xFFFF4FA3)),
+                    title: Text('Poster QR Generator',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Generate the official app QR for posters/flex',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminQrGeneratorScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (Aug 12 2026 — "QR Monkey" affiliate system): trackable
+                  // referral QR codes for hero recruitment, customer growth
+                  // campaigns, and seller onboarding agents. See
+                  // admin_affiliate_qr_screen.dart / affiliate_service.dart.
+                  ListTile(
+                    leading: const Icon(Icons.share_rounded,
+                        color: Color(0xFFFF4FA3)),
+                    title: Text('Affiliate QR Generator',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Trackable referral QR codes with live scan/signup stats',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminAffiliateQrScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (Aug 12 2026 — Nizam: "yevlo peru link kulla vanthanga,
+                  // yevlo peru login pandranga... mobile number and mail id
+                  // list... pdf and excel export"): the WHO behind the QR
+                  // counters, with filters, funnel analytics and CSV export.
+                  // Uses incremental fetch (only rows newer than the local
+                  // cache) to keep Firestore reads down — see the screen's
+                  // header for the full reasoning.
+                  ListTile(
+                    leading: const Icon(Icons.insights_rounded,
+                        color: Color(0xFFFF4FA3)),
+                    title: Text('QR Leads & Analytics',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Who joined via QR + contacts, filters & CSV export',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminAffiliateLeadsScreen()),
+                      );
+                    },
+                  ),
+                  // NEW (Aug 12 2026 — isolated, watermarked internal load-test
+                  // harness). See admin_map_simulation_screen.dart's header for
+                  // why this exists ONLY here, never in the customer/hero apps.
+                  ListTile(
+                    leading: const Icon(Icons.speed_rounded,
+                        color: Color(0xFFFF3B30)),
+                    title: Text('Map Load-Test (Internal)',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Fake-vehicle stress test — admin-only, watermarked',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminMapSimulationScreen()),
+                      );
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.update_rounded, color: _purple),
+                    title: Text('Check for Updates',
+                        style: TextStyle(
+                            color: _text, fontWeight: FontWeight.w600)),
+                    // FIX (per Nizam's bug report — "checking update kudutha
+                    // athu hero app or customer app ah open pannividuthu,
+                    // admin pwa update pannala"): this used to just
+                    // pushReplacement back to this same screen — not a real
+                    // update check at all, so the Admin PWA genuinely never
+                    // updated no matter how many times this was tapped. Now
+                    // calls the real WebVersionChecker + PWA-cache-clear-and-
+                    // reload mechanism (same one the Customer app's drawer
+                    // uses) — it reloads THIS tab's own URL (Uri.base), so it
+                    // can never accidentally jump to the Hero/Customer PWA.
+                    onTap: () {
+                      Navigator.pop(context);
+                      unawaited(_runAdminManualUpdateCheck(context));
+                    },
+                  ),
+                  // NEW (Sep 2026 — CTO review of PR #61): sits right next to
+                  // "Check for Updates" — the two are the same activity ("is
+                  // my build current, and can I get back to a working one").
+                  // Fetches the latest release on tap rather than requiring
+                  // this screen to keep one loaded at all times, matching how
+                  // ChittiDevMonitorScreen's own equivalent button already
+                  // works.
+                  ListTile(
+                    leading: const Icon(Icons.history_rounded, color: _purple),
+                    title: Text(
+                      'App Versions & Rollback',
+                      style:
+                          TextStyle(color: _text, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      'Switch to an older build if the latest has a problem',
+                      style: TextStyle(
+                          color: _text.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    onTap: () async {
+                      Navigator.pop(context);
+                      final messenger = ScaffoldMessenger.of(context);
+                      final snap = await ChittiDevMonitorService.fetch();
+                      final release = snap.latestRelease;
+                      if (release == null) {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text('No published release found yet.'),
+                          ),
+                        );
+                        return;
+                      }
+                      if (!context.mounted) return;
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              AdminAppVersionsScreen(release: release),
+                        ),
+                      );
+                    },
+                  ),
+                  StreamBuilder<DocumentSnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('system_settings')
+                        .doc('app_status')
+                        .trackedSnapshots(),
+                    builder: (context, snapshot) {
+                      final data =
+                          snapshot.data?.data() as Map<String, dynamic>?;
+                      final simMode =
+                          data?['simulation_mode'] as String? ?? 'off';
+
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.airport_shuttle,
+                                    color: Color(0xFFB21FFF), size: 20),
+                                const SizedBox(width: 12),
+                                Text('Customer App Demo Vehicles',
+                                    style: TextStyle(
+                                        color: _text,
+                                        fontWeight: FontWeight.w600)),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Shows fake vehicles on CUSTOMER phones',
+                              style: TextStyle(
+                                  color: _text.withValues(alpha: 0.5),
+                                  fontSize: 11),
+                            ),
+                            const SizedBox(height: 12),
+                            SegmentedButton<String>(
+                              style: SegmentedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                selectedBackgroundColor: const Color(0xFFB21FFF)
+                                    .withValues(alpha: 0.2),
+                                foregroundColor: _text,
+                                selectedForegroundColor:
+                                    const Color(0xFFB21FFF),
+                                side:
+                                    const BorderSide(color: Color(0xFF262636)),
+                              ),
+                              segments: const [
+                                ButtonSegment(
+                                    value: 'off',
+                                    label: Text('Off',
+                                        style: TextStyle(fontSize: 11))),
+                                ButtonSegment(
+                                    value: 'normal',
+                                    label: Text('Normal',
+                                        style: TextStyle(fontSize: 11))),
+                                ButtonSegment(
+                                    value: 'busy',
+                                    label: Text('Busy',
+                                        style: TextStyle(fontSize: 11))),
+                                ButtonSegment(
+                                    value: 'peak',
+                                    label: Text('Peak',
+                                        style: TextStyle(fontSize: 11))),
+                              ],
+                              selected: {simMode},
+                              onSelectionChanged: (newSelection) {
+                                FirebaseFirestore.instance
+                                    .collection('system_settings')
+                                    .doc('app_status')
+                                    .set(
+                                  {'simulation_mode': newSelection.first},
+                                  SetOptions(merge: true),
+                                );
+                              },
+                            ),
+                            const Divider(color: Color(0xFF262636), height: 32),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.layers_rounded,
+                                color: Color(0xFFB21FFF), size: 20),
+                            const SizedBox(width: 12),
+                            Text('Map View Filters',
+                                style: TextStyle(
+                                    color: _text, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Local simulation controls for demo purposes',
+                          style: TextStyle(
+                              color: _text.withValues(alpha: 0.5),
+                              fontSize: 11),
+                        ),
+                        const SizedBox(height: 12),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF4CAF50)
+                                  .withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.public_rounded,
+                                color: Color(0xFF4CAF50), size: 16),
+                          ),
+                          title: Text('Live Map Simulation',
+                              style: TextStyle(
+                                  color: _text,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600)),
+                          subtitle: Text('Default traffic mode',
+                              style: TextStyle(
+                                  color: _text.withValues(alpha: 0.5),
+                                  fontSize: 11)),
+                          onTap: () {
+                            MapSimulationService.instance.start();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Simulation Started: Normal'),
+                                    backgroundColor: Color(0xFF4CAF50)));
+                          },
+                        ),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF9800)
+                                  .withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.two_wheeler_rounded,
+                                color: Color(0xFFFF9800), size: 16),
+                          ),
+                          title: Text('4 Bikes & 3 Parcels',
+                              style: TextStyle(
+                                  color: _text,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600)),
+                          subtitle: Text('Custom filter mode',
+                              style: TextStyle(
+                                  color: _text.withValues(alpha: 0.5),
+                                  fontSize: 11)),
+                          onTap: () {
+                            MapSimulationService.instance
+                                .start(density: SimulationDensity.custom4B3P);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Simulation Started: Custom'),
+                                    backgroundColor: Color(0xFFFF9800)));
+                          },
+                        ),
+                        const Divider(color: Color(0xFF262636), height: 32),
+                      ],
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.logout_rounded,
+                        color: Color(0xFFFF5252)),
+                    title: const Text(
+                      'Logout',
+                      style: TextStyle(
+                          color: Color(0xFFFF5252),
+                          fontWeight: FontWeight.w600),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _logout(context);
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  // NEW (CTO mandate — Universal Side Tray Banner): same
+                  // "Download App" CTA as the Customer app's drawer, now
+                  // shared via widgets/download_app_banner.dart.
+                  const DownloadAppBanner(appVariant: 'admin'),
                 ],
               ),
             ),
@@ -2006,7 +2529,10 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
               padding: const EdgeInsets.all(20),
               child: Text(
                 'v1.0.0',
-                style: TextStyle(color: _text.withValues(alpha: 0.3), fontSize: 12, letterSpacing: 0.5),
+                style: TextStyle(
+                    color: _text.withValues(alpha: 0.3),
+                    fontSize: 12,
+                    letterSpacing: 0.5),
               ),
             ),
           ],
@@ -2042,16 +2568,17 @@ class _ManageTile extends StatelessWidget {
     required this.onTap,
   });
 
-  static const Color _text = Color(0xFFEEEEF5);
-  static const Color _muted = Color(0xFF9999BB);
-
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textColor = theme.colorScheme.onSurface;
+    final mutedColor = theme.colorScheme.onSurfaceVariant;
+    final cardColor = theme.cardColor;
     final content = Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2A),
+        color: cardColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: color.withValues(alpha: 0.3)),
         boxShadow: [
@@ -2081,8 +2608,8 @@ class _ManageTile extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    color: _text,
+                  style: TextStyle(
+                    color: textColor,
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
                   ),
@@ -2090,7 +2617,7 @@ class _ManageTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: const TextStyle(color: _muted, fontSize: 11),
+                  style: TextStyle(color: mutedColor, fontSize: 11),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -2098,13 +2625,21 @@ class _ManageTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Icon(Icons.arrow_forward_ios_rounded,
-              color: color.withValues(alpha: 0.6), size: 16,),
+          Icon(
+            Icons.arrow_forward_ios_rounded,
+            color: color.withValues(alpha: 0.6),
+            size: 16,
+          ),
         ],
       ),
     );
 
-    return GestureDetector(onTap: onTap, child: content);
+    return Semantics(
+      button: true,
+      label: '$label. $subtitle',
+      onTap: onTap,
+      child: GestureDetector(onTap: onTap, child: content),
+    );
   }
 
   @override
@@ -2148,17 +2683,23 @@ class _SosKycTile extends StatelessWidget {
                 top: -6,
                 right: -6,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFF1744),
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: const Color(0xFF0A0A12), width: 2),
+                    border:
+                        Border.all(color: const Color(0xFF0A0A12), width: 2),
                   ),
-                  constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                  constraints:
+                      const BoxConstraints(minWidth: 22, minHeight: 22),
                   child: Text(
                     count > 9 ? '9+' : '$count',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
@@ -2200,17 +2741,23 @@ class _CallServicesTile extends StatelessWidget {
                 top: -6,
                 right: -6,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFF1744),
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: const Color(0xFF0A0A12), width: 2),
+                    border:
+                        Border.all(color: const Color(0xFF0A0A12), width: 2),
                   ),
-                  constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                  constraints:
+                      const BoxConstraints(minWidth: 22, minHeight: 22),
                   child: Text(
                     count > 9 ? '9+' : '$count',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
@@ -2230,7 +2777,8 @@ class _CallServicesTile extends StatelessWidget {
 class _ServicesAggregateWaitingDot extends StatelessWidget {
   final Stream<QuerySnapshot<Map<String, dynamic>>> waitingStream;
   final Stream<QuerySnapshot<Map<String, dynamic>>> sosKycWaitingStream;
-  const _ServicesAggregateWaitingDot({required this.waitingStream, required this.sosKycWaitingStream});
+  const _ServicesAggregateWaitingDot(
+      {required this.waitingStream, required this.sosKycWaitingStream});
 
   @override
   Widget build(BuildContext context) {
@@ -2255,7 +2803,10 @@ class _ServicesAggregateWaitingDot extends StatelessWidget {
               child: Text(
                 total > 9 ? '9+' : '$total',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 8,
+                    fontWeight: FontWeight.w800),
               ),
             );
           },
@@ -2264,7 +2815,6 @@ class _ServicesAggregateWaitingDot extends StatelessWidget {
     );
   }
 }
-
 
 // ── Admin-visibility gap fix: live count badge for escalated Hero
 // Booking (and other service_requests category) tasks awaiting admin
@@ -2277,7 +2827,8 @@ class _ServicesAggregateWaitingDot extends StatelessWidget {
 class _AdminReviewBadgeWrapper extends StatelessWidget {
   final Widget child;
   final Stream<QuerySnapshot<Map<String, dynamic>>> waitingStream;
-  const _AdminReviewBadgeWrapper({required this.child, required this.waitingStream});
+  const _AdminReviewBadgeWrapper(
+      {required this.child, required this.waitingStream});
 
   @override
   Widget build(BuildContext context) {
@@ -2303,7 +2854,9 @@ class _AdminReviewBadgeWrapper extends StatelessWidget {
                     color: const Color(0xFFFF1744),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
-                        color: const Color(0xFF0A0A12), width: 2,),
+                      color: const Color(0xFF0A0A12),
+                      width: 2,
+                    ),
                   ),
                   constraints:
                       const BoxConstraints(minWidth: 22, minHeight: 22),
@@ -2311,9 +2864,10 @@ class _AdminReviewBadgeWrapper extends StatelessWidget {
                     count > 9 ? '9+' : '$count',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,),
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
@@ -2326,7 +2880,9 @@ class _AdminReviewBadgeWrapper extends StatelessWidget {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<Stream<QuerySnapshot<Map<String, dynamic>>>>('waitingStream', waitingStream));
+    properties.add(
+        DiagnosticsProperty<Stream<QuerySnapshot<Map<String, dynamic>>>>(
+            'waitingStream', waitingStream));
   }
 }
 
@@ -2351,18 +2907,21 @@ Future<void> _runAdminManualUpdateCheck(BuildContext context) async {
     barrierDismissible: false,
     builder: (_) => const AlertDialog(
       backgroundColor: Color(0xFF1A1A26),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20))),
       content: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
             width: 22,
             height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.4, color: Color(0xFF6C63FF)),
+            child: CircularProgressIndicator(
+                strokeWidth: 2.4, color: Color(0xFF6C63FF)),
           ),
           SizedBox(width: 18),
           Flexible(
-            child: Text('Checking for updates…', style: TextStyle(color: Colors.white, fontSize: 14)),
+            child: Text('Checking for updates…',
+                style: TextStyle(color: Colors.white, fontSize: 14)),
           ),
         ],
       ),
@@ -2391,18 +2950,21 @@ Future<void> _runAdminManualUpdateCheck(BuildContext context) async {
     barrierDismissible: false,
     builder: (_) => const AlertDialog(
       backgroundColor: Color(0xFF1A1A26),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20))),
       content: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
             width: 22,
             height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.4, color: Color(0xFF6C63FF)),
+            child: CircularProgressIndicator(
+                strokeWidth: 2.4, color: Color(0xFF6C63FF)),
           ),
           SizedBox(width: 18),
           Flexible(
-            child: Text('Updating…', style: TextStyle(color: Colors.white, fontSize: 14)),
+            child: Text('Updating…',
+                style: TextStyle(color: Colors.white, fontSize: 14)),
           ),
         ],
       ),

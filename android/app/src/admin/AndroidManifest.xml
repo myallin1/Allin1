@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
     <uses-permission android:name="android.permission.READ_CALL_LOG"/>
     <uses-permission android:name="android.permission.WRITE_CALL_LOG"/>
@@ -15,6 +17,14 @@
          "already namma record system" ). Read-only: this screen shows the
          same call log/contacts stock dialers do, it never writes them. -->
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <!-- NEW (Nov 11 2026 — WhatsApp image broadcast): read gallery images -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <!-- For Android 12 and below -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+    <!-- Admin-only capabilities: customer, seller, and hero artifacts do not
+         request overlay access or the direct-APK installer permission. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 
     <application>
         <!-- Chitti System-Wide Autonomous Assistant Service -->

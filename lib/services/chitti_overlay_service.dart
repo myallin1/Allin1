@@ -33,13 +33,26 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app_navigator.dart' show navigatorKey;
 import '../widgets/chitti_companion.dart';
+import 'admin_shell_nav.dart';
 import 'chitti_memory_service.dart';
 
 class ChittiOverlayService with WidgetsBindingObserver {
   ChittiOverlayService._();
   static final ChittiOverlayService instance = ChittiOverlayService._();
+
+  static const String kDoubleTapToOpenKey = 'kChittiDoubleTapToOpen';
+  static final ValueNotifier<bool> doubleTapToOpen = ValueNotifier<bool>(false);
+
+  static Future<void> loadTapMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      doubleTapToOpen.value = prefs.getBool(kDoubleTapToOpenKey) ?? false;
+    } catch (_) {}
+  }
 
   OverlayEntry? _entry;
   final ValueNotifier<Offset> _position = ValueNotifier<Offset>(Offset.zero);
@@ -280,6 +293,7 @@ class _ChittiLayerState extends State<_ChittiLayer> {
   /// companion from firing the chat screen when the customer only
   /// meant to nudge him out of the way.
   bool _tucked = false;
+  Timer? _singleTapTimer;
 
   /// Snaps to whichever side is nearer once the drag ends, the way a
   /// chat-head should. Done on END, not during the drag, so he tracks
@@ -396,7 +410,23 @@ class _ChittiLayerState extends State<_ChittiLayer> {
                             _untuck(screen);
                             return;
                           }
-                          widget.onTap();
+                          if (!ChittiOverlayService.doubleTapToOpen.value) {
+                            widget.onTap();
+                            return;
+                          }
+                          if (_singleTapTimer?.isActive ?? false) {
+                            _singleTapTimer?.cancel();
+                            widget.onTap();
+                            return;
+                          }
+                          _singleTapTimer = Timer(
+                            const Duration(milliseconds: 300),
+                            () {
+                              if (!AdminShellNav.goBackTab()) {
+                                navigatorKey.currentState?.maybePop();
+                              }
+                            },
+                          );
                         },
                       ),
                     ),

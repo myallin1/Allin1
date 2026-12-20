@@ -550,6 +550,14 @@ jobs:
             flutter build web --release -t lib/main_$flavor.dart
             mkdir -p build/web_$flavor
             cp -r build/web/. build/web_$flavor/
+            # Keep the install metadata flavor-specific.  The Flutter build
+            # emits one generic manifest, but each Firebase Hosting target is
+            # a different PWA and must advertise its own name and icons.
+            cp web/manifests/manifest_$flavor.json build/web_$flavor/manifest.json
+            # Separate the service-worker shell namespace per flavor and
+            # deploy.  Without this, the fallback placeholder leaves old
+            # shell entries indistinguishable across repeated deployments.
+            sed -i "s/__ALLIN1_CACHE_VERSION__/${flavor}-${GITHUB_SHA}/g" build/web_$flavor/pwa_fallback_sw.js
           done
 
       - name: Check whether the Firebase secret is configured
@@ -566,6 +574,11 @@ jobs:
 
       - name: Deploy live admin (push to main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.fb_secret.outputs.present == 'true'
+        run: |
+          rm -rf build/web
+          cp -r build/web_admin build/web
+      - name: Publish live admin hosting target
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.fb_secret.outputs.present == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: '${{ secrets.GITHUB_TOKEN }}'
@@ -575,6 +588,11 @@ jobs:
           channelId: live
 
       - name: Deploy live customer (push to main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.fb_secret.outputs.present == 'true'
+        run: |
+          rm -rf build/web
+          cp -r build/web_customer build/web
+      - name: Publish live customer hosting target
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.fb_secret.outputs.present == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
@@ -586,6 +604,11 @@ jobs:
 
       - name: Deploy live hero (push to main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.fb_secret.outputs.present == 'true'
+        run: |
+          rm -rf build/web
+          cp -r build/web_hero build/web
+      - name: Publish live hero hosting target
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.fb_secret.outputs.present == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: '${{ secrets.GITHUB_TOKEN }}'
@@ -595,6 +618,11 @@ jobs:
           channelId: live
 
       - name: Deploy live seller (push to main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.fb_secret.outputs.present == 'true'
+        run: |
+          rm -rf build/web
+          cp -r build/web_seller build/web
+      - name: Publish live seller hosting target
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.fb_secret.outputs.present == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
@@ -1014,6 +1042,62 @@ jobs:
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         if: github.event.inputs.deploy_to_production == 'true'
+
+  # ============================================================
+  # Job 5b: Windows Admin bundle
+  # ============================================================
+  # Publishes the exact bundle consumed by AppUpdateChecker on Windows.
+  # The desktop updater stages it only after the running process exits.
+  windows_admin_test_build:
+    name: Build Windows Admin bundle
+    runs-on: windows-latest
+    needs: publish_admin_test_build
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Create placeholder .env for asset bundling
+        shell: pwsh
+        run: New-Item -ItemType File -Path .env -Force | Out-Null
+
+      - name: Build Windows Admin
+        run: flutter build windows --release -t lib/main_admin.dart
+
+      - name: Package Windows Admin bundle
+        shell: pwsh
+        run: |
+          $release = 'build/windows/x64/runner/Release'
+          if (!(Test-Path "$release/allin1_admin.exe")) {
+            throw 'Windows Admin executable was not produced.'
+          }
+          Compress-Archive -Path "$release/*" -DestinationPath 'allin1-admin-windows.zip' -Force
+
+      - name: Attach Windows bundle to rolling release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: latest-admin-test
+          name: Windows Admin bundle for ${{ github.sha }}
+          files: allin1-admin-windows.zip
+          prerelease: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # ============================================================
   # Job 6: Notify - Send notifications

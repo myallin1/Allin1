@@ -19,8 +19,12 @@
 // to protect (a closed browser tab genuinely cannot run code without a
 // service worker + push subscription, which is its own separate, much
 // larger project — out of scope for this free-tier fix).
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+
+import 'chitti/chitti_orchestrator_service.dart';
 
 @pragma('vm:entry-point')
 class _AdminKeepAliveTaskHandler extends TaskHandler {
@@ -49,6 +53,53 @@ class AdminForegroundService {
   AdminForegroundService._();
 
   static bool _initialized = false;
+  static bool _orchestratorListenerAttached = false;
+  static String _lastNotifTitle = '';
+  static String _lastNotifText = '';
+
+  static void _onOrchestratorChanged() {
+    final orch = ChittiOrchestratorService.instance;
+    final active = orch.activeCount;
+    final waiting = orch.waitingApprovalCount;
+    final String title;
+    final String text;
+    if (active == 0 && waiting == 0) {
+      title = 'NJ TECH Admin — Monitoring Active';
+      text = 'Watching for new rides and service requests...';
+    } else if (waiting > 0) {
+      title = 'Chitti: $active active • $waiting waiting approval';
+      final firstWaiting = orch.slots.firstWhere(
+        (s) => s.status == ChittiSubAgentStatus.waitingApproval,
+      );
+      text = 'Agent ${firstWaiting.slot}: ${firstWaiting.goal}';
+    } else {
+      title = 'Chitti: $active background agent${active == 1 ? '' : 's'} running';
+      final firstActive = orch.slots.firstWhere((s) => s.isActive);
+      text = 'Agent ${firstActive.slot}: ${firstActive.goal}';
+    }
+    if (title == _lastNotifTitle && text == _lastNotifText) return;
+    _lastNotifTitle = title;
+    _lastNotifText = text;
+    unawaited(updateStatus(title: title, text: text));
+  }
+
+  /// Updates the persistent foreground notification text (no-op if not running).
+  static Future<void> updateStatus({
+    required String title,
+    required String text,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final running = await FlutterForegroundTask.isRunningService;
+      if (!running) return;
+      await FlutterForegroundTask.updateService(
+        notificationTitle: title,
+        notificationText: text,
+      );
+    } catch (e) {
+      debugPrint('[AdminForegroundService] updateStatus() failed: $e');
+    }
+  }
 
   static void initialize() {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -86,13 +137,18 @@ class AdminForegroundService {
         await FlutterForegroundTask.requestNotificationPermission();
       }
       final alreadyRunning = await FlutterForegroundTask.isRunningService;
-      if (alreadyRunning) return;
-      await FlutterForegroundTask.startService(
-        notificationTitle: 'NJ TECH Admin — Monitoring Active',
-        notificationText: 'Watching for new rides and service requests...',
-        callback: _adminForegroundTaskCallback,
-      );
-      debugPrint('[AdminForegroundService] Started');
+      if (!alreadyRunning) {
+        await FlutterForegroundTask.startService(
+          notificationTitle: 'NJ TECH Admin — Monitoring Active',
+          notificationText: 'Watching for new rides and service requests...',
+          callback: _adminForegroundTaskCallback,
+        );
+        debugPrint('[AdminForegroundService] Started');
+      }
+      if (!_orchestratorListenerAttached) {
+        _orchestratorListenerAttached = true;
+        ChittiOrchestratorService.instance.addListener(_onOrchestratorChanged);
+      }
     } catch (e) {
       debugPrint('[AdminForegroundService] start() failed (non-fatal): $e');
     }
@@ -100,6 +156,12 @@ class AdminForegroundService {
 
   /// Call on logout.
   static Future<void> stop() async {
+    if (_orchestratorListenerAttached) {
+      _orchestratorListenerAttached = false;
+      ChittiOrchestratorService.instance.removeListener(_onOrchestratorChanged);
+    }
+    _lastNotifTitle = '';
+    _lastNotifText = '';
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       final running = await FlutterForegroundTask.isRunningService;

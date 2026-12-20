@@ -10,17 +10,12 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/app_error_log_service.dart';
 import '../../services/chitti/chitti_dev_task_service.dart';
+import '../../services/theme_context_extensions.dart';
 
-const Color _bg = Color(0xFF0A0A1A);
-const Color _card = Color(0xFF141420);
-const Color _text = Color(0xFFEEEEF5);
-const Color _muted = Color(0xFF7777A0);
-const Color _border = Color(0x267B6FE0);
 const Color _red = Color(0xFFE05555);
 const Color _green = Color(0xFF4ADE80);
 const Color _amber = Color(0xFFFFB020);
 const Color _yellow = Color(0xFFFBBF24);
-const Color _purple = Color(0xFFB21FFF);
 
 class AdminAppErrorLogScreen extends StatefulWidget {
   const AdminAppErrorLogScreen({super.key});
@@ -30,14 +25,28 @@ class AdminAppErrorLogScreen extends StatefulWidget {
 }
 
 class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
+  // Keep this screen on the same Material theme as the rest of Admin.
+  // These getters intentionally read Theme.of(context) instead of keeping a
+  // second hard-coded dark palette inside the monitor.
+  Color get _bg => context.colors.background;
+  Color get _card => context.colors.surface;
+  Color get _text => context.colors.text;
+  Color get _muted => context.colors.mutedText;
+  Color get _border => context.colors.border;
+  Color get _purple => context.colors.accent;
+
   DateTime _selectedDate = DateTime.now();
   List<AppErrorLogEntry> _logs = [];
   bool _loading = true;
-  bool _useCloud = true; // true = Cloud (All 4 Apps), false = Local (This Device)
-  String _selectedVariant = 'all'; // 'all', 'customer', 'hero', 'seller', 'admin'
-  String _selectedCategory = 'all'; // 'all', 'crash', 'network', 'permission', 'ui', 'payment', 'location'
+  bool _useCloud =
+      true; // true = Cloud (All 4 Apps), false = Local (This Device)
+  String _selectedVariant =
+      'all'; // 'all', 'customer', 'hero', 'seller', 'admin'
+  String _selectedCategory =
+      'all'; // 'all', 'crash', 'network', 'permission', 'ui', 'payment', 'location'
   String _selectedSeverityFilter = 'ALL';
   bool? _filterResolved = false; // false = active, true = resolved, null = all
+  String? _remoteError;
   final Set<String> _expandedIds = {};
 
   String get _dateStr =>
@@ -64,16 +73,40 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
     if (!mounted) return;
     setState(() {
       _logs = entries;
+      _remoteError = _useCloud ? AppErrorLogService.lastRemoteError : null;
       _loading = false;
     });
   }
 
   Future<void> _toggleResolved(AppErrorLogEntry entry) async {
     final newStatus = !entry.resolved;
-    setState(() => entry.resolved = newStatus);
+    var saved = true;
     if (_useCloud) {
-      await AppErrorLogService.markRemoteResolved(entry.id, resolved: newStatus);
+      saved = await AppErrorLogService.markRemoteResolved(
+        entry.id,
+        resolved: newStatus,
+      );
+    } else {
+      saved = await AppErrorLogService.markLocalResolved(
+        entry.id,
+        resolved: newStatus,
+      );
     }
+    if (!saved) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: _red,
+            content: Text(
+              'Could not save status: ${AppErrorLogService.lastRemoteError ?? 'local storage error'}',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => entry.resolved = newStatus);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: newStatus ? _green : _amber,
@@ -101,13 +134,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
       firstDate: DateTime(2025),
       lastDate: DateTime.now().add(const Duration(days: 1)),
       builder: (ctx, child) => Theme(
-        data: ThemeData.dark().copyWith(
-          colorScheme: const ColorScheme.dark(
-            primary: _purple,
-            surface: _card,
-            onSurface: _text,
-          ),
-        ),
+        data: Theme.of(ctx),
         child: child!,
       ),
     );
@@ -151,7 +178,18 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
     if (ok ?? false) {
       if (_useCloud) {
         for (final item in _logs) {
-          await AppErrorLogService.deleteRemoteError(item.id);
+          final deleted = await AppErrorLogService.deleteRemoteError(item.id);
+          if (!deleted && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                backgroundColor: _red,
+                content: Text(
+                  'Could not delete ${item.id}: ${AppErrorLogService.lastRemoteError ?? 'Firebase error'}',
+                ),
+              ),
+            );
+            break;
+          }
         }
       } else {
         await AppErrorLogService.clearAll();
@@ -238,17 +276,19 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: _border),
+                    borderSide: BorderSide(color: _border),
                   ),
                 ),
                 items: ChittiDevEngine.values
-                    .map((e) => DropdownMenuItem(
-                          value: e,
-                          child: Text(
-                            e.label,
-                            style: GoogleFonts.outfit(color: _text),
-                          ),
-                        ),)
+                    .map(
+                      (e) => DropdownMenuItem(
+                        value: e,
+                        child: Text(
+                          e.label,
+                          style: GoogleFonts.outfit(color: _text),
+                        ),
+                      ),
+                    )
                     .toList(),
                 onChanged: (v) {
                   if (v != null) {
@@ -355,15 +395,15 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: context.colors.surface,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: context.colors.appBarForeground),
         title: Text(
           _useCloud ? '4-App Cloud Error Monitor' : 'Local Device Error Log',
           style: GoogleFonts.outfit(
-            color: _text,
+            color: context.colors.appBarForeground,
             fontWeight: FontWeight.w700,
             fontSize: 16,
           ),
@@ -375,7 +415,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
             onPressed: _logs.isEmpty ? null : _confirmClearAll,
           ),
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: _text),
+            icon: Icon(Icons.refresh_rounded, color: _text),
             tooltip: 'Refresh',
             onPressed: _loading ? null : _loadLogs,
           ),
@@ -384,6 +424,21 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
       body: Column(
         children: [
           _sourceAndStatusRow(),
+          if (_remoteError != null)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: _red.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _red.withValues(alpha: 0.45)),
+              ),
+              child: Text(
+                'Firebase error log unavailable. No status was changed.\n$_remoteError',
+                style: GoogleFonts.outfit(color: _text, fontSize: 11),
+              ),
+            ),
           _variantFilterRow(),
           _categoryFilterRow(),
           if (!_useCloud) _dateNavigator(),
@@ -391,7 +446,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
           _filterChips(),
           Expanded(
             child: _loading
-                ? const Center(
+                ? Center(
                     child: CircularProgressIndicator(color: _purple),
                   )
                 : filtered.isEmpty
@@ -414,7 +469,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
 
   Widget _sourceAndStatusRow() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       color: _card,
       child: Row(
         children: [
@@ -445,8 +500,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
                     style: GoogleFonts.outfit(
                       color: _useCloud ? Colors.white : _muted,
                       fontSize: 11,
-                      fontWeight:
-                          _useCloud ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: _useCloud ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
                 ],
@@ -495,7 +549,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
               value: _filterResolved,
               dropdownColor: _card,
               style: GoogleFonts.outfit(color: _text, fontSize: 11),
-              icon: const Icon(Icons.arrow_drop_down, color: _muted, size: 18),
+              icon: Icon(Icons.arrow_drop_down, color: _muted, size: 18),
               items: const [
                 DropdownMenuItem(value: false, child: Text('Active Only')),
                 DropdownMenuItem(value: true, child: Text('Resolved Only')),
@@ -516,7 +570,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
     final variants = ['all', 'customer', 'hero', 'seller', 'admin'];
     return Container(
       color: _card,
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 2),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -566,7 +620,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
     ];
     return Container(
       color: _card,
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 2),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -618,7 +672,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
-            icon: const Icon(Icons.chevron_left_rounded, color: _text),
+            icon: Icon(Icons.chevron_left_rounded, color: _text),
             onPressed: () => _changeDate(-1),
             tooltip: 'Previous day',
           ),
@@ -629,7 +683,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.calendar_today_rounded,
                     size: 15,
                     color: _purple,
@@ -648,7 +702,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.chevron_right_rounded, color: _text),
+            icon: Icon(Icons.chevron_right_rounded, color: _text),
             onPressed: _selectedDate.day == DateTime.now().day &&
                     _selectedDate.month == DateTime.now().month &&
                     _selectedDate.year == DateTime.now().year
@@ -679,8 +733,8 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
     final total = critical + error + warning;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
         color: _card,
         borderRadius: BorderRadius.circular(12),
@@ -736,8 +790,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
                 f,
                 style: GoogleFonts.outfit(
                   fontSize: 11,
-                  fontWeight:
-                      isSelected ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: isSelected ? Colors.white : _muted,
                 ),
               ),
@@ -808,115 +861,139 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
             child: Row(
               children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: color.withValues(alpha: 0.4)),
-                  ),
-                  child: Text(
-                    entry.severity,
-                    style: GoogleFonts.outfit(
-                      color: color,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  decoration: BoxDecoration(
-                    color:
-                        _variantColor(entry.appVariant).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: _variantColor(entry.appVariant)
-                          .withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Text(
-                    entry.appVariant.toUpperCase(),
-                    style: GoogleFonts.outfit(
-                      color: _variantColor(entry.appVariant),
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: _bg,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: _border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _categoryIcon(entry.category),
-                        size: 11,
-                        color: _muted,
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        entry.category.toUpperCase(),
-                        style: GoogleFonts.outfit(
-                          color: _muted,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: color.withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: Text(
+                            entry.severity,
+                            style: GoogleFonts.outfit(
+                              color: color,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _variantColor(entry.appVariant)
+                                .withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: _variantColor(entry.appVariant)
+                                  .withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: Text(
+                            entry.appVariant.toUpperCase(),
+                            style: GoogleFonts.outfit(
+                              color: _variantColor(entry.appVariant),
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _bg,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: _border,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _categoryIcon(entry.category),
+                                size: 11,
+                                color: _muted,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                entry.category.toUpperCase(),
+                                style: GoogleFonts.outfit(
+                                  color: _muted,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: entry.resolved
+                                ? _green.withValues(alpha: 0.15)
+                                : _amber.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(
+                              6,
+                            ),
+                          ),
+                          child: Text(
+                            entry.resolved ? 'RESOLVED' : 'ACTIVE',
+                            style: GoogleFonts.outfit(
+                              color: entry.resolved ? _green : _amber,
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        if (entry.repeatCount > 1) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _purple.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${entry.repeatCount}x',
+                              style: GoogleFonts.outfit(
+                                color: _purple,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: entry.resolved
-                        ? _green.withValues(alpha: 0.15)
-                        : _amber.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    entry.resolved ? 'RESOLVED' : 'ACTIVE',
-                    style: GoogleFonts.outfit(
-                      color: entry.resolved ? _green : _amber,
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                if (entry.repeatCount > 1) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _purple.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '${entry.repeatCount}x',
-                      style: GoogleFonts.outfit(
-                        color: _purple,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-                const Spacer(),
                 Text(
                   timeStr,
                   style: GoogleFonts.outfit(color: _muted, fontSize: 11),
@@ -929,18 +1006,21 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.phonelink_outlined,
                   size: 13,
                   color: _muted,
                 ),
                 const SizedBox(width: 5),
-                Text(
-                  entry.screen,
-                  style: GoogleFonts.outfit(
-                    color: _text,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                Flexible(
+                  child: Text(
+                    entry.screen,
+                    style: GoogleFonts.outfit(
+                      color: _text,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -957,7 +1037,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.account_circle_outlined,
                     size: 13,
                     color: _muted,
@@ -996,63 +1076,72 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
           // Actions row
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-            child: Row(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                ElevatedButton.icon(
-                  onPressed: () => _fixWithChitti(entry),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _purple,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => _fixWithChitti(entry),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _purple,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        elevation: 0,
+                      ),
+                      icon: const Icon(Icons.auto_fix_high_rounded, size: 14),
+                      label: Text(
+                        'Fix with Chitti',
+                        style: GoogleFonts.outfit(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                    OutlinedButton.icon(
+                      onPressed: () => _toggleResolved(entry),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: entry.resolved ? _amber : _green,
+                        side: BorderSide(
+                          color: (entry.resolved ? _amber : _green)
+                              .withValues(alpha: 0.5),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      icon: Icon(
+                        entry.resolved
+                            ? Icons.replay_rounded
+                            : Icons.check_circle_outline_rounded,
+                        size: 13,
+                      ),
+                      label: Text(
+                        entry.resolved ? 'Reopen' : 'Resolve',
+                        style: GoogleFonts.outfit(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                    elevation: 0,
-                  ),
-                  icon: const Icon(Icons.auto_fix_high_rounded, size: 14),
-                  label: Text(
-                    'Fix with Chitti',
-                    style: GoogleFonts.outfit(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: () => _toggleResolved(entry),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: entry.resolved ? _amber : _green,
-                    side: BorderSide(
-                      color: (entry.resolved ? _amber : _green)
-                          .withValues(alpha: 0.5),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  icon: Icon(
-                    entry.resolved
-                        ? Icons.replay_rounded
-                        : Icons.check_circle_outline_rounded,
-                    size: 13,
-                  ),
-                  label: Text(
-                    entry.resolved ? 'Reopen' : 'Resolve',
-                    style: GoogleFonts.outfit(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const Spacer(),
                 if (entry.stackTrace.isNotEmpty)
                   TextButton.icon(
                     onPressed: () {
@@ -1122,7 +1211,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
                         },
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.copy_rounded,
                               size: 12,
                               color: _purple,
@@ -1144,7 +1233,7 @@ class _AdminAppErrorLogScreenState extends State<AdminAppErrorLogScreen> {
                   const SizedBox(height: 6),
                   SelectableText(
                     entry.stackTrace,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'monospace',
                       color: _muted,
                       fontSize: 10,

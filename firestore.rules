@@ -205,6 +205,37 @@ service cloud.firestore {
     }
 
     // ==============================================================
+    // ADMIN_CRM_TASKS (Admin CRM & Follow-ups)
+    // ==============================================================
+    match /admin_crm_tasks/{taskId} {
+      allow read, create, update: if isAdminAny();
+      allow delete: if isAdmin();
+    }
+
+    // ==============================================================
+    // GURU_ANALYTICS (Chitti Overlay Event Logging)
+    // ==============================================================
+    match /guru_analytics/{docId} {
+      allow create: if isAuth()
+        && request.resource.data.customerId == request.auth.uid;
+      allow read, delete: if isAdminAny();
+      allow update: if false;
+    }
+
+    // Admin mobile development tasks stay private to the admin account.
+    // An IDE worker must use server credentials; client roles cannot claim
+    // a task completed or read prompts and attached diagnostics.
+    match /antigravity_bridge_tasks/{taskId} {
+      allow read, create: if isAdminAny();
+      allow update: if isAdminAny()
+        && resource.data.status == 'awaiting_approval'
+        && request.resource.data.status == 'approved'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'approvedAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ==============================================================
     // ADMIN_CREDENTIALS / CREDENTIALS (Admin Secrets & Keys)
     // ==============================================================
     match /adminCredentials/{docId} {
@@ -224,6 +255,47 @@ service cloud.firestore {
       allow create: if isAuth();
       allow read, list, update, delete: if isAdminAny();
     }
+
+    // ==============================================================
+    // DEVICE_DIAGNOSTICS COLLECTION (Smart Exchange Self-Diagnostics)
+    // ==============================================================
+    // Customer writes their self-diagnostic evaluation report; Admin
+    // reads and reviews it at the counter or for exchange fulfillment.
+    match /device_diagnostics/{reportId} {
+      allow create: if isAuth() && (request.resource.data.customerId == request.auth.uid || isAdminAny());
+      allow read: if isAuth() && (resource.data.customerId == request.auth.uid || isAdminAny());
+      allow update, delete: if isAdminAny();
+    }
+
+    // ==============================================================
+    // SIGNATURE_MOBILES COLLECTIONS (NJ Tech Signature Mobiles Store)
+    // ==============================================================
+    // Products, offers, and promo codes: readable by any authenticated session;
+    // writable only by Admin.
+    match /signature_mobile_products/{productId} {
+      allow read, list: if isAuth();
+      allow write: if isAdminAny();
+    }
+
+    match /signature_offers/{offerId} {
+      allow read, list: if isAuth();
+      allow write: if isAdminAny();
+    }
+
+    match /signature_promo_codes/{promoId} {
+      allow read, list: if isAuth();
+      allow write: if isAdminAny();
+    }
+
+    // Orders: Customer can create, read, and track their own order, or submit feedback.
+    // Admin has full control.
+    match /signature_orders/{orderId} {
+      allow create: if isAuth() && (request.resource.data.customerId == request.auth.uid || isAdminAny());
+      allow read, list: if isAuth() && (resource.data.customerId == request.auth.uid || isAdminAny());
+      allow update: if isAuth() && (resource.data.customerId == request.auth.uid || isAdminAny());
+      allow delete: if isAdminAny();
+    }
+
 
     // ==============================================================
     // AFFILIATE_CODES COLLECTION (Aug 12 2026 — Affiliate QR Generator)
@@ -557,6 +629,20 @@ service cloud.firestore {
       allow delete: if isAdminAny();
     }
 
+    // Collection-group queries must be authorized for every possible path
+    // containing this collection ID; Firestore cannot prove the query is
+    // limited to sellers/{sellerId}. This collection ID is reserved for
+    // Mobile Hub listings. Reads only; seller writes stay scoped below.
+    match /{path=**}/mobile_listings/{listingId} {
+      allow read: if isAuth();
+    }
+
+    // Collection-group read for seller shop offers displayed in Customer Mobile Hub.
+    // Seller and Admin writes stay scoped under /sellers/{sellerId}/shop_offers.
+    match /{path=**}/shop_offers/{offerId} {
+      allow read: if isAuth();
+    }
+
     // ==============================================================
     // SELLERS COLLECTION
     // ==============================================================
@@ -674,9 +760,12 @@ service cloud.firestore {
             && request.resource.data.sellerRating >= 1
             && request.resource.data.sellerRating <= 5);
 
-      allow delete: if isAdminAny();
-
-      // ── Wallet Transactions Ledger (seller-earnings audit, Phase 1) ──
+      allow delete: if isAdminAny()
+        || (isAuth()
+            && (sellerId.matches('^mob_.*') || sellerId.matches('^tech_.*'))
+            && resource.data.businessVertical == 'mobile'
+            && ('authEmail' in resource.data)
+            && resource.data.authEmail == request.auth.token.email);
       // sellers/{sellerId}/wallet_transactions/{txnId} — the immutable
       // audit trail behind every walletBalance/pendingPayouts mutation.
       // Both writers (the seller's own fee debit, the hero/admin's
@@ -735,12 +824,9 @@ service cloud.firestore {
       // structural — a seller cannot write into another shop's stock
       // even by forging a sellerId field in the payload.
       //
-      // NOTE the customer browse path uses collectionGroup(
-      // 'mobile_listings'), which is matched by THIS rule via the
-      // {sellerId} wildcard — collection-group reads are allowed
-      // because `allow read: if isAuth()` here has no document-owner
-      // condition. Adding an owner check to read would silently break
-      // the entire customer-facing grid.
+      // The customer browse path uses collectionGroup('mobile_listings').
+      // That query also needs the root-level recursive read match above;
+      // this nested rule remains the authority for seller-scoped writes.
       // ──────────────────────────────────────────────────────────
       match /mobile_listings/{listingId} {
 
@@ -748,7 +834,26 @@ service cloud.firestore {
 
         allow create: if isAdminAny() || isSellerOwner(sellerId);
         allow update: if isAdminAny() || isSellerOwner(sellerId);
-        allow delete: if isAdminAny() || isSellerOwner(sellerId);
+        allow delete: if isAdminAny() || isSellerOwner(sellerId)
+          || (isAuth()
+              && (sellerId.matches('^mob_.*') || sellerId.matches('^tech_.*'))
+              && get(/databases/$(database)/documents/sellers/$(sellerId)).data.authEmail
+                   == request.auth.token.email);
+      }
+
+      // -- Shop Offers Subcollection ------------------------------------------
+      // sellers/{sellerId}/shop_offers/{offerId}
+      // Promotional banners a mobile seller posts from their own app.
+      // Customers can read; only the owning seller or admin may write.
+      match /shop_offers/{offerId} {
+        allow read: if isAuth();
+        allow create: if isAdminAny() || isSellerOwner(sellerId);
+        allow update: if isAdminAny() || isSellerOwner(sellerId);
+        allow delete: if isAdminAny() || isSellerOwner(sellerId)
+          || (isAuth()
+              && (sellerId.matches('^mob_.*') || sellerId.matches('^tech_.*'))
+              && get(/databases/$(database)/documents/sellers/$(sellerId)).data.authEmail
+                   == request.auth.token.email);
       }
     }
 
@@ -2035,6 +2140,17 @@ service cloud.firestore {
     // it restores the original (correct) rule as the only one in
     // effect.
 
+
+    // ==============================================================
+    // LAPTOP CONTROL & SCREEN SHARE (Admin Remote Control)
+    // ==============================================================
+    match /laptop_control/{deviceId} {
+      allow read, write: if isRealUser() || isAdminAny();
+    }
+
+    match /laptop_screen_share/{sessionId} {
+      allow read, write: if isRealUser() || isAdminAny();
+    }
 
     // ==============================================================
     // DEFAULT DENY (catch-all safety net)

@@ -1,4 +1,4 @@
-package com.njtech.allin1
+package com.allin1
 
 import android.service.voice.VoiceInteractionService
 import android.util.Log

@@ -1,5 +1,6 @@
-package com.njtech.allin1
+package com.allin1
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -21,7 +22,7 @@ import java.util.Date
 import java.util.Locale
 
 object PhoneCallService {
-    private const val IN_CALL_NOTIFICATION_CHANNEL_ID = "chitti_in_call_controls"
+    private const val IN_CALL_NOTIFICATION_CHANNEL_ID = "chitti_in_call_controls_v2"
     private const val IN_CALL_NOTIFICATION_ID = 4271
 
     // NEW (Aug 31 2026 — Option A, default-dialer role): the live
@@ -491,7 +492,7 @@ object PhoneCallService {
 
     private fun triggerFlutterCallState(event: String, number: String, recordingPath: String? = null) {
         try {
-            val mainActivityClass = Class.forName("com.njtech.allin1.MainActivity")
+            val mainActivityClass = Class.forName("com.allin1.MainActivity")
             val callbackField = mainActivityClass.getField("callStateCallback")
             val callback = callbackField.get(null) as? kotlin.jvm.functions.Function3<String, String, String?, Unit>
             if (callback != null) {
@@ -759,7 +760,40 @@ object PhoneCallService {
     fun onTelecomCallAdded(context: Context, call: Call) {
         activeTelecomCall = call
         callConnectedAtMillis = System.currentTimeMillis()
+        try {
+            call.registerCallback(object : Call.Callback() {
+                override fun onStateChanged(c: Call, state: Int) {
+                    super.onStateChanged(c, state)
+                    if (state == Call.STATE_DISCONNECTED) {
+                        if (activeTelecomCall == c) {
+                            activeTelecomCall = null
+                        }
+                        speakerOnViaTelecom = false
+                        callConnectedAtMillis = null
+                        cancelInCallNotification(context)
+                    } else {
+                        showInCallNotification(context, c)
+                    }
+                }
+            })
+        } catch (_: Exception) {}
         showInCallNotification(context, call)
+        if (call.state == Call.STATE_RINGING) {
+            try {
+                val number = call.details?.handle?.schemeSpecificPart ?: "Unknown"
+                val wakeIntent = context.packageManager
+                    .getLaunchIntentForPackage(context.packageName)
+                    ?.apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        putExtra("open_incoming_call", true)
+                        putExtra("assist_wake", true)
+                        putExtra("incoming_number", number)
+                    }
+                if (wakeIntent != null) {
+                    context.startActivity(wakeIntent)
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     fun onTelecomCallRemoved(context: Context, call: Call) {
@@ -804,6 +838,28 @@ object PhoneCallService {
     }
 
     @JvmStatic
+    fun answerActiveCall(context: Context) {
+        try {
+            answerRunnable?.let { handler.removeCallbacks(it) }
+            val call = activeTelecomCall
+            if (call != null) {
+                call.answer(android.telecom.VideoProfile.STATE_AUDIO_ONLY)
+                Log.d("PhoneCallService", "activeTelecomCall.answer() successfully executed.")
+            } else {
+                val tm = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    if (context.checkSelfPermission(android.Manifest.permission.ANSWER_PHONE_CALLS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        tm.acceptRingingCall()
+                        Log.d("PhoneCallService", "tm.acceptRingingCall() executed via fallback.")
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("PhoneCallService", "Failed to answer active call: ${e.message}")
+        }
+    }
+
+    @JvmStatic
     fun hangUpActiveCall(context: Context) {
         try {
             activeTelecomCall?.disconnect()
@@ -827,12 +883,8 @@ object PhoneCallService {
         activeTelecomCall?.let { showInCallNotification(context, it) }
     }
 
-    // Minimal, notification-based call controls — deliberately not a
-    // full custom in-call Activity for this first pass (per Nizam's
-    // "own phone la itha pananmudilana" — smaller surface area to get
-    // wrong on the phone the business actually runs on). Gives the
-    // admin a way to hang up or flip the speaker for any call, whether
-    // Chitti auto-answered it or the admin answered/placed it manually.
+    // Minimal, notification-based call controls with Answer/Decline buttons for
+    // ringing calls and Speaker/Hangup for active calls.
     private fun showInCallNotification(context: Context, call: Call) {
         try {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -844,12 +896,17 @@ object PhoneCallService {
                         "Chitti Call Controls",
                         NotificationManager.IMPORTANCE_HIGH,
                     ).apply {
-                        description = "Hang up / speaker controls while Chitti is handling a call."
+                        description = "Hang up / speaker / answer controls while handling a call."
                         setShowBadge(false)
+                        enableVibration(true)
+                        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                     }
                     nm.createNotificationChannel(channel)
                 }
             }
+
+            val isRinging = (call.state == Call.STATE_RINGING)
+            val number = call.details?.handle?.schemeSpecificPart ?: "Unknown"
 
             val hangupIntent = PendingIntent.getBroadcast(
                 context, 0,
@@ -861,20 +918,21 @@ object PhoneCallService {
                 Intent(context, ChittiCallNotificationActionReceiver::class.java).setAction(ChittiCallNotificationActionReceiver.ACTION_TOGGLE_SPEAKER),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
+            val answerIntent = PendingIntent.getBroadcast(
+                context, 3,
+                Intent(context, ChittiCallNotificationActionReceiver::class.java).setAction(ChittiCallNotificationActionReceiver.ACTION_ANSWER),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
 
-            val number = call.details?.handle?.schemeSpecificPart ?: "Unknown"
-            val speakerLabel = if (speakerOnViaTelecom) "Speaker: ON (tap for Earpiece)" else "Speaker: OFF (tap for Speaker)"
-
-            // NEW (Sep 1 2026 — Nizam: "notification... atha thottu ulla
-            // pona curren calling screene ila"). Tapping the
-            // notification now opens the real in-call screen, carrying
-            // the extra MainActivity forwards to Flutter so it routes
-            // straight there instead of the app's home screen.
             val openIntent = context.packageManager
                 .getLaunchIntentForPackage(context.packageName)
                 ?.apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    putExtra("open_in_call_screen", true)
+                    putExtra(if (isRinging) "open_incoming_call" else "open_in_call_screen", true)
+                    if (isRinging) {
+                        putExtra("assist_wake", true)
+                        putExtra("incoming_number", number)
+                    }
                 }
             val contentIntent = if (openIntent != null) {
                 PendingIntent.getActivity(
@@ -885,18 +943,40 @@ object PhoneCallService {
                 null
             }
 
-            val notification = NotificationCompat.Builder(context, IN_CALL_NOTIFICATION_CHANNEL_ID)
+            val fullScreenPending = if (openIntent != null && isRinging) {
+                PendingIntent.getActivity(
+                    context, 4, openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            } else {
+                null
+            }
+
+            val speakerLabel = if (speakerOnViaTelecom) "Speaker: ON (tap for Earpiece)" else "Speaker: OFF (tap for Speaker)"
+            val title = if (isRinging) "Incoming call" else "Chitti call in progress"
+
+            val builder = NotificationCompat.Builder(context, IN_CALL_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.sym_call_incoming)
-                .setContentTitle("Chitti call in progress")
+                .setContentTitle(title)
                 .setContentText(number)
                 .setOngoing(true)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .apply { if (contentIntent != null) setContentIntent(contentIntent) }
-                .addAction(0, speakerLabel, speakerIntent)
-                .addAction(0, "Hang Up", hangupIntent)
-                .build()
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .apply {
+                    if (contentIntent != null) setContentIntent(contentIntent)
+                    if (fullScreenPending != null) setFullScreenIntent(fullScreenPending, true)
+                }
 
-            nm.notify(IN_CALL_NOTIFICATION_ID, notification)
+            if (isRinging) {
+                builder.addAction(android.R.drawable.ic_menu_call, "Answer", answerIntent)
+                builder.addAction(0, "Decline", hangupIntent)
+            } else {
+                builder.addAction(0, speakerLabel, speakerIntent)
+                builder.addAction(0, "Hang Up", hangupIntent)
+            }
+
+            nm.notify(IN_CALL_NOTIFICATION_ID, builder.build())
         } catch (e: Exception) {
             Log.e("PhoneCallService", "Failed to show in-call notification: ${e.message}")
         }

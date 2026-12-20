@@ -49,6 +49,7 @@ import 'package:flutter/foundation.dart';
 import '../../config/app_variant.dart';
 import '../chitti_memory_service.dart';
 import '../voice_booking_intent_service.dart';
+import 'chitti_contact_resolver.dart';
 import 'chitti_section_registry.dart';
 import 'chitti_tool_registry.dart';
 
@@ -141,6 +142,22 @@ class ChittiLocalIntentEngine {
   // VERBS and the tool-level phrasings. Keeping the split that way
   // means adding a section does not mean editing this file too.
   static const List<_IntentRule> _rules = <_IntentRule>[
+    _IntentRule(
+      action: 'navigate_back',
+      variants: {'admin', 'customer', 'hero', 'seller'},
+      phrases: [
+        'go back',
+        'back va',
+        'back pannu',
+        'previous screen',
+        'close this',
+        'mudi',
+        'பேக்',
+        'பின்னாடி போ',
+        'பின்னாடி',
+        'திரும்பு',
+      ],
+    ),
     // ── how people ACTUALLY ask (Aug 28 2026) ─────────────────────
     //
     // Every rule below this point was command syntax: a verb and an
@@ -183,6 +200,11 @@ class ChittiLocalIntentEngine {
         'open dialer',
         'dialer open pannu',
         'call friend',
+        'call my number',
+        'call my own number',
+        'call myself',
+        'en number ku call',
+        'en numberukku call',
         'call pannu',
         'call pannanum',
         'make a call',
@@ -1122,6 +1144,10 @@ class ChittiLocalIntentEngine {
         (_questionMarkers.hasMatch(rawLower) ||
             _questionMarkers.hasMatch(text));
 
+    // Natural call requests need one extra slot that a static phrase table
+    // cannot provide. Run AFTER specific rules below so phrases like
+    // "app update pannu", "order cancel pannu", "summarize last call", or
+    // "broken phone" are never hijacked as a dialer action.
     ChittiLocalIntent? best;
 
     // 1. Verb/tool rules.
@@ -1214,6 +1240,25 @@ class ChittiLocalIntentEngine {
     if (best == null && !isQuestion) {
       final onScreen = _fromCurrentScreen(text, v);
       if (onScreen != null) return onScreen;
+    }
+
+    // Specific rules ran first, so now enrich or fall back to a natural
+    // recipient call intent when the user actually asked to place a call.
+    if (!isQuestion &&
+        _looksLikeCall(utterance) &&
+        (best == null || best.args['action'] == 'open_external_app')) {
+      final contactName = ChittiContactResolver.extractTarget(utterance);
+      if (contactName.isNotEmpty) {
+        return ChittiLocalIntent(
+          args: <String, dynamic>{
+            'action': 'open_external_app',
+            'target': 'call',
+            'contactName': contactName,
+          },
+          confidence: 0.96,
+          matched: contactName,
+        );
+      }
     }
 
     if (best == null) return null;
@@ -1317,6 +1362,24 @@ class ChittiLocalIntentEngine {
     '(காட்டு|திற|போ)',
     caseSensitive: false,
   );
+
+  static bool _looksLikeCall(String input) {
+    final lower = input.toLowerCase();
+    // Never hijack informational/summary requests about calls.
+    if (RegExp(
+      r'\b(last call|missed call|call log|call history|summariz|summary)\b',
+      caseSensitive: false,
+    ).hasMatch(lower)) {
+      return false;
+    }
+    return RegExp(
+          r'\b(call|dial|dialer)\b',
+          caseSensitive: false,
+        ).hasMatch(lower) ||
+        lower.contains('கால்') ||
+        lower.contains('டயல்') ||
+        lower.contains('அழை');
+  }
 
   /// How strongly [phrase] explains [text].
   ///

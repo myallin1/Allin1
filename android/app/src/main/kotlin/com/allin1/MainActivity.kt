@@ -1,4 +1,4 @@
-package com.njtech.allin1
+package com.allin1
 
 import android.content.ComponentName
 import android.content.Intent
@@ -9,9 +9,9 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    private val minimizeChannel = "com.njtech.allin1/minimize"
-    private val accessibilityChannel = "com.njtech.allin1/accessibility"
-    private val webViewPowerChannel = "com.njtech.allin1/webview_power"
+    private val minimizeChannel = "com.allin1/minimize"
+    private val accessibilityChannel = "com.allin1/accessibility"
+    private val webViewPowerChannel = "com.allin1/webview_power"
 
     // NEW (Sep 5 2026 — Nizam: "app unwanted heating and mobile battery
     // consumption ah maximum ah disturb pannatha architecture").
@@ -119,8 +119,16 @@ class MainActivity : FlutterActivity() {
     // assistant-trigger path (ChittiVoiceInteractionSession, admin-only)
     // gets this behavior; a normal app launch/resume is untouched.
     private fun maybeWakeOverLockScreen(intent: Intent?) {
-        if (intent?.getBooleanExtra("assist_wake", false) != true) return
-        intent.removeExtra("assist_wake")
+        val isAssistWake = intent?.getBooleanExtra("assist_wake", false) == true
+        val isIncomingCall = intent?.getBooleanExtra("open_incoming_call", false) == true
+        if (!isAssistWake && !isIncomingCall) return
+        // Safe-call: the nullable-receiver check above cannot smart-cast
+        // `intent` here, so a bare `intent.removeExtra(...)` is a Kotlin
+        // compile error (found Oct 10 2026 — it was blocking every Android
+        // build). `intent?.` keeps it a no-op when null, which cannot
+        // happen past the guard anyway.
+        intent?.removeExtra("assist_wake")
+        intent?.removeExtra("open_incoming_call")
 
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
@@ -196,7 +204,8 @@ class MainActivity : FlutterActivity() {
                         android.Manifest.permission.READ_PHONE_STATE,
                         android.Manifest.permission.ANSWER_PHONE_CALLS,
                         android.Manifest.permission.RECORD_AUDIO,
-                        android.Manifest.permission.READ_CALL_LOG
+                        android.Manifest.permission.READ_CALL_LOG,
+                        android.Manifest.permission.READ_CONTACTS,
                     )
                     val permissions = if (android.os.Build.VERSION.SDK_INT >= 33) {
                         basePermissions + android.Manifest.permission.POST_NOTIFICATIONS
@@ -216,11 +225,15 @@ class MainActivity : FlutterActivity() {
                     val answerCalls = androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.ANSWER_PHONE_CALLS) == android.content.pm.PackageManager.PERMISSION_GRANTED
                     val recordAudio = androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
                     val readCallLog = androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_CALL_LOG) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    val readContacts = androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    val notifications = android.os.Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
                     result.success(mapOf(
                         "readPhone" to readPhone,
                         "answerCalls" to answerCalls,
                         "recordAudio" to recordAudio,
-                        "readCallLog" to readCallLog
+                        "readCallLog" to readCallLog,
+                        "readContacts" to readContacts,
+                        "notifications" to notifications,
                     ))
                 }
                 "isPermissionGranted" -> {
@@ -250,7 +263,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "getActiveCallState" -> {
                     try {
-                        val serviceClass = Class.forName("com.njtech.allin1.PhoneCallService")
+                        val serviceClass = Class.forName("com.allin1.PhoneCallService")
                         val stateField = serviceClass.getField("activeCallState")
                         val numberField = serviceClass.getField("activeCallerNumber")
                         val state = stateField.get(null) as? String
@@ -273,7 +286,7 @@ class MainActivity : FlutterActivity() {
                 // comes back into chitti_screening_debug_logs.
                 "enableSpeakerphone" -> {
                     try {
-                        val serviceClass = Class.forName("com.njtech.allin1.PhoneCallService")
+                        val serviceClass = Class.forName("com.allin1.PhoneCallService")
                         val method = serviceClass.getMethod("enableSpeakerphone", android.content.Context::class.java)
                         val instance = try { serviceClass.getField("INSTANCE").get(null) } catch (e: Exception) { null }
                         method.invoke(instance, this)
@@ -291,7 +304,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "resetAudioMode" -> {
                     try {
-                        val serviceClass = Class.forName("com.njtech.allin1.PhoneCallService")
+                        val serviceClass = Class.forName("com.allin1.PhoneCallService")
                         val method = serviceClass.getMethod("resetAudioMode", android.content.Context::class.java)
                         val instance = try { serviceClass.getField("INSTANCE").get(null) } catch (e: Exception) { null }
                         method.invoke(instance, this)
@@ -311,6 +324,24 @@ class MainActivity : FlutterActivity() {
                     }
                     startActivity(intent)
                     result.success(true)
+                }
+                "setChittiStatus" -> {
+                    val status = call.argument<String>("status")
+                    val service = getAccessibilityServiceInstance()
+                    if (service != null) {
+                        try {
+                            val method = service.javaClass.getMethod(
+                                "setChittiStatus",
+                                String::class.java,
+                            )
+                            method.invoke(service, status)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("REFLECTION_ERROR", e.message, null)
+                        }
+                    } else {
+                        result.success(false)
+                    }
                 }
                 "clickElement" -> {
                     val text = call.argument<String>("text") ?: ""
@@ -394,16 +425,70 @@ class MainActivity : FlutterActivity() {
                         result.error("SERVICE_UNAVAILABLE", "Accessibility Service is not running", null)
                     }
                 }
+                "activePackageName" -> {
+                    val service = getAccessibilityServiceInstance()
+                    if (service != null) {
+                        try {
+                            val method = service.javaClass.getMethod("activePackageName")
+                            result.success(method.invoke(service) as String)
+                        } catch (e: Exception) {
+                            result.error("REFLECTION_ERROR", e.message, null)
+                        }
+                    } else {
+                        result.error("SERVICE_UNAVAILABLE", "Accessibility Service is not running", null)
+                    }
+                }
+                "isWhatsAppActive" -> {
+                    val service = getAccessibilityServiceInstance()
+                    if (service != null) {
+                        try {
+                            val method = service.javaClass.getMethod("isWhatsAppActive")
+                            result.success(method.invoke(service) as Boolean)
+                        } catch (e: Exception) {
+                            result.error("REFLECTION_ERROR", e.message, null)
+                        }
+                    } else {
+                        result.error("SERVICE_UNAVAILABLE", "Accessibility Service is not running", null)
+                    }
+                }
                 "launchApp" -> {
                     val appLabel = call.argument<String>("label") ?: ""
                     val pm = packageManager
-                    val apps = pm.getInstalledApplications(0)
-                    var targetPackage: String? = null
-                    for (app in apps) {
-                        val name = pm.getApplicationLabel(app).toString()
-                        if (name.equals(appLabel, ignoreCase = true)) {
-                            targetPackage = app.packageName
-                            break
+                    val normalizedLabel = appLabel.trim().lowercase()
+                    // Prefer stable package IDs for the apps used by the
+                    // accessibility ScreenLoop. Display labels can be
+                    // localized or duplicated by OEM/Business variants, so
+                    // label-only lookup was not reliable for WhatsApp.
+                    val explicitPackages = when (normalizedLabel) {
+                        "whatsapp" -> listOf("com.whatsapp.w4b", "com.whatsapp")
+                        "chrome" -> listOf("com.android.chrome")
+                        "calculator" -> listOf(
+                            "com.vivo.calculator",
+                            "com.android.calculator2",
+                        )
+                        "settings" -> listOf("com.android.settings")
+                        "youtube" -> listOf("com.google.android.youtube")
+                        "camera" -> listOf(
+                            "com.android.camera2",
+                            "com.vivo.camera",
+                        )
+                        "gallery" -> listOf(
+                            "com.google.android.apps.photos",
+                            "com.android.gallery3d",
+                        )
+                        else -> emptyList()
+                    }
+                    var targetPackage: String? = explicitPackages.firstOrNull {
+                        pm.getLaunchIntentForPackage(it) != null
+                    }
+                    if (targetPackage == null) {
+                        val apps = pm.getInstalledApplications(0)
+                        for (app in apps) {
+                            val name = pm.getApplicationLabel(app).toString()
+                            if (name.equals(appLabel, ignoreCase = true)) {
+                                targetPackage = app.packageName
+                                break
+                            }
                         }
                     }
                     if (targetPackage != null) {
@@ -525,7 +610,7 @@ class MainActivity : FlutterActivity() {
                     // as a separate lookup path.
                     val voiceName = call.argument<String>("voiceName")
                     try {
-                        val clazz = Class.forName("com.njtech.allin1.ChittiCallVoice")
+                        val clazz = Class.forName("com.allin1.ChittiCallVoice")
                         val method = clazz.getMethod(
                             "speak",
                             android.content.Context::class.java,
@@ -547,7 +632,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "stopCallVoice" -> {
                     try {
-                        val clazz = Class.forName("com.njtech.allin1.ChittiCallVoice")
+                        val clazz = Class.forName("com.allin1.ChittiCallVoice")
                         val method = clazz.getMethod("stop")
                         method.invoke(null)
                     } catch (_: Exception) {}
@@ -562,7 +647,7 @@ class MainActivity : FlutterActivity() {
                 "playCallBeep" -> {
                     Thread {
                         try {
-                            val clazz = Class.forName("com.njtech.allin1.ChittiCallVoice")
+                            val clazz = Class.forName("com.allin1.ChittiCallVoice")
                             val method = clazz.getMethod("playBeep", Int::class.java)
                             method.invoke(null, 400)
                         } catch (_: Exception) {}
@@ -595,7 +680,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "hangUpCall" -> {
                     try {
-                        val serviceClass = Class.forName("com.njtech.allin1.PhoneCallService")
+                        val serviceClass = Class.forName("com.allin1.PhoneCallService")
                         val method = serviceClass.getMethod("hangUpActiveCall", android.content.Context::class.java)
                         val instance = try { serviceClass.getField("INSTANCE").get(null) } catch (e: Exception) { null }
                         method.invoke(instance, this)
@@ -610,7 +695,7 @@ class MainActivity : FlutterActivity() {
                 // above which act on an already-connected call.
                 "answerIncomingCall" -> {
                     try {
-                        val serviceClass = Class.forName("com.njtech.allin1.PhoneCallService")
+                        val serviceClass = Class.forName("com.allin1.PhoneCallService")
                         val method = serviceClass.getMethod("manualAnswerCall", android.content.Context::class.java)
                         val instance = try { serviceClass.getField("INSTANCE").get(null) } catch (e: Exception) { null }
                         method.invoke(instance, this)
@@ -621,7 +706,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "declineIncomingCall" -> {
                     try {
-                        val serviceClass = Class.forName("com.njtech.allin1.PhoneCallService")
+                        val serviceClass = Class.forName("com.allin1.PhoneCallService")
                         val method = serviceClass.getMethod("declineRingingCall")
                         val instance = try { serviceClass.getField("INSTANCE").get(null) } catch (e: Exception) { null }
                         method.invoke(instance)
@@ -632,7 +717,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "toggleSpeaker" -> {
                     try {
-                        val serviceClass = Class.forName("com.njtech.allin1.PhoneCallService")
+                        val serviceClass = Class.forName("com.allin1.PhoneCallService")
                         val method = serviceClass.getMethod("toggleSpeakerOnActiveCall", android.content.Context::class.java)
                         val instance = try { serviceClass.getField("INSTANCE").get(null) } catch (e: Exception) { null }
                         method.invoke(instance, this)
@@ -646,7 +731,7 @@ class MainActivity : FlutterActivity() {
                 // reports the live Telecom call the dialer UI needs.
                 "getActiveCallInfo" -> {
                     try {
-                        val serviceClass = Class.forName("com.njtech.allin1.PhoneCallService")
+                        val serviceClass = Class.forName("com.allin1.PhoneCallService")
                         val method = serviceClass.getMethod("activeCallInfo")
                         val instance = try { serviceClass.getField("INSTANCE").get(null) } catch (e: Exception) { null }
                         @Suppress("UNCHECKED_CAST")
@@ -654,6 +739,31 @@ class MainActivity : FlutterActivity() {
                         result.success(info)
                     } catch (e: Exception) {
                         result.success(null)
+                    }
+                }
+                "pinDialerShortcut" -> {
+                    try {
+                        if (!androidx.core.content.pm.ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
+                            result.success("Launcher does not support pinning shortcuts. Long-press the Admin icon instead.")
+                        } else {
+                            val shortcutIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setClassName(packageName, "com.allin1.AdminDialerShortcutActivity")
+                            }
+                            val icon = androidx.core.graphics.drawable.IconCompat.createWithResource(
+                                this,
+                                applicationInfo.icon,
+                            )
+                            val shortcut = androidx.core.content.pm.ShortcutInfoCompat.Builder(this, "admin_dialer_pin")
+                                .setShortLabel("Allin1 Dialer")
+                                .setLongLabel("Open Allin1 Phone Dialer")
+                                .setIcon(icon)
+                                .setIntent(shortcutIntent)
+                                .build()
+                            val ok = androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(this, shortcut, null)
+                            result.success(if (ok) "requested" else "Could not request shortcut pin.")
+                        }
+                    } catch (e: Exception) {
+                        result.success("Could not pin shortcut: ${e.message}")
                     }
                 }
                 // NEW (Sep 1 2026 — in-call screen): start/stop call
@@ -664,7 +774,7 @@ class MainActivity : FlutterActivity() {
                 "setCallRecording" -> {
                     val enabled = call.argument<Boolean>("enabled") ?: false
                     try {
-                        val serviceClass = Class.forName("com.njtech.allin1.PhoneCallService")
+                        val serviceClass = Class.forName("com.allin1.PhoneCallService")
                         val method = serviceClass.getMethod(
                             "setRecordingActive",
                             android.content.Context::class.java,
@@ -684,6 +794,68 @@ class MainActivity : FlutterActivity() {
                         result.success(rawJson)
                     } catch (e: Exception) {
                         result.error("SMS_READ_FAILED", e.message, null)
+                    }
+                }
+                // NEW (Nov 11 2026 — Chitti WhatsApp Image Broadcast):
+                // Shares an image file + caption to a specific WhatsApp
+                // contact via Intent.ACTION_SEND using FileProvider.
+                // Delegates to ChittiAccessibilityService.shareImageToWhatsApp().
+                "shareWhatsAppImage" -> {
+                    val phone = call.argument<String>("phone") ?: ""
+                    val caption = call.argument<String>("caption") ?: ""
+                    val imagePath = call.argument<String>("imagePath") ?: ""
+                    val svc = getAccessibilityServiceInstance()
+                    if (svc != null) {
+                        try {
+                            val method = svc.javaClass.getMethod(
+                                "shareImageToWhatsApp",
+                                String::class.java,
+                                String::class.java,
+                                String::class.java
+                            )
+                            result.success(method.invoke(svc, phone, caption, imagePath) as Boolean)
+                        } catch (e: Exception) {
+                            result.error("REFLECTION_ERROR", e.message, null)
+                        }
+                    } else {
+                        // Accessibility Service not running — fall back to a
+                        // plain Intent share so the admin can still tap Send manually.
+                        try {
+                            val imageFile = java.io.File(imagePath)
+                            if (imageFile.exists()) {
+                                val uri = androidx.core.content.FileProvider.getUriForFile(
+                                    this,
+                                    "$packageName.fileProvider",
+                                    imageFile
+                                )
+                                val targetPackage = when {
+                                    packageManager.getLaunchIntentForPackage("com.whatsapp.w4b") != null ->
+                                        "com.whatsapp.w4b"
+                                    packageManager.getLaunchIntentForPackage("com.whatsapp") != null ->
+                                        "com.whatsapp"
+                                    else -> ""
+                                }
+                                if (targetPackage.isEmpty()) {
+                                    result.error("WHATSAPP_NOT_INSTALLED", "WhatsApp or WhatsApp Business is not installed", null)
+                                    return@setMethodCallHandler
+                                }
+                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "image/*"
+                                    `package` = targetPackage
+                                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                    putExtra(android.content.Intent.EXTRA_TEXT, caption)
+                                    putExtra("jid", "${phone}@s.whatsapp.net")
+                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(intent)
+                                result.success(true)
+                            } else {
+                                result.success(false)
+                            }
+                        } catch (e: Exception) {
+                            result.error("SHARE_FAILED", e.message, null)
+                        }
                     }
                 }
                 else -> result.notImplemented()
@@ -755,7 +927,7 @@ class MainActivity : FlutterActivity() {
         // Cold-start check: If MainActivity is booting while a call was just accepted,
         // retrieve the cached state and invoke the Dart channel immediately.
         try {
-            val serviceClass = Class.forName("com.njtech.allin1.PhoneCallService")
+            val serviceClass = Class.forName("com.allin1.PhoneCallService")
             val stateField = serviceClass.getField("activeCallState")
             val numberField = serviceClass.getField("activeCallerNumber")
             val state = stateField.get(null) as? String
@@ -792,7 +964,7 @@ class MainActivity : FlutterActivity() {
 
     private fun getAccessibilityServiceInstance(): Any? {
         return try {
-            val clazz = Class.forName("com.njtech.allin1.ChittiAccessibilityService")
+            val clazz = Class.forName("com.allin1.ChittiAccessibilityService")
             val field = clazz.getField("instance")
             field.get(null)
         } catch (e: Exception) {
@@ -802,7 +974,7 @@ class MainActivity : FlutterActivity() {
 
     private fun isAccessibilityServiceEnabled(): Boolean {
         return try {
-            val serviceClass = Class.forName("com.njtech.allin1.ChittiAccessibilityService")
+            val serviceClass = Class.forName("com.allin1.ChittiAccessibilityService")
             val expectedComponentName = ComponentName(this, serviceClass)
             val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
             val colonSplitter = TextUtils.SimpleStringSplitter(':')
@@ -818,6 +990,13 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             false
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        try {
+            android.webkit.CookieManager.getInstance().flush()
+        } catch (_: Exception) {}
     }
 
     override fun onDestroy() {

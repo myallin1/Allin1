@@ -88,8 +88,8 @@ class AppErrorLogEntry {
         stackTrace: map['stackTrace'] as String? ?? '',
         appVersion: map['appVersion'] as String? ?? '',
         repeatCount: (map['repeatCount'] as num?)?.toInt() ?? 1,
-        lastSeenAt: map['lastSeenAt'] as String? ??
-            (map['timestamp'] as String? ?? ''),
+        lastSeenAt:
+            map['lastSeenAt'] as String? ?? (map['timestamp'] as String? ?? ''),
         authUid: map['authUid'] as String?,
         authEmail: map['authEmail'] as String?,
         hasAdminClaim: map['hasAdminClaim'] as bool?,
@@ -111,18 +111,20 @@ class AppErrorLogService {
   static final Map<String, DateTime> _lastRemoteSyncedAt = {};
   static const Duration remoteSyncThrottle = Duration(minutes: 15);
 
-  // Tester allowlist gate: only errors from an opted-in tester's email are
-  // synced to the shared `app_error_reports` collection, so the admin cloud
-  // monitor stays limited to test devices instead of filling up with every
-  // production customer's crashes. Cached for `_testerAllowlistTtl` so this
-  // never turns into a read on every logged error — same throttle pattern as
-  // `remoteSyncThrottle` above.
+  // Remote sync is rate-limited by `remoteSyncThrottle` (15 min) per signature
+  // across all 4 app variants. Tester emails allowlist (`app_config/testers`)
+  // provides manual tester tagging / admin filtering without blocking live crash sync.
+  // Cached for `_testerAllowlistTtl` to avoid unnecessary Firestore reads.
   static Set<String>? _testerEmailsCache;
   static DateTime? _testerEmailsFetchedAt;
   static const Duration _testerAllowlistTtl = Duration(minutes: 15);
   static const String testerConfigDocPath = 'app_config/testers';
 
   static String? _cachedVersion;
+
+  /// Set only when the last cloud fetch failed. An empty result must not be
+  /// presented as “no errors” when Firebase is unreachable or unauthorized.
+  static String? lastRemoteError;
 
   /// Fetches (and caches) the tester email allowlist from
   /// `app_config/testers` (field `emails`, lower-cased on read/write).
@@ -134,9 +136,8 @@ class AppErrorLogService {
       return _testerEmailsCache!;
     }
     try {
-      final doc = await FirebaseFirestore.instance
-          .doc(testerConfigDocPath)
-          .get();
+      final doc =
+          await FirebaseFirestore.instance.doc(testerConfigDocPath).get();
       final raw = (doc.data()?['emails'] as List<dynamic>?) ?? const [];
       final emails = raw
           .map((e) => e.toString().trim().toLowerCase())
@@ -330,17 +331,22 @@ class AppErrorLogService {
       unawaited(
         Future<void>(() async {
           try {
-            final email = entry.authEmail?.trim().toLowerCase();
-            if (email == null || email.isEmpty) return;
-            final allowlist = await _getTesterEmails();
-            if (!allowlist.contains(email)) return;
+            // Requires an active session (guest or registered user)
+            final user = FirebaseAuth.instance.currentUser;
+            if (user == null) return;
 
             final col =
                 FirebaseFirestore.instance.collection('app_error_reports');
-            await col.doc(entry.id).set({
-              ...entry.toMap(),
-              'updatedAt': FieldValue.serverTimestamp(),
-            }, SetOptions(merge: true),);
+            await col.doc(entry.id).set(
+              {
+                ...entry.toMap(),
+                'authUid': entry.authUid ?? user.uid,
+                if (entry.authEmail != null || user.email != null)
+                  'authEmail': entry.authEmail ?? user.email,
+                'updatedAt': FieldValue.serverTimestamp(),
+              },
+              SetOptions(merge: true),
+            );
           } catch (e) {
             debugPrint('[AppErrorLogService] Firestore sync skipped: $e');
           }
@@ -367,9 +373,8 @@ class AppErrorLogService {
       final now = DateTime.now();
       final dateStr =
           "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
-      final currentScreen = screen ??
-          ChittiMemoryService.instance.currentScreen ??
-          'Unknown';
+      final currentScreen =
+          screen ?? ChittiMemoryService.instance.currentScreen ?? 'Unknown';
       final cleanMessage = message.trim();
       final cleanStack = _truncate(stack?.trim(), maxStackTraceChars);
       final version = await _getAppVersion();
@@ -567,14 +572,15 @@ class AppErrorLogService {
   }
 
   /// Generates a daily summary map for UI or Chitti spoken reports.
-  static Future<({
-    int total,
-    int criticalCount,
-    int errorCount,
-    int warningCount,
-    Map<String, int> screenCounts,
-    List<AppErrorLogEntry> topErrors,
-  })> getDailySummary(String dateStr) async {
+  static Future<
+      ({
+        int total,
+        int criticalCount,
+        int errorCount,
+        int warningCount,
+        Map<String, int> screenCounts,
+        List<AppErrorLogEntry> topErrors,
+      })> getDailySummary(String dateStr) async {
     final logs = await getLogsForDate(dateStr);
     int critical = 0;
     int error = 0;
@@ -612,15 +618,29 @@ class AppErrorLogService {
     bool? resolved,
     int limit = 100,
   }) async {
+    lastRemoteError = null;
     try {
-      final snapshot = await FirebaseFirestore.instance
+      final query = FirebaseFirestore.instance
           .collection('app_error_reports')
-          .limit(limit)
-          .get();
+          .orderBy('timestamp', descending: true)
+          .limit(limit < 500 ? 500 : limit);
+      QuerySnapshot<Map<String, dynamic>> snapshot;
+      try {
+        snapshot = await query.get();
+      } on FirebaseException catch (e) {
+        // Older reports may not contain timestamp. Keep the monitor usable;
+        // the local sort below still gives a deterministic result.
+        if (e.code != 'failed-precondition' && e.code != 'invalid-argument') {
+          rethrow;
+        }
+        snapshot = await FirebaseFirestore.instance
+            .collection('app_error_reports')
+            .limit(limit < 500 ? 500 : limit)
+            .get();
+      }
 
-      var list = snapshot.docs
-          .map((d) => AppErrorLogEntry.fromMap(d.data()))
-          .toList();
+      var list =
+          snapshot.docs.map((d) => AppErrorLogEntry.fromMap(d.data())).toList();
 
       if (appVariant != null && appVariant.isNotEmpty && appVariant != 'all') {
         list = list
@@ -641,13 +661,32 @@ class AppErrorLogService {
       list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
       return list;
     } catch (e) {
+      lastRemoteError = e.toString();
       debugPrint('[AppErrorLogService] fetchRemoteErrors error: $e');
       return <AppErrorLogEntry>[];
     }
   }
 
+  static Future<bool> markLocalResolved(
+    String errorId, {
+    required bool resolved,
+  }) async {
+    try {
+      final box = await _openBox();
+      final raw = box.get(errorId);
+      if (raw is! Map) return false;
+      final map = Map<dynamic, dynamic>.from(raw);
+      map['resolved'] = resolved;
+      await box.put(errorId, map);
+      return true;
+    } catch (e) {
+      debugPrint('[AppErrorLogService] markLocalResolved error: $e');
+      return false;
+    }
+  }
+
   /// Marks an error report as resolved or active in Firestore.
-  static Future<void> markRemoteResolved(
+  static Future<bool> markRemoteResolved(
     String errorId, {
     required bool resolved,
   }) async {
@@ -659,20 +698,26 @@ class AppErrorLogService {
         'resolved': resolved,
         'resolvedAt': FieldValue.serverTimestamp(),
       });
+      return true;
     } catch (e) {
+      lastRemoteError = e.toString();
       debugPrint('[AppErrorLogService] markRemoteResolved error: $e');
+      return false;
     }
   }
 
   /// Deletes an error report doc from Firestore.
-  static Future<void> deleteRemoteError(String errorId) async {
+  static Future<bool> deleteRemoteError(String errorId) async {
     try {
       await FirebaseFirestore.instance
           .collection('app_error_reports')
           .doc(errorId)
           .delete();
+      return true;
     } catch (e) {
+      lastRemoteError = e.toString();
       debugPrint('[AppErrorLogService] deleteRemoteError error: $e');
+      return false;
     }
   }
 

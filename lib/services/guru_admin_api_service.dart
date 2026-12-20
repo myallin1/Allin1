@@ -37,13 +37,17 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_knowledge_briefing.dart';
+import 'chitti/chitti_knowledge_graph_service.dart';
 import 'chitti/chitti_local_answer_service.dart';
 import 'chitti/chitti_model_provider.dart';
+import 'chitti/chitti_persistent_memory_service.dart';
+import 'chitti_neural_memory_service.dart';
 import 'guru_api_service.dart';
 
 class GuruAdminApiService {
@@ -141,6 +145,14 @@ class GuruAdminApiService {
       'natural spoken Erode Tamil rather than formal bookish Tamil. '
       'Keep numbers, money, IDs, screen names and status words exactly '
       'as the app shows them, in English, even mid-Tamil sentence.\n'
+      'ACTION vs CONVERSATION: Only call a tool or trigger a device '
+      'action when the user clearly asks for it. For normal chat, '
+      'questions, or brainstorming, just reply naturally — do NOT '
+      'trigger a tool unprompted. If a command is ambiguous, has '
+      'multiple matches, or looks like a speech-to-text mishearing '
+      '(e.g. an unfamiliar word where a contact name was expected), '
+      'STOP and ask ONE short clarifying question before acting. '
+      'Never ramble or guess blindly.\n'
       'Straight and unsentimental. No motivation, no cheerleading, no '
       'praise for asking.';
 
@@ -221,11 +233,30 @@ class GuruAdminApiService {
     final isAnthropic = model.id == 'anthropic';
     final headers = chittiRequestHeaders(model: model, apiKey: backend.key);
     final textModel = await _chosenModelFor(model);
+    var prompt = systemPrompt;
+    try {
+      final memory = await ChittiNeuralMemoryService.instance
+          .buildMemoryPromptContext(
+            query: input,
+            tenantId: _adminMemoryTenantId(),
+          );
+      if (memory.trim().isNotEmpty) prompt = '$prompt\n\n$memory';
+      final graph = await ChittiKnowledgeGraphService.instance
+          .promptContext(input);
+      if (graph.trim().isNotEmpty) prompt = '$prompt\n\n$graph';
+      final savedMemory = await ChittiPersistentMemoryService.instance
+          .promptContext(input);
+      if (savedMemory.trim().isNotEmpty) {
+        prompt = '$prompt\n\n$savedMemory';
+      }
+    } catch (_) {
+      // Memory is supplementary; admin chat must continue if Hive is unavailable.
+    }
 
     final Map<String, dynamic> requestPayload = isAnthropic
         ? <String, dynamic>{
             'model': textModel,
-            'system': systemPrompt,
+            'system': prompt,
             'messages': _anthropicMessages(history, input),
             // NEW (Sep 18 2026 — Nizam: replies were getting cut off
             // mid-explanation): 500 -> 1000. Was tight enough that
@@ -236,7 +267,7 @@ class GuruAdminApiService {
         : <String, dynamic>{
             'model': textModel,
             'messages': <Map<String, dynamic>>[
-              {'role': 'system', 'content': systemPrompt},
+              {'role': 'system', 'content': prompt},
               ..._openAiHistory(history),
               {'role': 'user', 'content': input},
             ],
@@ -289,6 +320,14 @@ class GuruAdminApiService {
     } catch (error) {
       debugPrint('Admin AI error: $error');
       return 'Admin AI is temporarily unavailable. I will be back shortly.';
+    }
+  }
+
+  String _adminMemoryTenantId() {
+    try {
+      return FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
+    } catch (_) {
+      return 'anonymous';
     }
   }
 

@@ -1,4 +1,4 @@
-package com.njtech.allin1
+package com.allin1
 
 import android.os.Bundle
 import android.service.voice.VoiceInteractionSession

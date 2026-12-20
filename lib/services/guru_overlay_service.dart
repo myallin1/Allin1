@@ -40,6 +40,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -62,21 +63,27 @@ import '../widgets/chitti_typewriter_text.dart';
 import 'ai_activation_service.dart';
 import 'app_error_log_service.dart';
 import 'chitti/chitti_action_executor.dart';
+import 'chitti/chitti_accessibility_bridge.dart';
 import 'chitti/chitti_buddy.dart';
 import 'chitti/chitti_chat_intents.dart';
 import 'chitti/chitti_conversation_controller.dart';
 import 'chitti/chitti_dev_task_service.dart' show ChittiDevEngineTag;
 import 'chitti/chitti_local_answer_service.dart';
 import 'chitti/chitti_local_intent_engine.dart';
+import 'chitti/chitti_orchestrator_service.dart';
 import 'chitti/chitti_screen_advisor.dart';
+import 'chitti/chitti_screen_loop.dart';
 import 'chitti/chitti_screen_tracker.dart';
 import 'chitti/chitti_screen_vision_helper.dart';
+import 'chitti/chitti_speech_text_service.dart';
 import 'chitti/chitti_task_chain.dart';
 import 'chitti/chitti_tool_registry.dart';
 import 'chitti/chitti_video_service.dart';
 import 'chitti/chitti_voice_service.dart';
+import 'chitti_audio_cache_service.dart';
 import 'chitti_chat_history_service.dart';
 import 'chitti_overlay_service.dart';
+import 'chitti_work_history_service.dart';
 import 'guru_api_service.dart';
 import 'guru_suggestion_parser.dart';
 import 'localization_service.dart';
@@ -91,7 +98,6 @@ import 'voice_booking_intent_service.dart';
 import 'web_version_checker.dart';
 
 class GuruChatTurn {
-
   const GuruChatTurn({
     required this.role,
     required this.text,
@@ -112,6 +118,30 @@ class GuruChatTurn {
 class GuruOverlayService extends ChangeNotifier {
   GuruOverlayService._();
   static final GuruOverlayService instance = GuruOverlayService._();
+  static const String kActionOnlyModeKey = 'chitti_action_only_mode';
+
+  bool _actionOnlyMode = false;
+  bool _actionOnlyModeLoaded = false;
+
+  /// When enabled, Chitti uses the chat surface as a command console:
+  /// successful actions stay silent, while ambiguity/approval questions are
+  /// still shown so the agent never guesses through a consequential step.
+  bool get actionOnlyMode => _actionOnlyMode;
+
+  Future<void> _loadActionOnlyMode() async {
+    if (_actionOnlyModeLoaded) return;
+    final prefs = await SharedPreferences.getInstance();
+    _actionOnlyMode = prefs.getBool(kActionOnlyModeKey) ?? false;
+    _actionOnlyModeLoaded = true;
+  }
+
+  Future<void> setActionOnlyMode(bool enabled) async {
+    _actionOnlyMode = enabled;
+    _actionOnlyModeLoaded = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kActionOnlyModeKey, enabled);
+    notifyListeners();
+  }
 
   final GuruApiService _api = GuruApiService();
   // NEW (CTO mandate — Text-to-Speech): shared TTS engine for the
@@ -198,12 +228,14 @@ class GuruOverlayService extends ChangeNotifier {
     unawaited(
       ChittiChatHistoryService.saveChat(
         messages
-            .map((m) => <String, dynamic>{
-                  'role': m.role,
-                  'text': m.text,
-                  'suggestions': m.suggestions,
-                  if (m.videoId != null) 'videoId': m.videoId,
-                },)
+            .map(
+              (m) => <String, dynamic>{
+                'role': m.role,
+                'text': m.text,
+                'suggestions': m.suggestions,
+                if (m.videoId != null) 'videoId': m.videoId,
+              },
+            )
             .toList(),
       ),
     );
@@ -311,8 +343,27 @@ class GuruOverlayService extends ChangeNotifier {
 
   Future<void> _speak(String text) async {
     if (!_autoSpeak || text.trim().isEmpty) return;
+    final speechText = ChittiSpeechTextService.prepare(text);
     try {
       final locale = _languageInfo().ttsLocale;
+      if (!conversation.isActive) {
+        final onlineFetcher = ChittiAudioCacheService.instance.onlineFetcher;
+        if (onlineFetcher != null) {
+          await ChittiAudioCacheService.instance.speak(
+            speechText,
+            projectId: currentAppVariant,
+            locale: locale,
+            fetchOnline: onlineFetcher,
+          );
+          return;
+        }
+        final played = await ChittiAudioCacheService.instance.playCached(
+          speechText,
+          projectId: currentAppVariant,
+          locale: locale,
+        );
+        if (played) return;
+      }
       await ChittiVoiceService.apply(_tts, locale);
       await _tts.stop();
       // In a hands-free session the mic reopens only once playback has
@@ -321,7 +372,7 @@ class GuruOverlayService extends ChangeNotifier {
       // Chitti's own voice, which is the loop the echo guard exists to
       // prevent (see chitti_conversation_controller.dart).
       if (conversation.isActive) {
-        conversation.markSpeaking(text);
+        conversation.markSpeaking(speechText);
         // FIX (Aug 28 2026 — Nizam: "voice typing la ... hang aguran").
         //
         // awaitSpeakCompletion(true) makes speak() resolve only when
@@ -338,7 +389,7 @@ class GuruOverlayService extends ChangeNotifier {
         // reopens.
         await _tts.awaitSpeakCompletion(true);
         try {
-          await _tts.speak(text).timeout(const Duration(seconds: 20));
+          await _tts.speak(speechText).timeout(const Duration(seconds: 20));
         } on TimeoutException {
           debugPrint('[GuruOverlayService] TTS completion never fired — '
               'continuing the conversation anyway.');
@@ -356,7 +407,7 @@ class GuruOverlayService extends ChangeNotifier {
         }
         return;
       }
-      await _tts.speak(text);
+      await _tts.speak(speechText);
     } catch (e) {
       debugPrint('[GuruOverlayService] TTS failed: $e');
     }
@@ -531,7 +582,9 @@ class GuruOverlayService extends ChangeNotifier {
   /// it goes.
   Future<void> _offerToResume() async {
     if (_resumePromptAnswered || messages.isNotEmpty) return;
-    if (!await hasSavedChat()) return;
+    final hasChat = await hasSavedChat();
+    final latestWork = await ChittiWorkHistoryService.instance.latest();
+    if (!hasChat && latestWork == null) return;
     final ctx = navigatorKey.currentContext;
     if (ctx == null || _entry == null) return;
 
@@ -550,15 +603,18 @@ class GuruOverlayService extends ChangeNotifier {
           borderRadius: BorderRadius.circular(20),
         ),
         title: Text(
-          'Continue your chat?',
+          hasChat ? 'Continue where you left off?' : 'Resume your last work?',
           style: GoogleFonts.outfit(
             color: const Color(0xFF4A1236),
             fontWeight: FontWeight.w800,
           ),
         ),
         content: Text(
-          'You have an earlier chat with Chitti. Continue it, or start a '
-          'new one? Either way the old chat is kept under Past chats.',
+          hasChat
+              ? 'You have an earlier chat with Chitti. Continue it, or start '
+                  'a new one? The old chat is kept under Past chats.'
+              : 'Your last saved work is “${latestWork!.title}”. Continue it '
+                  'or start a new task? Saved work is never deleted.',
           style: GoogleFonts.outfit(
             color: const Color(0xFF8A4E72),
             fontSize: 13.5,
@@ -584,7 +640,18 @@ class GuruOverlayService extends ChangeNotifier {
     );
 
     if (resume ?? false) {
-      await restoreSavedChat();
+      if (hasChat) {
+        await restoreSavedChat();
+      } else if (latestWork != null) {
+        announceAssistantMessage(
+          'Last saved work: ${latestWork.title}. '
+          'Tell me “continue ${latestWork.title}” to proceed.',
+          suggestions: <String>[
+            'Continue ${latestWork.title}',
+            'Show work history',
+          ],
+        );
+      }
     } else if (resume == false) {
       // "Start new" ARCHIVES, never deletes — the dialog above
       // promises the old chat is kept. A dismissed dialog (null)
@@ -611,23 +678,31 @@ class GuruOverlayService extends ChangeNotifier {
           title: Text(
             'Close Chitti AI?',
             style: GoogleFonts.outfit(
-                color: const Color(0xFF4A1236), fontWeight: FontWeight.w800,),
+              color: const Color(0xFF4A1236),
+              fontWeight: FontWeight.w800,
+            ),
           ),
           content: Text(
             'Are you sure you want to close Chitti AI?',
             style: GoogleFonts.outfit(
-                color: const Color(0xFF8A4E72), fontSize: 13.5,),
+              color: const Color(0xFF8A4E72),
+              fontSize: 13.5,
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogCtx).pop(false),
-              child: const Text('Cancel',
-                  style: TextStyle(color: Color(0xFF8A4E72)),),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: Color(0xFF8A4E72)),
+              ),
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogCtx).pop(true),
-              child: const Text('Close',
-                  style: TextStyle(color: Color(0xFFFF4FA3)),),
+              child: const Text(
+                'Close',
+                style: TextStyle(color: Color(0xFFFF4FA3)),
+              ),
             ),
           ],
         ),
@@ -670,13 +745,68 @@ class GuruOverlayService extends ChangeNotifier {
     return '';
   }
 
+  Future<bool> _tryHandleOrchestratorCommand(String raw) async {
+    final lower = raw.toLowerCase().trim();
+    final orch = ChittiOrchestratorService.instance;
+    if (lower == 'status' ||
+        lower == 'agents' ||
+        lower == 'agent status' ||
+        lower.contains('என்ன நடக்குது')) {
+      await orch.init();
+      messages.add(GuruChatTurn(role: 'assistant', text: orch.statusSummary()));
+      return true;
+    }
+    final stopMatch = RegExp(r'^stop\s+agent\s+([1-4])$').firstMatch(lower);
+    if (stopMatch != null) {
+      final slot = int.parse(stopMatch.group(1)!);
+      final ok = orch.stopAgent(slot);
+      messages.add(
+        GuruChatTurn(
+          role: 'assistant',
+          text: ok
+              ? 'Agent $slot stopped.'
+              : 'Agent $slot is not currently active.',
+        ),
+      );
+      return true;
+    }
+    final approveMatch =
+        RegExp(r'^approve\s+agent\s+([1-4])$').firstMatch(lower);
+    if (approveMatch != null) {
+      final slot = int.parse(approveMatch.group(1)!);
+      final ok = await orch.approveAgent(slot);
+      messages.add(
+        GuruChatTurn(
+          role: 'assistant',
+          text: ok
+              ? 'Agent $slot approved.'
+              : 'Agent $slot is not waiting for approval.',
+        ),
+      );
+      return true;
+    }
+    return false;
+  }
+
   Future<void> sendMessage(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || _sending) return;
+    await _loadActionOnlyMode();
+
+    final orchestrator = ChittiOrchestratorService.instance;
+    orchestrator.recordConversationTurn(trimmed);
+    final sharedContext = orchestrator.sharedContextFor(trimmed);
 
     messages.add(GuruChatTurn(role: 'user', text: trimmed));
     _sending = true;
     notifyListeners();
+
+    final orchHandled = await _tryHandleOrchestratorCommand(trimmed);
+    if (orchHandled) {
+      _sending = false;
+      notifyListeners();
+      return;
+    }
 
     final apiKey = await _resolveApiKey();
 
@@ -718,27 +848,34 @@ class GuruOverlayService extends ChangeNotifier {
       final pending = _pendingAgentAction!;
       if (decision == VoiceYesNo.yes) {
         _pendingAgentAction = null;
-        unawaited(_logGuruAnalyticsEvent(
-          eventType: 'intent_resolved',
-          action: pending['action'] as String?,
-          args: pending,
-          resolved: true,
-        ),);
+        unawaited(
+          _logGuruAnalyticsEvent(
+            eventType: 'intent_resolved',
+            action: pending['action'] as String?,
+            args: pending,
+            resolved: true,
+          ),
+        );
         await _executePendingAction(pending);
         _sending = false;
         notifyListeners();
         return;
       } else if (decision == VoiceYesNo.no) {
         _pendingAgentAction = null;
-        unawaited(_logGuruAnalyticsEvent(
-          eventType: 'intent_resolved',
-          action: pending['action'] as String?,
-          args: pending,
-          resolved: false,
-        ),);
-        messages.add(const GuruChatTurn(
+        unawaited(
+          _logGuruAnalyticsEvent(
+            eventType: 'intent_resolved',
+            action: pending['action'] as String?,
+            args: pending,
+            resolved: false,
+          ),
+        );
+        messages.add(
+          const GuruChatTurn(
             role: 'assistant',
-            text: 'Okay, cancelled — let me know if you need anything else.',),);
+            text: 'Okay, cancelled — let me know if you need anything else.',
+          ),
+        );
         _sending = false;
         notifyListeners();
         return;
@@ -746,6 +883,16 @@ class GuruOverlayService extends ChangeNotifier {
       // Unclear -- drop the stale pending action, fall through and
       // treat this as a brand-new message instead.
       _pendingAgentAction = null;
+    }
+
+    // Keep the floating voice/text overlay on the same phone-control path as
+    // ChittiMultiChatScreen. Previously commands such as "open calculator"
+    // fell through to the general chat model and were shown as text instead
+    // of being executed through the accessibility ScreenLoop.
+    if (await _tryHandleScreenAutomation(trimmed)) {
+      _sending = false;
+      notifyListeners();
+      return;
     }
 
     // TIER 1 — the on-device intent engine (Aug 28 2026).
@@ -783,6 +930,11 @@ class GuruOverlayService extends ChangeNotifier {
       languageCode: _languageInfo().label == 'Tamil' ? 'ta' : 'en',
     );
     if (talk != null) {
+      if (_actionOnlyMode) {
+        _sending = false;
+        notifyListeners();
+        return;
+      }
       messages.add(
         GuruChatTurn(
           role: 'assistant',
@@ -804,6 +956,11 @@ class GuruOverlayService extends ChangeNotifier {
         languageCode: _languageInfo().label == 'Tamil' ? 'ta' : 'en',
       );
       if (local != null) {
+        if (_actionOnlyMode) {
+          _sending = false;
+          notifyListeners();
+          return;
+        }
         messages.add(
           GuruChatTurn(
             role: 'assistant',
@@ -849,6 +1006,11 @@ class GuruOverlayService extends ChangeNotifier {
           isTamil: _languageInfo().label == 'Tamil',
         );
         if (visionAnswer != null && visionAnswer.trim().isNotEmpty) {
+          if (_actionOnlyMode) {
+            _sending = false;
+            notifyListeners();
+            return;
+          }
           messages.add(
             GuruChatTurn(role: 'assistant', text: visionAnswer),
           );
@@ -866,12 +1028,25 @@ class GuruOverlayService extends ChangeNotifier {
     final history = messages
         .map((m) => {'role': m.role, 'content': m.text})
         .toList(growable: false);
+    final promptHistory = <Map<String, String>>[
+      if (sharedContext.isNotEmpty)
+        {'role': 'system', 'content': sharedContext},
+      ...history,
+    ];
 
     try {
+      if (_actionOnlyMode) {
+        _sending = false;
+        notifyListeners();
+        return;
+      }
       final rawReply = await _api.sendMessage(
         message: trimmed,
-        history: history,
-        apiKeyOverride: apiKey,
+        history: promptHistory,
+        // Admin model selection is resolved by GuruApiService from the
+        // persisted provider. The customer-only personal key override must
+        // not force that key through the default Groq endpoint.
+        apiKeyOverride: currentAppVariant == 'admin' ? null : apiKey,
         languageLabel: _languageInfo().label,
       );
       final parsed = GuruSuggestionParser.parse(rawReply);
@@ -905,6 +1080,189 @@ class GuruOverlayService extends ChangeNotifier {
       _sending = false;
       notifyListeners();
     }
+  }
+
+  bool _isScreenAutomationCommand(String value) {
+    final lower = value.toLowerCase().trim();
+    return lower.startsWith('auto ') ||
+        lower.startsWith('do ') ||
+        lower.startsWith('open ') ||
+        lower.startsWith('tap ') ||
+        lower.startsWith('scroll ') ||
+        lower.startsWith('browser ') ||
+        lower == 'back' ||
+        lower == 'go back' ||
+        lower == 'next' ||
+        lower == 'go next' ||
+        lower == 'forward' ||
+        lower == 'go forward' ||
+        lower == 'home' ||
+        lower == 'go home' ||
+        lower == 'continue' ||
+        lower == 'resume' ||
+        lower == 'proceed' ||
+        lower == 'keep going' ||
+        lower == 'தொடரு' ||
+        lower == 'தொடர்ந்து செய்' ||
+        lower == 'continue பண்ணு' ||
+        lower == 'continue pannu';
+  }
+
+  Future<bool> _tryHandleScreenAutomation(String raw) async {
+    if (!_isScreenAutomationCommand(raw)) return false;
+
+    final goal = raw
+        .replaceFirst(RegExp(r'^(auto|do)\s+', caseSensitive: false), '')
+        .trim();
+    if (goal.isEmpty) return false;
+
+    // Keep a small native status mirror alive when the admin leaves this
+    // Activity. The Flutter panel remains the detailed source of truth.
+    unawaited(
+      ChittiAccessibilityBridge.instance.setChittiStatus('Working on: $goal'),
+    );
+
+    final orchestrator = ChittiOrchestratorService.instance;
+    final lowerGoal = goal.toLowerCase();
+    final isContinue = lowerGoal == 'continue' ||
+        lowerGoal == 'resume' ||
+        lowerGoal == 'proceed' ||
+        lowerGoal == 'keep going' ||
+        lowerGoal == 'தொடரு' ||
+        lowerGoal == 'தொடர்ந்து செய்' ||
+        lowerGoal == 'continue பண்ணு' ||
+        lowerGoal == 'continue pannu';
+    if (isContinue) {
+      final active = orchestrator.slots
+          .where((task) =>
+              task.isActive && task.kind == ChittiSubAgentKind.uiAutomation)
+          .toList(growable: false);
+      if (active.isNotEmpty) {
+        final task = active.first;
+        if (task.status == ChittiSubAgentStatus.waitingApproval) {
+          final approved = await orchestrator.approveAgent(task.slot);
+          messages.add(
+            GuruChatTurn(
+              role: 'assistant',
+              text: approved
+                  ? 'Continuing Agent ${task.slot} after approval.'
+                  : 'Agent ${task.slot} could not be resumed.',
+            ),
+          );
+        } else {
+          messages.add(
+            GuruChatTurn(
+              role: 'assistant',
+              text:
+                  'Agent ${task.slot} is already running; no duplicate phone task was started.',
+            ),
+          );
+        }
+        persist();
+        notifyListeners();
+        return true;
+      }
+      final previousGoal = orchestrator.latestUiAutomationGoal;
+      if (previousGoal == null || previousGoal.trim().isEmpty) {
+        messages.add(
+          const GuruChatTurn(
+            role: 'assistant',
+            text: 'No paused phone task is available. Give the next command.',
+          ),
+        );
+        persist();
+        notifyListeners();
+        return true;
+      }
+      return _tryHandleScreenAutomation('auto $previousGoal');
+    }
+
+    var assignedSlot = 0;
+
+    Future<String> processResult(
+      ChittiLoopResult result,
+      bool Function() isCancelled,
+    ) async {
+      if (result.ending == ChittiLoopEnding.awaitingConfirmation &&
+          result.pendingStep != null &&
+          assignedSlot > 0) {
+        final pendingStep = result.pendingStep!;
+        final pendingScreen = result.pendingScreen;
+        unawaited(
+          ChittiAccessibilityBridge.instance
+              .setChittiStatus('Approval needed: ${result.pendingReason}'),
+        );
+        orchestrator.markWaitingApproval(
+          slot: assignedSlot,
+          reason: result.pendingReason.isNotEmpty
+              ? result.pendingReason
+              : 'Waiting for approval before the next phone action.',
+          onApprove: () async {
+            if (isCancelled()) return 'Cancelled';
+            final approved = await ChittiScreenLoop.performApproved(
+              pendingStep,
+              approvedScreen: pendingScreen,
+            );
+            if (!approved) {
+              return 'Approved action failed or the screen changed.';
+            }
+            final resumed = await ChittiScreenLoop.run(
+              goal,
+              previousSteps: <String>[
+                ...result.transcript,
+                '${pendingStep.action} ${pendingStep.target}'.trim(),
+              ],
+              isCancelled: isCancelled,
+            );
+            return processResult(resumed, isCancelled);
+          },
+        );
+      }
+
+      final summary = result.transcript.isNotEmpty
+          ? result.transcript.join('\n')
+          : 'Completed ${result.stepsTaken} phone step(s).';
+      final message = result.ending == ChittiLoopEnding.awaitingConfirmation
+          ? 'Approval is required before the next phone action.'
+          : result.ending == ChittiLoopEnding.goalReached
+              ? 'Completed: $summary'
+              : 'Phone task ${result.ending.name}: $summary';
+      if (result.ending != ChittiLoopEnding.awaitingConfirmation) {
+        unawaited(ChittiAccessibilityBridge.instance.setChittiStatus(null));
+      }
+      messages.add(GuruChatTurn(role: 'assistant', text: message));
+      persist();
+      notifyListeners();
+      return message;
+    }
+
+    final slot = await orchestrator.dispatch(
+      goal: goal,
+      kind: ChittiSubAgentKind.uiAutomation,
+      needsScreenLock: true,
+      onAssigned: (value) => assignedSlot = value,
+      runner: (isCancelled, reportProgress) async {
+        const prefix = 'Reading the phone screen for';
+        final update = '$prefix "$goal"...';
+        reportProgress(update);
+        unawaited(
+          ChittiAccessibilityBridge.instance.setChittiStatus(update),
+        );
+        final result = await ChittiScreenLoop.run(
+          goal,
+          isCancelled: isCancelled,
+        );
+        return processResult(result, isCancelled);
+      },
+    );
+
+    final queuedText = slot > 0
+        ? 'Phone task assigned to Agent $slot. I will execute it through the accessibility screen loop.'
+        : 'Phone task queued behind the active device task.';
+    messages.add(GuruChatTurn(role: 'assistant', text: queuedText));
+    persist();
+    notifyListeners();
+    return true;
   }
 
   // NEW (CTO mandate — Final Overlay Tool Wiring): asks Groq whether
@@ -1003,8 +1361,10 @@ class GuruOverlayService extends ChangeNotifier {
     if (input.isEmpty) return false;
     Map<String, dynamic>? args;
     try {
-      args =
-          await _api.extractAgentAction(message: input, apiKeyOverride: apiKey);
+      args = await _api.extractAgentAction(
+        message: input,
+        apiKeyOverride: currentAppVariant == 'admin' ? null : apiKey,
+      );
     } catch (e) {
       debugPrint('[GuruOverlayService] extractAgentAction failed: $e');
     }
@@ -1056,11 +1416,14 @@ class GuruOverlayService extends ChangeNotifier {
     // not dead defensive code.
     if (!ChittiToolRegistry.requiresConfirmation(action)) {
       final logArgs = <String, dynamic>{...args, 'source': source};
-      unawaited(_logGuruAnalyticsEvent(
+      unawaited(
+        _logGuruAnalyticsEvent(
           eventType: 'intent_resolved',
           action: action,
           args: logArgs,
-          resolved: true,),);
+          resolved: true,
+        ),
+      );
       await _executePendingAction(args);
       return true;
     }
@@ -1138,7 +1501,8 @@ class GuruOverlayService extends ChangeNotifier {
         final items = (args['items'] as String?)?.trim() ?? 'your request';
         final vendor = (args['vendor'] as String?)?.trim();
         final label = ChittiActionExecutor.requestTypeLabel(
-            args['request_type'] as String?,);
+          args['request_type'] as String?,
+        );
         return vendor != null && vendor.isNotEmpty
             ? 'I\'ll place a $label for "$items" from $vendor and send it to '
                 'nearby Heroes — should I proceed?'
@@ -1244,7 +1608,7 @@ class GuruOverlayService extends ChangeNotifier {
 
     final result = await ChittiActionExecutor.execute(args, context: context);
 
-    if (result.text.isNotEmpty) {
+    if (result.text.isNotEmpty && !_actionOnlyMode) {
       final quip = ChittiBuddy.quipAfterAction(
         languageCode: _languageInfo().label == 'Tamil' ? 'ta' : 'en',
         saying: result.text,
@@ -1315,6 +1679,7 @@ class GuruOverlayService extends ChangeNotifier {
   /// See guru_chat_screen.dart's twin for the full reasoning. Silent
   /// on null — most screens have nothing worth remarking on.
   Future<void> _offerScreenGuidanceAfterNavigation() async {
+    if (_actionOnlyMode) return;
     await Future<void>.delayed(const Duration(milliseconds: 900));
 
     final advice = await ChittiScreenAdvisor.adviseOnCurrentScreen();
@@ -1343,8 +1708,12 @@ class GuruOverlayService extends ChangeNotifier {
       return;
     }
 
-    messages.add(const GuruChatTurn(
-        role: 'assistant', text: 'Checking for an update...',),);
+    messages.add(
+      const GuruChatTurn(
+        role: 'assistant',
+        text: 'Checking for an update...',
+      ),
+    );
     notifyListeners();
 
     try {
@@ -1354,26 +1723,36 @@ class GuruOverlayService extends ChangeNotifier {
     }
 
     if (!WebVersionChecker.instance.isUpdateAvailable) {
-      messages.add(const GuruChatTurn(
-          role: 'assistant', text: "You're already on the latest version!",),);
+      messages.add(
+        const GuruChatTurn(
+          role: 'assistant',
+          text: "You're already on the latest version!",
+        ),
+      );
       notifyListeners();
       return;
     }
 
-    messages.add(const GuruChatTurn(
+    messages.add(
+      const GuruChatTurn(
         role: 'assistant',
         text:
-            'Found a new version — updating now, the app will refresh in a moment...',),);
+            'Found a new version — updating now, the app will refresh in a moment...',
+      ),
+    );
     notifyListeners();
 
     try {
       await PwaCachePlatform().clearAndReload();
     } catch (e) {
       debugPrint('[GuruOverlayService] update apply failed: $e');
-      messages.add(const GuruChatTurn(
+      messages.add(
+        const GuruChatTurn(
           role: 'assistant',
           text:
-              "The update didn't go through — please try again from the side menu.",),);
+              "The update didn't go through — please try again from the side menu.",
+        ),
+      );
       notifyListeners();
     }
   }
@@ -1408,8 +1787,7 @@ class GlobalGuruFab extends StatelessWidget {
   // this only hides the FAB where the companion has genuinely taken
   // its place.
   static bool _chittiCompanionOwnsThisScreen() =>
-      (currentAppVariant == 'customer' || currentAppVariant == 'admin') &&
-      ChittiCompanion.isSupported;
+      currentAppVariant == 'customer' && ChittiCompanion.isSupported;
 
   @override
   Widget build(BuildContext context) {
@@ -1441,14 +1819,33 @@ class GlobalGuruFab extends StatelessWidget {
           child: SafeArea(
             child: GestureDetector(
               onTap: () => GuruOverlayService.instance.show(autoStartMic: true),
-              child: const AiBotAvatar(
-                // CHANGED (Aug 25 2026 — Super Chitti Phase 2, "Floating
-                // Icon Size Bump"): 64 -> 66, exact +2.0pt per request.
-                // AiBotAvatar drives both the image width/height AND its
-                // fallback Icon's size off this one `size` param (see
-                // ai_bot_avatar.dart), so this single change covers both.
-                size: 66,
-                fallbackColor: Color(0xFFFF4FA3),
+              child: Container(
+                width: 74,
+                height: 74,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFF6C8CFF),
+                      Color(0xFFB21FFF),
+                      Color(0xFFFF4FA3)
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF8FA6FF).withValues(alpha: 0.42),
+                      blurRadius: 22,
+                      spreadRadius: 2,
+                    ),
+                  ],
+                ),
+                child: const AiBotAvatar(
+                  size: 66,
+                  fallbackColor: Color(0xFFFF4FA3),
+                ),
               ),
             ),
           ),
@@ -1486,6 +1883,11 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
   String _accumulatedVoiceText = '';
   Timer? _voiceSilenceTimer;
   bool _voiceSessionActive = false;
+  int _recoverableSpeechErrors = 0;
+  // speech_to_text permits only one native recognizer session at a time.
+  // A final result can arrive before the previous session has fully released
+  // the Android audio client, so segment chaining must be serialized.
+  bool _voiceSegmentStarting = false;
   // Other candidate transcriptions for the current segment, and how
   // many segments this session produced — see _finishVoiceInput.
   List<String> _voiceAlternates = const <String>[];
@@ -1577,7 +1979,8 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                    'Please grant microphone permission to speak with Chitti.',),
+                  'Please grant microphone permission to speak with Chitti.',
+                ),
                 backgroundColor: Color(0xFF4A1236),
               ),
             );
@@ -1617,8 +2020,18 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
               msg.contains('error_audio') ||
               msg.contains('busy');
           if (isRecoverable && _voiceSessionActive && mounted) {
+            _recoverableSpeechErrors++;
+            if (_recoverableSpeechErrors >= 3 ||
+                !GuruOverlayService.instance.conversation.isActive) {
+              debugPrint(
+                '[GuruOverlayService] stopping mic after repeated empty speech results',
+              );
+              _finishVoiceInput();
+              return;
+            }
             debugPrint(
-                '[GuruOverlayService] transient speech error "$msg" — auto-recovering listening session',);
+              '[GuruOverlayService] transient speech error "$msg" — auto-recovering listening session',
+            );
             Future.delayed(const Duration(milliseconds: 400), () {
               if (_voiceSessionActive && mounted) {
                 unawaited(_startVoiceSegment(_conversationLocaleId));
@@ -1662,6 +2075,7 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
       _voiceAlternates = const <String>[];
       _voiceSegmentCount = 0;
     });
+    _recoverableSpeechErrors = 0;
     _voiceSessionActive = true;
     unawaited(_startVoiceSegment(localeId));
   }
@@ -1669,9 +2083,16 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
   /// See guru_chat_screen.dart's _startVoiceSegment() for the full
   /// root-cause writeup — same mechanism, mirrored here.
   Future<void> _startVoiceSegment(String? localeId) async {
-    if (!mounted || !_voiceSessionActive) return;
-    unawaited(
-      _speech.listen(
+    if (!mounted || !_voiceSessionActive || _voiceSegmentStarting) return;
+    _voiceSegmentStarting = true;
+    try {
+      // The previous segment may have delivered finalResult while Android is
+      // still tearing down its audio recorder. Explicitly await the release;
+      // otherwise the next listen() is intermittently rejected as busy and
+      // the user sees a working mic icon with no transcript.
+      await _speech.stop();
+      if (!mounted || !_voiceSessionActive) return;
+      await _speech.listen(
         onResult: (result) {
           if (!_voiceSessionActive) return;
           final words = result.recognizedWords.trim();
@@ -1714,9 +2135,15 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
           listenFor: const Duration(seconds: 12),
           pauseFor: const Duration(seconds: 6),
         ),
-      ),
-    );
-
+      );
+    } catch (e) {
+      debugPrint('[GuruOverlayService] speech segment start failed: $e');
+      if (_voiceSessionActive && mounted) {
+        _finishVoiceInput();
+      }
+    } finally {
+      _voiceSegmentStarting = false;
+    }
   }
 
   void _resetVoiceSilenceTimer() {
@@ -1731,6 +2158,7 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
     if (_voiceResultHandled) return;
     _voiceResultHandled = true;
     _voiceSessionActive = false;
+    _voiceSegmentStarting = false;
     _voiceSilenceTimer?.cancel();
     unawaited(_speech.stop());
     if (mounted) setState(() => _isListening = false);
@@ -1781,6 +2209,14 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
     if (convo.isActive) {
       unawaited(service.sendMessage(text));
       _continueConversation(text, resolvedAnIntent: false);
+      return;
+    }
+
+    if (currentAppVariant == 'admin') {
+      // Admin voice commands are submitted immediately. The shared
+      // tool-confirmation gate still pauses risky actions (dev tasks,
+      // service requests, cancellations, GitHub work) before execution.
+      unawaited(service.sendMessage(text));
       return;
     }
 
@@ -2010,7 +2446,9 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
                             onDragStart: () =>
                                 setState(() => _resizingByDrag = true),
                             onDragUpdate: (delta) => _onResizeDrag(
-                                delta, MediaQuery.sizeOf(context),),
+                              delta,
+                              MediaQuery.sizeOf(context),
+                            ),
                             onDragEnd: () =>
                                 setState(() => _resizingByDrag = false),
                           ),
@@ -2032,7 +2470,9 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFFFF4FA3), Color(0xFFFF6FB5), Color(0xFFFF9AC9)],
+          colors: [Color(0xFF2A1060), Color(0xFF64135E), Color(0xFF8B124C)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -2079,102 +2519,163 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
               ),
             ],
           ),
-          const Spacer(),
-          // NEW (Sep 5 2026). Exactly one of these two ever shows, so
-          // this never makes an already six-icon-wide header any more
-          // crowded than it already was for a given app:
-          //   - admin gets the model picker, matching the existing rule
-          //     in chitti_model_provider.dart that only the admin build
-          //     may choose a different backend at all.
-          //   - customer/hero get the call button — the in-app voice
-          //     call replacing a cellular call to support, which never
-          //     had a "which AI model" concept to begin with.
-          if (currentAppVariant == 'admin')
-            ChittiModelChip(onChanged: () => setState(() {}))
-          else if (currentAppVariant == 'customer' ||
-              currentAppVariant == 'hero')
-            IconButton(
-              icon:
-                  const Icon(Icons.call_rounded, color: Colors.white, size: 16),
-              tooltip: 'Call Chitti',
-              onPressed: () => unawaited(openChittiCallScreen(context)),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // NEW (Sep 5 2026). Exactly one of these two ever shows, so
+                  // this never makes an already six-icon-wide header any more
+                  // crowded than it already was for a given app:
+                  //   - admin gets the model picker, matching the existing rule
+                  //     in chitti_model_provider.dart that only the admin build
+                  //     may choose a different backend at all.
+                  //   - customer/hero get the call button — the in-app voice
+                  //     call replacing a cellular call to support, which never
+                  //     had a "which AI model" concept to begin with.
+                  if (currentAppVariant == 'admin')
+                    ChittiModelChip(onChanged: () => setState(() {}))
+                  else if (currentAppVariant == 'customer' ||
+                      currentAppVariant == 'hero')
+                    _HeaderActionButton(
+                      icon: Icons.call_rounded,
+                      tooltip: 'Call Chitti',
+                      onPressed: () => unawaited(openChittiCallScreen(context)),
+                    ),
+                  _HeaderActionButton(
+                    icon: _sizeStage == 0
+                        ? Icons.unfold_more_rounded
+                        : _sizeStage == 1
+                            ? Icons.open_in_full_rounded
+                            : Icons.close_fullscreen_rounded,
+                    tooltip: 'Resize (Compact / Standard / Expanded)',
+                    onPressed: () {
+                      setState(() {
+                        _sizeStage = (_sizeStage + 1) % 3;
+                        _customWidth = null;
+                        _customHeight = null;
+                      });
+                    },
+                  ),
+                  _HeaderActionButton(
+                    icon: service.autoSpeak
+                        ? Icons.volume_up_rounded
+                        : Icons.volume_off_rounded,
+                    tooltip: service.autoSpeak
+                        ? 'Mute Chitti AI'
+                        : 'Unmute Chitti AI',
+                    onPressed: service.toggleAutoSpeak,
+                  ),
+                  _HeaderActionButton(
+                    icon: Icons.history_rounded,
+                    tooltip: 'Past chats',
+                    onPressed: () {
+                      unawaited(() async {
+                        final picked = await showChittiHistorySheet(context);
+                        if (picked != null && picked.isNotEmpty) {
+                          service.applySession(picked);
+                        }
+                      }());
+                    },
+                  ),
+                  _HeaderActionButton(
+                    icon: Icons.add_comment_outlined,
+                    tooltip: 'New chat',
+                    onPressed: () => unawaited(service.startNewChat()),
+                  ),
+                  /*
+                  IconButton(
+                    icon: Icon(
+                      _sizeStage == 0
+                          ? Icons.unfold_more_rounded
+                          : _sizeStage == 1
+                              ? Icons.open_in_full_rounded
+                              : Icons.close_fullscreen_rounded,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                    tooltip: 'Resize (Compact / Standard / Expanded)',
+                    onPressed: () {
+                      setState(() {
+                        _sizeStage = (_sizeStage + 1) % 3;
+                        // A fresh preset should win outright — otherwise tapping
+                        // this after a manual drag would visibly do nothing,
+                        // which is a worse experience than either control alone.
+                        _customWidth = null;
+                        _customHeight = null;
+                      });
+                    },
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 26, minHeight: 26),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      service.autoSpeak
+                          ? Icons.volume_up_rounded
+                          : Icons.volume_off_rounded,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                    tooltip: service.autoSpeak
+                        ? 'Mute Chitti AI'
+                        : 'Unmute Chitti AI',
+                    onPressed: service.toggleAutoSpeak,
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 26, minHeight: 26),
+                  ),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.history_rounded,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                    tooltip: 'Past chats',
+                    onPressed: () async {
+                      final picked = await showChittiHistorySheet(context);
+                      if (picked != null && picked.isNotEmpty) {
+                        service.applySession(picked);
+                      }
+                    },
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 26, minHeight: 26),
+                  ),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.add_comment_outlined,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                    tooltip: 'New chat',
+                    onPressed: () => service.startNewChat(),
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 26, minHeight: 26),
+                  ),*/
+                  // FIX (Sep 1 2026 — Nizam: "atha minimize and close panna vali
+                  // ila"). These two existed but were 16px glyphs in a 26x26 box
+                  // — well under the ~44px minimum a finger can reliably hit, and
+                  // sitting right at the panel's edge. Same actions, just given
+                  // a real touch target and a visible circular background so
+                  // they read as buttons rather than decoration.
+                  _HeaderActionButton(
+                    icon: Icons.remove_rounded,
+                    tooltip: 'Minimize',
+                    onPressed: service.toggleMinimized,
+                  ),
+                  const SizedBox(width: 2),
+                  _HeaderActionButton(
+                    icon: Icons.close_rounded,
+                    tooltip: 'Close',
+                    onPressed: () => service.requestClose(),
+                  ),
+                ],
+              ),
             ),
-          IconButton(
-            icon: Icon(
-              _sizeStage == 0
-                  ? Icons.unfold_more_rounded
-                  : _sizeStage == 1
-                      ? Icons.open_in_full_rounded
-                      : Icons.close_fullscreen_rounded,
-              color: Colors.white,
-              size: 16,
-            ),
-            tooltip: 'Resize (Compact / Standard / Expanded)',
-            onPressed: () {
-              setState(() {
-                _sizeStage = (_sizeStage + 1) % 3;
-                // A fresh preset should win outright — otherwise tapping
-                // this after a manual drag would visibly do nothing,
-                // which is a worse experience than either control alone.
-                _customWidth = null;
-                _customHeight = null;
-              });
-            },
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-          ),
-          IconButton(
-            icon: Icon(
-              service.autoSpeak
-                  ? Icons.volume_up_rounded
-                  : Icons.volume_off_rounded,
-              color: Colors.white,
-              size: 16,
-            ),
-            tooltip: service.autoSpeak ? 'Mute Chitti AI' : 'Unmute Chitti AI',
-            onPressed: service.toggleAutoSpeak,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-          ),
-          IconButton(
-            icon: const Icon(Icons.history_rounded,
-                color: Colors.white, size: 16,),
-            tooltip: 'Past chats',
-            onPressed: () async {
-              final picked = await showChittiHistorySheet(context);
-              if (picked != null && picked.isNotEmpty) {
-                service.applySession(picked);
-              }
-            },
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-          ),
-          IconButton(
-            icon: const Icon(Icons.add_comment_outlined,
-                color: Colors.white, size: 16,),
-            tooltip: 'New chat',
-            onPressed: () => service.startNewChat(),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-          ),
-          // FIX (Sep 1 2026 — Nizam: "atha minimize and close panna vali
-          // ila"). These two existed but were 16px glyphs in a 26x26 box
-          // — well under the ~44px minimum a finger can reliably hit, and
-          // sitting right at the panel's edge. Same actions, just given
-          // a real touch target and a visible circular background so
-          // they read as buttons rather than decoration.
-          _HeaderActionButton(
-            icon: Icons.remove_rounded,
-            tooltip: 'Minimize',
-            onPressed: service.toggleMinimized,
-          ),
-          const SizedBox(width: 2),
-          _HeaderActionButton(
-            icon: Icons.close_rounded,
-            tooltip: 'Close',
-            onPressed: () => service.requestClose(),
           ),
         ],
       ),
@@ -2367,10 +2868,13 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
                     children: m.suggestions
                         .map(
                           (s) => ActionChip(
-                            label: Text(s,
-                                style: GoogleFonts.outfit(
-                                    fontSize: 11,
-                                    color: const Color(0xFF4A1236),),),
+                            label: Text(
+                              s,
+                              style: GoogleFonts.outfit(
+                                fontSize: 11,
+                                color: const Color(0xFF4A1236),
+                              ),
+                            ),
                             backgroundColor: const Color(0xFFFFF1F8),
                             side: const BorderSide(color: Color(0x33FF4FA3)),
                             onPressed: () => unawaited(service.sendMessage(s)),
@@ -2398,15 +2902,30 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
                 child: TextField(
                   controller: _controller,
                   style: GoogleFonts.outfit(
-                      color: const Color(0xFF2B0F1F), fontSize: 12.5,),
+                    color: const Color(0xFF2B0F1F),
+                    fontSize: 12.5,
+                  ),
                   decoration: InputDecoration(
                     hintText: 'Ask Chitti AI...',
                     hintStyle: GoogleFonts.outfit(
-                        color: Colors.white38, fontSize: 12.5,),
+                      color: Colors.white38,
+                      fontSize: 12.5,
+                    ),
                     filled: true,
                     fillColor: const Color(0xFFFFF1F8),
+                    enabledBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(24)),
+                      borderSide: BorderSide(color: Color(0x66FF4FA3)),
+                    ),
+                    focusedBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(24)),
+                      borderSide:
+                          BorderSide(color: Color(0xFFFF4FA3), width: 1.5),
+                    ),
                     contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10,),
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(24),
                       borderSide: BorderSide.none,
@@ -2428,7 +2947,7 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
                   decoration: BoxDecoration(
                     color: _isListening
                         ? const Color(0xFFFF4FA3)
-                        : const Color(0xFFFFF1F8),
+                        : const Color(0xFF8B124C),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -2444,7 +2963,11 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
                 child: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: const BoxDecoration(
-                      color: Color(0xFFFF4FA3), shape: BoxShape.circle,),
+                    gradient: LinearGradient(
+                      colors: [Color(0xFFFF4FA3), Color(0xFF8B124C)],
+                    ),
+                    shape: BoxShape.circle,
+                  ),
                   child: const Icon(Icons.send, color: Colors.white, size: 16),
                 ),
               ),
@@ -2548,8 +3071,9 @@ class _GuruOverlayTypingBubbleState extends State<_GuruOverlayTypingBubble>
   void initState() {
     super.initState();
     _controller = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 900),)
-      ..repeat();
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat();
   }
 
   @override

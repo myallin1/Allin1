@@ -10,14 +10,17 @@ import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, HapticFeedback;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive/hive.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/ai_activation_service.dart';
 import '../services/app_palette.dart' show kPink;
+import '../services/app_permission_policy.dart';
 import '../services/localization_service.dart';
 import '../services/map_service.dart';
+import '../services/permission_service.dart';
 import '../services/theme_service.dart';
 import '../widgets/server_busy_dialog.dart' show kCallCenterNumberIntl;
 import 'ai_settings_screen.dart';
@@ -26,11 +29,11 @@ import 'ai_settings_screen.dart';
 // package name (see android/app/build.gradle.kts customer flavor) and
 // its live PWA link.
 // NEW (CTO mandate — Naming Standardization): updated to match the
-// customer flavor's new applicationId (com.njtech.allin1.customer,
-// was com.njtech.myallin1) — kept in sync since neither app is live
+// customer flavor's new applicationId (com.allin1.customer,
+// was com.allin1.customer) — kept in sync since neither app is live
 // on the Play Store yet, so there's no existing listing this could
 // break.
-const String kPlayStoreUrl = 'https://play.google.com/store/apps/details?id=com.njtech.allin1.customer';
+const String kPlayStoreUrl = 'https://play.google.com/store/apps/details?id=com.allin1.customer';
 const String kCustomerAppShareUrl = 'https://my-allin1.web.app';
 
 // NOTE (Nizam's full Option 2 rollout): the theme dropdown further down
@@ -199,7 +202,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return 'English';
   }
 
-  Future<void> _saveSetting(String key, value) async {
+  Future<void> _saveSetting(String key, Object? value) async {
     try {
       await _settingsBox.put(key, value);
     } catch (e) {
@@ -215,13 +218,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // in the picker below -- no restart needed, same live-update
     // mechanism the theme switcher already uses.
     final t = context.watch<LocalizationService>().t;
-    // FIX: this screen is shared -- Admin app also navigates here (see
-    // admin_dashboard_screen.dart / super_admin_home_screen.dart) but
-    // never provides ThemeService, so the previous unconditional
-    // `context.watch<ThemeService>()` here would throw and crash the
-    // whole Settings page for admins. Made defensive/nullable; the
-    // Theme picker tile below (_buildThemeTile) only renders when this
-    // is non-null.
+    // This screen is shared by all app flavors. Keep the lookup defensive
+    // for isolated widget tests and boot/error surfaces without providers;
+    // normal Customer, Hero, Seller, and Admin roots all provide it.
     ThemeService? themeService;
     try {
       themeService = context.watch<ThemeService>();
@@ -292,6 +291,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _buildSectionHeader(t('privacy_security_section')),
             const SizedBox(height: 12),
             _buildPrivacySettings(t),
+            const SizedBox(height: 12),
+            _buildPermissionControlsTile(),
             const SizedBox(height: 28),
             _buildSectionHeader(t('about_section')),
             const SizedBox(height: 12),
@@ -437,28 +438,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: themeService.themeKey,
               dropdownColor: kCard,
               style: GoogleFonts.outfit(color: kText, fontSize: 11.5),
-              items: const [
-                DropdownMenuItem(
-                  value: 'pink_white',
-                  child: Text('Pink & White'),
-                ),
-                DropdownMenuItem(
-                  value: 'dark_purple',
-                  child: Text('Dark Purple'),
-                ),
-                DropdownMenuItem(
-                  value: 'system_dark',
-                  child: Text('System Dark'),
-                ),
-                DropdownMenuItem(
-                  value: 'system_light',
-                  child: Text('System Light'),
-                ),
-                DropdownMenuItem(
-                  value: 'multicolor',
-                  child: Text('Multicolor'),
-                ),
-              ],
+              items: ThemeService.themeOptions
+                  .map(
+                    (option) => DropdownMenuItem<String>(
+                      value: option['key'],
+                      child: Text(option['label']!),
+                    ),
+                  )
+                  .toList(growable: false),
               onChanged: (value) {
                 if (value == null) {
                   return;
@@ -513,20 +500,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: themeService.iconThemeKey,
               dropdownColor: kCard,
               style: GoogleFonts.outfit(color: kText, fontSize: 11.5),
-              items: const [
-                DropdownMenuItem(
-                  value: 'pink_white_3d',
-                  child: Text('Pink & White 3D'),
-                ),
-                DropdownMenuItem(
-                  value: 'multicolor',
-                  child: Text('Multicolor'),
-                ),
-                DropdownMenuItem(
-                  value: 'photo_realistic',
-                  child: Text('Photo Realistic'),
-                ),
-              ],
+              items: ThemeService.iconThemeOptions
+                  .map(
+                    (option) => DropdownMenuItem<String>(
+                      value: option['key'],
+                      child: Text(option['label']!),
+                    ),
+                  )
+                  .toList(growable: false),
               onChanged: (value) {
                 if (value == null) {
                   return;
@@ -663,7 +644,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildAiAssistantSettings() {
-    final aiActivation = context.watch<AiActivationService>();
+    AiActivationService? aiActivation;
+    try {
+      aiActivation = context.watch<AiActivationService>();
+    } catch (_) {
+      return const SizedBox.shrink();
+    }
     final activated = aiActivation.isAiActivated;
 
     return Material(
@@ -898,6 +884,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildPermissionControlsTile() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: kCard2,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kBorder),
+      ),
+      child: _buildTapTile(
+        icon: Icons.verified_user_outlined,
+        title: 'Permission & privacy controls',
+        subtitle: 'See what each access is used for and change it anytime',
+        onTap: _showPermissionControls,
+      ),
+    );
+  }
+
+  Future<void> _showPermissionControls() async {
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const _PermissionControlsSheet(),
+    );
+  }
+
   Widget _buildAboutSection(String Function(String) t) {
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -978,7 +993,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String title,
     required String subtitle,
     required bool value,
-    required void Function(bool)? onChanged,
+    required ValueChanged<bool>? onChanged,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -1378,6 +1393,140 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PermissionControlsSheet extends StatefulWidget {
+  const _PermissionControlsSheet();
+
+  @override
+  State<_PermissionControlsSheet> createState() =>
+      _PermissionControlsSheetState();
+}
+
+class _PermissionControlsSheetState extends State<_PermissionControlsSheet> {
+  final Map<AppCapability, PermissionStatus> _statuses =
+      <AppCapability, PermissionStatus>{};
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStatuses();
+  }
+
+  Future<void> _loadStatuses() async {
+    final entries = AppPermissionPolicy.forFlavor(AppFlavor.customer);
+    final next = <AppCapability, PermissionStatus>{};
+    for (final entry in entries) {
+      final permission = switch (entry.capability) {
+        AppCapability.microphone => Permission.microphone,
+        AppCapability.camera => Permission.camera,
+        AppCapability.foregroundLocation => Permission.location,
+        AppCapability.notifications => Permission.notification,
+        _ => null,
+      };
+      if (permission != null) next[entry.capability] = await permission.status;
+    }
+    if (!mounted) return;
+    setState(() {
+      _statuses
+        ..clear()
+        ..addAll(next);
+      _loading = false;
+    });
+  }
+
+  Future<void> _openSettings() async {
+    await PermissionService().openSettings();
+    if (mounted) await _loadStatuses();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = AppPermissionPolicy.forFlavor(AppFlavor.customer);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.verified_user_outlined, color: kGold),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Permission & privacy controls',
+                    style: GoogleFonts.outfit(
+                      color: kText,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: Icon(Icons.close, color: kMuted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'All access is feature-specific. You can continue using the app when an optional permission is off.',
+              style: TextStyle(color: kMuted, height: 1.35),
+            ),
+            const SizedBox(height: 14),
+            if (_loading)
+              const Center(child: CircularProgressIndicator(color: kGold))
+            else
+              ...entries.map(_buildEntry),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _openSettings,
+                icon: const Icon(Icons.settings_outlined),
+                label: const Text('Open Android permission settings'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEntry(AppPermissionPolicyEntry entry) {
+    final status = _statuses[entry.capability];
+    final granted = status?.isGranted ?? false;
+    final state = status == null
+        ? 'Managed from Android settings'
+        : granted
+            ? 'Allowed'
+            : 'Not allowed — ${entry.deniedFallback}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: kCard,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: kBorder),
+        ),
+        child: ListTile(
+          leading: Icon(
+            granted ? Icons.check_circle_outline : Icons.info_outline,
+            color: granted ? kGreen : kGold,
+          ),
+          title: Text(entry.feature, style: TextStyle(color: kText)),
+          subtitle: Text(
+            '${entry.rationale}\n$state',
+            style: TextStyle(color: kMuted, height: 1.3),
+          ),
+          isThreeLine: true,
+        ),
       ),
     );
   }

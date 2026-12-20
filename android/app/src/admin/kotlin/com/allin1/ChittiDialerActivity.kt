@@ -1,4 +1,4 @@
-package com.njtech.allin1
+package com.allin1
 
 import android.app.Activity
 import android.content.Context
@@ -39,6 +39,18 @@ class ChittiDialerActivity : Activity() {
                 } catch (e2: Exception) {
                     Log.e("ChittiDialerActivity", "Fallback ACTION_CALL also failed: ${e2.message}")
                 }
+            }
+        } else {
+            try {
+                val dialerIntent = Intent(this, MainActivity::class.java).apply {
+                    putExtra("open_dialer", true)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                }
+                startActivity(dialerIntent)
+            } catch (e: Exception) {
+                Log.e("ChittiDialerActivity", "Failed to open AdminDialerScreen: ${e.message}")
             }
         }
         finish()

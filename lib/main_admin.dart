@@ -39,6 +39,8 @@ import 'services/admin_alert_notification_service.dart';
 import 'services/admin_foreground_service.dart';
 import 'services/admin_live_alert_service.dart';
 import 'services/app_error_log_service.dart';
+import 'services/app_permission_policy.dart';
+import 'services/chitti_overlay_service.dart';
 import 'services/chitti/chitti_accessibility_bridge.dart';
 import 'services/chitti/chitti_commitment_alarms.dart';
 import 'services/chitti/chitti_dev_watch_service.dart';
@@ -55,6 +57,7 @@ import 'services/session_service.dart';
 import 'services/theme_service.dart';
 import 'widgets/branded_loading_screen.dart';
 import 'widgets/migration_notice_overlay.dart';
+import 'widgets/permission_consent_gate.dart';
 
 // NEW (per Nizam's request — Admin "WhatsApp model" closed-app alerts):
 // mirrors main_hero.dart's _firebaseMessagingBackgroundHandler. Must be
@@ -304,6 +307,7 @@ void main() {
       // FIX (audit finding — notifications_screen.dart hardcoded
       // 'customer' fallback): see lib/config/app_variant.dart.
       currentAppVariant = 'admin';
+      await ChittiOverlayService.loadTapMode();
 
       // videoDone completes when app_splash.mp4 finishes playing; the
       // second runApp() below (AdminApp) awaits it so the video is never
@@ -467,9 +471,17 @@ void main() {
       ChittiAccessibilityBridge.instance.onOpenInCallScreen = () {
         final nav = navigatorKey.currentState;
         if (nav == null) return;
+        final current = ChittiScreenObserver.currentRoute?.settings.name;
+        // Telecom can deliver the notification tap more than once while the
+        // activity is being resumed. The visible call UI is already the
+        // correct destination in either case.
+        if (current == '/admin-incoming-call' || current == '/admin-in-call') {
+          return;
+        }
         nav.push(
           MaterialPageRoute<void>(
             builder: (_) => const AdminInCallScreen(),
+            settings: const RouteSettings(name: '/admin-in-call'),
           ),
         );
       };
@@ -492,9 +504,17 @@ void main() {
       ChittiAccessibilityBridge.instance.onIncomingCallRinging = (number) {
         final nav = navigatorKey.currentState;
         if (nav == null) return;
+        final current = ChittiScreenObserver.currentRoute?.settings.name;
+        // A ringing event may be observed once from PHONE_STATE and once
+        // from the cold-start pull. Never stack a second incoming-call page,
+        // and never cover an already-connected call page.
+        if (current == '/admin-incoming-call' || current == '/admin-in-call') {
+          return;
+        }
         nav.push(
           MaterialPageRoute<void>(
             builder: (_) => AdminIncomingCallScreen(number: number),
+            settings: const RouteSettings(name: '/admin-incoming-call'),
           ),
         );
       };
@@ -547,15 +567,9 @@ void main() {
       // stacks — and cheap enough to just run on every start rather than
       // trying to detect when it is needed.
       unawaited(ChittiCommitmentAlarms.instance.rescheduleAll());
-      if (!hasSeenSplashVideoEver) {
-        if (!kIsWeb) {
-          await FirebaseMessaging.instance.requestPermission();
-        } else {
-          unawaited(FirebaseMessaging.instance.requestPermission());
-        }
-      } else {
-        unawaited(FirebaseMessaging.instance.requestPermission());
-      }
+      // PermissionConsentGate owns the rationale and native notification
+      // prompt. Requesting here during startup would bypass that explanation
+      // and could show an unexpected Android dialog over splash/login.
       _initAdminFcmAuthListener();
       // NEW (Sep 1 2026 — automation pipeline notification): CI sends a
       // push to this topic when a new test APK finishes building
@@ -675,143 +689,126 @@ class AdminApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => LocalizationService()),
         ChangeNotifierProvider(create: (_) => ThemeService()),
       ],
-      child: MaterialApp(
-        // NEW (CTO mandate — Admin App Autonomous Agent Support System):
-        // wires the app's shared navigatorKey (app_navigator.dart) into
-        // the Admin app's own MaterialApp, same as main_customer.dart and
-        // main_hero.dart already do. AdminApp never had this before —
-        // without it, AdminQuickTaskService (below) has no Overlay/
-        // Navigator to insert its floating panel into or push admin
-        // screens from.
-        navigatorKey: navigatorKey,
-        navigatorObservers: [
-          // Keeps ChittiMemoryService.currentScreen in step with the
-          // navigator so Chitti knows which page the admin is on, and
-          // lifts the overlay panel above newly pushed screens.
-          ChittiScreenObserver(),
-        ],
-        title: 'Allin1 Admin',
-        debugShowCheckedModeBanner: false,
-        // FIX (typography audit): this used to be a bare ThemeData.dark()
-        // with no fontFamily set, so any bare TextStyle() in the admin
-        // screens (which don't route through the customer/hero apps'
-        // ThemeService) silently rendered in the platform default (Roboto)
-        // while every GoogleFonts.outfit(...) call around it rendered in
-        // Outfit -- same inconsistency as the customer app, just via a
-        // different theme object. Reusing AppBrandTheme's shared
-        // Outfit + NotoSansTamil-fallback text theme brings the admin
-        // panel in line with the rest of the app.
-        theme: ThemeData.dark().copyWith(
-          // NOTE: ThemeData.copyWith() has no fontFamily/fontFamilyFallback
-          // named params (those only exist on the ThemeData() constructor) --
-          // textTheme below already carries Outfit + the Tamil fallback via
-          // AppBrandTheme.brandTextTheme(), which is what actually matters
-          // for text rendering.
-          textTheme: AppBrandTheme.brandTextTheme(
-            ThemeData.dark().textTheme,
-            bodyColor: const Color(0xFFEEEEF5),
-            displayColor: const Color(0xFFEEEEF5),
-          ),
-          scaffoldBackgroundColor: const Color(0xFF0A0A1A),
-          colorScheme: const ColorScheme.dark(
-            primary: Color(0xFFE05555),
-            secondary: Color(0xFFF5C542),
-          ),
-        ),
-        // FIX (boot-flicker root cause, mirrors main_customer.dart/
-        // main_hero.dart's fix): no `initialData` here meant EVERY
-        // relaunch — even for an already-signed-in admin — started at
-        // ConnectionState.waiting and mounted a bare CircularProgressIndicator
-        // scaffold (a THIRD, visually distinct loading design) right after
-        // the boot sequence's second runApp(AdminApp()) had already torn
-        // down _BootLoadingApp's BrandedLoadingScreen. Seeding
-        // FirebaseAuth.instance.currentUser (available synchronously once
-        // Firebase is initialized, no network wait) as initialData skips
-        // this mount entirely for a returning admin, and the waiting-state
-        // fallback now reuses BrandedLoadingScreen instead of a different-
-        // looking bare spinner for the rare genuine cold-cache case.
-        // FIX (video-as-natural-buffer, per Nizam's request): app_splash.mp4
-        // plays pre-Firebase/Hive as the very first boot frame (see
-        // _BootLoadingApp above) instead of here — this used to wrap the
-        // StreamBuilder auth gate in a second AppSplashVideoScreen play,
-        // which would have shown the same video twice back to back on every
-        // launch. Now goes straight to the (unchanged) StreamBuilder gate.
-        // UPDATED (Aug 10 2026): the pre-Firebase video itself is now
-        // first-ever-launch-only (see _kSplashVideoSeenEverKey in main())
-        // — on every later launch nothing plays before this route at all,
-        // and this StreamBuilder's existing initialData fast-path is what
-        // the admin actually sees appear almost instantly.
-        home: StreamBuilder<User?>(
-          stream: FirebaseAuth.instance.authStateChanges(),
-          initialData: FirebaseAuth.instance.currentUser,
-          builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting) {
-              return const BrandedLoadingScreen();
-            }
-            if (snap.hasData && snap.data != null) {
-              return const SuperAdminHomeScreen();
-            }
-            return const LoginScreen(
-              presetUserType: UserType.admin,
-              lockUserType: true,
-              title: '🔐 Admin Access',
-              subtitle: 'Authorized personnel only',
-              lockedUserLabel: 'Admin',
-            );
-          },
-        ),
-        // NEW (CTO mandate — Task 1: The Admin Confirmation Gate): the
-        // "Quick Task Chatbox" FAB, laid over every admin screen exactly
-        // like GlobalGuruFab is on the customer app. The actual panel is
-        // a separate root-level OverlayEntry (see
-        // AdminQuickTaskService.show()) inserted via `navigatorKey`, so
-        // it survives Navigator.push/pop the same way this FAB does.
-        // NEW (Aug 12 2026 — "Zero-Budget Escape Hatch"): MigrationGate
-        // wraps EVERYTHING else here, including the Quick Task FAB — a
-        // migration lock must hide the whole app, not sit under a
-        // still-interactive overlay.
-        // NEW (Sep 10 2026 — Nizam: "chitti ku current screen la yenna
-        // nadakuthunu theriyanum gemini vision model moolama"). Wraps
-        // the actual app content (not the FAB on top of it) so
-        // ChittiScreenVisionHelper.captureScreen() has something real
-        // to capture when Chitti's normal resolution comes up empty —
-        // see guru_overlay_service.dart's sendMessage for the trigger.
-        builder: (context, child) => TesterBanner(
-          extraMenuItems: (ctx) => <Widget>[
-            ListTile(
-              leading: const Icon(Icons.bug_report_outlined),
-              title: const Text('Error Log'),
-              subtitle: const Text('4-app crash/error monitor'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AdminAppErrorLogScreen(),
-                  ),
+      child: Consumer<ThemeService>(
+        builder: (context, themeService, _) => MaterialApp(
+          // NEW (CTO mandate — Admin App Autonomous Agent Support System):
+          // wires the app's shared navigatorKey (app_navigator.dart) into
+          // the Admin app's own MaterialApp, same as main_customer.dart and
+          // main_hero.dart already do. AdminApp never had this before —
+          // without it, AdminQuickTaskService (below) has no Overlay/
+          // Navigator to insert its floating panel into or push admin
+          // screens from.
+          navigatorKey: navigatorKey,
+          navigatorObservers: [
+            // Keeps ChittiMemoryService.currentScreen in step with the
+            // navigator so Chitti knows which page the admin is on, and
+            // lifts the overlay panel above newly pushed screens.
+            ChittiScreenObserver(),
+          ],
+          title: 'Allin1 Admin',
+          debugShowCheckedModeBanner: false,
+          // The admin app uses the same ThemeService as the other flavors,
+          // so theme selection and typography stay consistent app-wide.
+          theme: themeService.currentTheme,
+          themeMode: ThemeMode.light,
+          // FIX (boot-flicker root cause, mirrors main_customer.dart/
+          // main_hero.dart's fix): no `initialData` here meant EVERY
+          // relaunch — even for an already-signed-in admin — started at
+          // ConnectionState.waiting and mounted a bare CircularProgressIndicator
+          // scaffold (a THIRD, visually distinct loading design) right after
+          // the boot sequence's second runApp(AdminApp()) had already torn
+          // down _BootLoadingApp's BrandedLoadingScreen. Seeding
+          // FirebaseAuth.instance.currentUser (available synchronously once
+          // Firebase is initialized, no network wait) as initialData skips
+          // this mount entirely for a returning admin, and the waiting-state
+          // fallback now reuses BrandedLoadingScreen instead of a different-
+          // looking bare spinner for the rare genuine cold-cache case.
+          // FIX (video-as-natural-buffer, per Nizam's request): app_splash.mp4
+          // plays pre-Firebase/Hive as the very first boot frame (see
+          // _BootLoadingApp above) instead of here — this used to wrap the
+          // StreamBuilder auth gate in a second AppSplashVideoScreen play,
+          // which would have shown the same video twice back to back on every
+          // launch. Now goes straight to the (unchanged) StreamBuilder gate.
+          // UPDATED (Aug 10 2026): the pre-Firebase video itself is now
+          // first-ever-launch-only (see _kSplashVideoSeenEverKey in main())
+          // — on every later launch nothing plays before this route at all,
+          // and this StreamBuilder's existing initialData fast-path is what
+          // the admin actually sees appear almost instantly.
+          home: PermissionConsentGate(
+            flavor: AppFlavor.admin,
+            child: StreamBuilder<User?>(
+              stream: FirebaseAuth.instance.authStateChanges(),
+              initialData: FirebaseAuth.instance.currentUser,
+              builder: (context, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const BrandedLoadingScreen();
+                }
+                if (snap.hasData && snap.data != null) {
+                  return const SuperAdminHomeScreen();
+                }
+                return const LoginScreen(
+                  presetUserType: UserType.admin,
+                  lockUserType: true,
+                  title: '🔐 Admin Access',
+                  subtitle: 'Authorized personnel only',
+                  lockedUserLabel: 'Admin',
                 );
               },
             ),
-          ],
-          child: MigrationGate(
-            child: Stack(
-              children: [
-                if (child != null)
-                  RepaintBoundary(
-                    key: ChittiScreenVisionHelper.screenCaptureKey,
-                    child: child,
-                  ),
-                const GlobalGuruFab(),
-              ],
+          ),
+          // NEW (CTO mandate — Task 1: The Admin Confirmation Gate): the
+          // "Quick Task Chatbox" FAB, laid over every admin screen exactly
+          // like GlobalGuruFab is on the customer app. The actual panel is
+          // a separate root-level OverlayEntry (see
+          // AdminQuickTaskService.show()) inserted via `navigatorKey`, so
+          // it survives Navigator.push/pop the same way this FAB does.
+          // NEW (Aug 12 2026 — "Zero-Budget Escape Hatch"): MigrationGate
+          // wraps EVERYTHING else here, including the Quick Task FAB — a
+          // migration lock must hide the whole app, not sit under a
+          // still-interactive overlay.
+          // NEW (Sep 10 2026 — Nizam: "chitti ku current screen la yenna
+          // nadakuthunu theriyanum gemini vision model moolama"). Wraps
+          // the actual app content (not the FAB on top of it) so
+          // ChittiScreenVisionHelper.captureScreen() has something real
+          // to capture when Chitti's normal resolution comes up empty —
+          // see guru_overlay_service.dart's sendMessage for the trigger.
+          builder: (context, child) => TesterBanner(
+            extraMenuItems: (ctx) => <Widget>[
+              ListTile(
+                leading: const Icon(Icons.bug_report_outlined),
+                title: const Text('Error Log'),
+                subtitle: const Text('4-app crash/error monitor'),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  navigatorKey.currentState?.push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdminAppErrorLogScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
+            child: MigrationGate(
+              child: Stack(
+                children: [
+                  if (child != null)
+                    RepaintBoundary(
+                      key: ChittiScreenVisionHelper.screenCaptureKey,
+                      child: child,
+                    ),
+                  const GlobalGuruFab(),
+                ],
+              ),
             ),
           ),
+          routes: {
+            '/admin-home': (_) => const AdminDashboardScreen(),
+            '/admin/ads': (_) => const AdsManagementScreen(),
+            '/admin/credentials': (_) => const CredentialsAdminScreen(),
+            '/admin/tasks': (_) => const TaskApprovalsScreen(),
+            '/admin/fares': (_) => const FareManagementScreen(),
+          },
         ),
-        routes: {
-          '/admin-home': (_) => const AdminDashboardScreen(),
-          '/admin/ads': (_) => const AdsManagementScreen(),
-          '/admin/credentials': (_) => const CredentialsAdminScreen(),
-          '/admin/tasks': (_) => const TaskApprovalsScreen(),
-          '/admin/fares': (_) => const FareManagementScreen(),
-        },
       ),
     );
   }

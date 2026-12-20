@@ -1,4 +1,4 @@
-package com.njtech.allin1
+package com.allin1
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -64,7 +64,7 @@ class SmsReceiver : BroadcastReceiver() {
 
             // Forward to Flutter via MainActivity reflection if alive
             try {
-                val mainActivityClass = Class.forName("com.njtech.allin1.MainActivity")
+                val mainActivityClass = Class.forName("com.allin1.MainActivity")
                 val callbackField = mainActivityClass.getField("smsReceivedCallback")
                 val callback = callbackField.get(null) as? kotlin.jvm.functions.Function2<String, String, Unit>
                 callback?.invoke(sender, body)

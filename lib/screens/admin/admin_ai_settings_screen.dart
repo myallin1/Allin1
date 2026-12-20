@@ -29,6 +29,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../services/chitti_overlay_service.dart';
+import '../../services/guru_overlay_service.dart';
 import '../../services/chitti/chitti_accessibility_bridge.dart';
 import '../../services/chitti/chitti_model_provider.dart';
 import '../../services/chitti/chitti_summarizer.dart';
@@ -36,7 +38,7 @@ import '../../services/chitti/chitti_voice_service.dart';
 import '../../services/chitti_wakeword_service.dart';
 import '../../services/cloudinary_upload_service.dart';
 import '../../services/firestore_usage_tracking.dart';
-import 'chitti_debug_logs_screen.dart';
+import '../../services/theme_context_extensions.dart';
 import 'chitti_dev_monitor_screen.dart';
 
 const String _kGroqKeyPrefsKey = 'personal_ai_api_key';
@@ -78,23 +80,22 @@ const List<String> _kGroqModels = [
 // actually works on the first try instead of falling through dead IDs.
 const List<String> _kGeminiModels = [
   'gemini-3.8-flash',
-  'gemini-flash-latest',
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-001',
-  'gemini-1.5-flash',
+  'gemini-3.7-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash',
+  'gemini-3.5-flash-lite',
 ];
 const List<String> _kDeepSeekModels = [
-  'deepseek-v4-flash',
+  'deepseek-flash',
   'deepseek-v4-pro',
 ];
 const List<String> _kAnthropicModels = [
   'claude-opus-5',
   'claude-sonnet-5',
   'claude-fable-5-1',
-  'claude-haiku-4-5',
-  'claude-3-7-sonnet-20250219',
-  'claude-3-5-sonnet-20241022',
-  'claude-3-5-haiku-20241022',
+  'claude-opus-4-8',
+  'claude-sonnet-4-6',
+  'claude-haiku-4-5-20251001',
 ];
 
 const Color _bg = Color(0xFF0A0A1A);
@@ -131,6 +132,8 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
   bool _hasCallPermission = false;
   bool _hasMicPermission = false;
   bool _hasOverlayPermission = false;
+  bool _hasContactsPermission = false;
+  bool _hasNotificationPermission = false;
 
   // NEW (Aug 30 2026 — Nizam: "chitti setting page la oru button vai
   // atha thotta accessibility on aganum, on aiduchu-nnu notification
@@ -160,14 +163,12 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
 
   // NEW (per Nizam's request, Aug 31 2026): "chitti pesurathuku late
   // aguthu, athayum step ah pirikkalam" — two answering modes now
-  // exist in ChittiCallScreeningService.startScreening(). 'quick_record'
-  // is the new default: one fixed greeting, then the native call
-  // recorder captures the rest — no speech-recognition engine, no AI
-  // network round-trip, so there's no latency the caller can notice.
-  // 'full' is the original live back-and-forth conversation, kept as an
-  // option once that flow's latency is tuned.
+  // exist in ChittiCallScreeningService.startScreening(). 'full' is the
+  // production default: Chitti listens and replies in real time.
+  // 'quick_record' remains an explicit backup for devices where the live
+  // call-audio path is not ready.
   static const String _kCallAnsweringModeKey = 'kChittiCallAnsweringMode';
-  String _callAnsweringMode = 'quick_record';
+  String _callAnsweringMode = 'full';
 
   // NEW (Sep 1 2026 — Nizam: "headphone jack la namma technical plan
   // panni athukapram ithe idea va implement pannalam"). Confirmed via
@@ -202,6 +203,7 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
   // never something that silently starts after an app update.
   static const String _kWakeWordEnabledKey = 'kChittiWakeWordEnabled';
   bool _wakeWordEnabled = false;
+  bool _actionOnlyMode = false;
 
   // NEW (Aug 12 2026 — per-key model selection): each provider's
   // currently-selected model, defaulting to that provider's first
@@ -256,7 +258,8 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-              '✅ Chitti is now the default Phone app — real speaker control is active.',),
+            '✅ Chitti is now the default Phone app — real speaker control is active.',
+          ),
           backgroundColor: Colors.green,
         ),
       );
@@ -273,7 +276,8 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-              '✅ Accessibility enabled — Chitti will now follow you across apps!',),
+            '✅ Accessibility enabled — Chitti will now follow you across apps!',
+          ),
           backgroundColor: Colors.green,
         ),
       );
@@ -335,10 +339,12 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
       _morningBriefingEnabled =
           prefs.getBool(_kMorningBriefingEnabledKey) ?? true;
       _callAnsweringMode =
-          prefs.getString(_kCallAnsweringModeKey) ?? 'quick_record';
+          prefs.getString(_kCallAnsweringModeKey) ?? 'full';
       _callAudioRoute = prefs.getString(_kCallAudioRouteKey) ?? 'speaker';
       _callRecordingEnabled = prefs.getBool(_kCallRecordingEnabledKey) ?? true;
       _wakeWordEnabled = prefs.getBool(_kWakeWordEnabledKey) ?? false;
+      _actionOnlyMode =
+          prefs.getBool(GuruOverlayService.kActionOnlyModeKey) ?? false;
     });
 
     final statuses =
@@ -351,6 +357,8 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
             (statuses['answerCalls'] ?? false) &&
             (statuses['readCallLog'] ?? false);
         _hasMicPermission = statuses['recordAudio'] ?? false;
+        _hasContactsPermission = statuses['readContacts'] ?? false;
+        _hasNotificationPermission = statuses['notifications'] ?? false;
         _hasOverlayPermission = hasOverlay;
       });
     }
@@ -378,9 +386,12 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
       if (groq.isEmpty) {
         await prefs.remove(_kGroqKeyPrefsKey);
       } else {
-        await prefs.setString(kChittiModelPrefsKey, _chittiModelId);
         await prefs.setString(_kGroqKeyPrefsKey, groq);
       }
+      // Persist the selected provider independently of any one provider key.
+      // Otherwise selecting Gemini/DeepSeek/Claude before configuring Groq
+      // silently resets on the next launch.
+      await prefs.setString(kChittiModelPrefsKey, _chittiModelId);
       if (gemini.isEmpty) {
         await prefs.remove(_kGeminiKeyPrefsKey);
       } else {
@@ -408,10 +419,15 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
       await prefs.setString(_kCallAnsweringModeKey, _callAnsweringMode);
       await prefs.setString(_kCallAudioRouteKey, _callAudioRoute);
       await prefs.setBool(_kCallRecordingEnabledKey, _callRecordingEnabled);
+      await prefs.setBool(
+        GuruOverlayService.kActionOnlyModeKey,
+        _actionOnlyMode,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Admin AI Co-Pilot keys saved on this device.'),),
+          content: Text('Admin AI Co-Pilot keys saved on this device.'),
+        ),
       );
     } catch (e) {
       if (mounted) {
@@ -442,14 +458,19 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
         fillColor: _bg,
         prefixIcon: Icon(Icons.smart_toy_rounded, color: accent, size: 20),
         border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       ),
       items: options
-          .map((m) => DropdownMenuItem<String>(
-              value: m, child: Text(m, overflow: TextOverflow.ellipsis),),)
+          .map(
+            (m) => DropdownMenuItem<String>(
+              value: m,
+              child: Text(m, overflow: TextOverflow.ellipsis),
+            ),
+          )
           .toList(),
       onChanged: (v) {
         if (v != null) onChanged(v);
@@ -481,7 +502,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
         Text(
           "Chitti's Voice",
           style: GoogleFonts.outfit(
-              color: _text, fontWeight: FontWeight.w700, fontSize: 13,),
+            color: _text,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
         ),
         const SizedBox(height: 4),
         Text(
@@ -599,7 +623,7 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
     if (!_hasOverlayPermission) {
       await ChittiAccessibilityBridge.instance.requestOverlayPermission();
     }
-    await Future.delayed(const Duration(milliseconds: 1000));
+    await Future<void>.delayed(const Duration(milliseconds: 1000));
     final statuses =
         await ChittiAccessibilityBridge.instance.checkCallPermissions();
     final hasOverlay =
@@ -610,18 +634,45 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
             (statuses['answerCalls'] ?? false) &&
             (statuses['readCallLog'] ?? false);
         _hasMicPermission = statuses['recordAudio'] ?? false;
+        _hasContactsPermission = statuses['readContacts'] ?? false;
+        _hasNotificationPermission = statuses['notifications'] ?? false;
         _hasOverlayPermission = hasOverlay;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _hasCallPermission && _hasMicPermission && _hasOverlayPermission
+            _hasCallPermission &&
+                    _hasMicPermission &&
+                    _hasOverlayPermission &&
+                    _hasContactsPermission &&
+                    _hasNotificationPermission
                 ? 'All Call Assistant permissions granted!'
                 : 'Some permissions were denied. Please grant them in Settings.',
           ),
         ),
       );
     }
+  }
+
+  Future<void> _requestDefaultPhoneApp() async {
+    final outcome = await ChittiAccessibilityBridge.instance
+        .requestDefaultDialerRole();
+    // The OS role picker is external to Flutter. Re-read after returning so
+    // the card reflects the actual grant rather than the fact that a picker
+    // was merely launched.
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await _checkDefaultDialer();
+    if (!mounted || _isDefaultDialer) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          outcome.contains('settings') || outcome.contains('dialog')
+              ? 'In Default apps, choose Allin1 Admin under Phone app, then return here.'
+              : outcome,
+        ),
+        duration: const Duration(seconds: 6),
+      ),
+    );
   }
 
   Widget _buildCallAssistantSection() {
@@ -636,7 +687,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
             Text(
               'Chitti AI Call Assistant',
               style: GoogleFonts.outfit(
-                  color: _text, fontWeight: FontWeight.w700, fontSize: 13,),
+                color: _text,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
             ),
           ],
         ),
@@ -651,13 +705,17 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
           title: Text(
             'Enable Call Assistant',
             style: GoogleFonts.outfit(
-                color: _text, fontSize: 13.5, fontWeight: FontWeight.w600,),
+              color: _text,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           subtitle: Text(
             _callAssistantEnabled ? 'Active (Auto-answers calls)' : 'Inactive',
             style: GoogleFonts.outfit(
-                color: _callAssistantEnabled ? Colors.green : _muted,
-                fontSize: 11,),
+              color: _callAssistantEnabled ? Colors.green : _muted,
+              fontSize: 11,
+            ),
           ),
           value: _callAssistantEnabled,
           activeThumbColor: _red,
@@ -671,6 +729,39 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
             final prefs = await SharedPreferences.getInstance();
             await prefs.setBool(_kCallAssistantEnabledKey, val);
           },
+        ),
+        ValueListenableBuilder<bool>(
+          valueListenable: ChittiOverlayService.doubleTapToOpen,
+          builder: (context, doubleTap, _) => SwitchListTile(
+            title: Text(
+              'Chitti Bubble: Single Tap = Back, Double Tap = Open',
+              style: GoogleFonts.outfit(
+                color: _text,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              doubleTap
+                  ? 'Single tap goes Back; double tap opens Chitti'
+                  : 'Single tap opens Chitti directly',
+              style: GoogleFonts.outfit(
+                color: _muted,
+                fontSize: 11,
+              ),
+            ),
+            value: doubleTap,
+            activeThumbColor: _purple,
+            activeTrackColor: _purple.withValues(alpha: 0.3),
+            inactiveThumbColor: _muted,
+            contentPadding: EdgeInsets.zero,
+            onChanged: (val) async {
+              ChittiOverlayService.doubleTapToOpen.value = val;
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setBool(
+                  ChittiOverlayService.kDoubleTapToOpenKey, val);
+            },
+          ),
         ),
         const SizedBox(height: 12),
         // NEW (Aug 31 2026 — Option A, default-dialer role): the real
@@ -708,9 +799,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                           ? 'Chitti is the default Phone app — real speaker control is active'
                           : 'Real speaker control needs Chitti to be the default Phone app',
                       style: GoogleFonts.outfit(
-                          color: _text,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,),
+                        color: _text,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -722,7 +814,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                 "This replaces this phone's calling app with Chitti so it can "
                 'switch a real call to the speaker.',
                 style: GoogleFonts.outfit(
-                    color: _muted, fontSize: 11, height: 1.3,),
+                  color: _muted,
+                  fontSize: 11,
+                  height: 1.3,
+                ),
               ),
               if (!_isDefaultDialer) ...[
                 const SizedBox(height: 10),
@@ -730,14 +825,7 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                   width: double.infinity,
                   child: OutlinedButton(
                     onPressed: () async {
-                      final outcome = await ChittiAccessibilityBridge.instance
-                          .requestDefaultDialerRole();
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                            content: Text(outcome),
-                            duration: const Duration(seconds: 5),),
-                      );
+                      await _requestDefaultPhoneApp();
                     },
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: _red),
@@ -758,7 +846,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
         Text(
           'How Chitti answers a screened call',
           style: GoogleFonts.outfit(
-              color: _text, fontSize: 13.5, fontWeight: FontWeight.w600,),
+            color: _text,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 8),
         _AnsweringModeOption(
@@ -800,7 +891,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
         Text(
           'Call audio route (acoustic bridge tests)',
           style: GoogleFonts.outfit(
-              color: _text, fontSize: 13.5, fontWeight: FontWeight.w600,),
+            color: _text,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 8),
         _AnsweringModeOption(
@@ -836,7 +930,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
           title: Text(
             'Record screened calls',
             style: GoogleFonts.outfit(
-                color: _text, fontSize: 13, fontWeight: FontWeight.w600,),
+              color: _text,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           subtitle: Text(
             _callRecordingEnabled
@@ -869,11 +966,14 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
           title: Text(
             '"Hey Chitti" wake word (background)',
             style: GoogleFonts.outfit(
-                color: _text, fontSize: 13, fontWeight: FontWeight.w600,),
+              color: _text,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           subtitle: Text(
             _wakeWordEnabled
-                ? 'On — always listening for "Hey Chitti", even in the background. Uses extra battery.'
+                ? ChittiWakeWordService.instance.configurationStatus
                 : 'Off — say nothing, mic stays fully idle until you tap the assistant yourself.',
             style: GoogleFonts.outfit(
               color: _wakeWordEnabled ? _amberWarn : _muted,
@@ -894,6 +994,7 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
             } else {
               await ChittiWakeWordService.instance.stop();
             }
+            if (mounted) setState(() {});
           },
         ),
         const SizedBox(height: 12),
@@ -901,15 +1002,19 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
           title: Text(
             'Enable Morning Briefing',
             style: GoogleFonts.outfit(
-                color: _text, fontSize: 13.5, fontWeight: FontWeight.w600,),
+              color: _text,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           subtitle: Text(
             _morningBriefingEnabled
                 ? 'Active (Vocal summary at launch)'
                 : 'Inactive',
             style: GoogleFonts.outfit(
-                color: _morningBriefingEnabled ? Colors.green : _muted,
-                fontSize: 11,),
+              color: _morningBriefingEnabled ? Colors.green : _muted,
+              fontSize: 11,
+            ),
           ),
           value: _morningBriefingEnabled,
           activeThumbColor: _red,
@@ -937,10 +1042,29 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
               _permissionStatusRow('Record Call Audio', _hasMicPermission),
               const SizedBox(height: 8),
               _permissionStatusRow(
-                  'Appear on Top (Overlay)', _hasOverlayPermission,),
+                'Appear on Top (Overlay)',
+                _hasOverlayPermission,
+              ),
               const SizedBox(height: 8),
-              _permissionStatusRow('Follow You Across Apps (Accessibility)',
-                  _accessibilityServiceEnabled,),
+              _permissionStatusRow(
+                'Follow You Across Apps (Accessibility)',
+                _accessibilityServiceEnabled,
+              ),
+              const SizedBox(height: 8),
+              _permissionStatusRow(
+                'Read Contacts (name/number resolution)',
+                _hasContactsPermission,
+              ),
+              const SizedBox(height: 8),
+              _permissionStatusRow(
+                'Call Controls Notification',
+                _hasNotificationPermission,
+              ),
+              const SizedBox(height: 8),
+              _permissionStatusRow(
+                'Default Phone App',
+                _isDefaultDialer,
+              ),
               if (!_accessibilityServiceEnabled) ...[
                 const SizedBox(height: 8),
                 SizedBox(
@@ -951,15 +1075,17 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                       backgroundColor: _red.withValues(alpha: 0.15),
                       side: const BorderSide(color: _red),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 8),
                     ),
                     child: Text(
                       'Enable Accessibility',
                       style: GoogleFonts.outfit(
-                          color: _red,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,),
+                        color: _red,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ),
@@ -968,14 +1094,56 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                   child: Text(
                     "Opens system Settings — find Chitti in the list and turn it on. Come back here and you'll see a confirmation.",
                     style: GoogleFonts.outfit(
-                        color: _muted, fontSize: 10.5, height: 1.3,),
+                      color: _muted,
+                      fontSize: 10.5,
+                      height: 1.3,
+                    ),
                   ),
                 ),
               ],
               const SizedBox(height: 12),
+              if (!_isDefaultDialer)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _requestDefaultPhoneApp,
+                    icon: const Icon(Icons.phone_in_talk_rounded, size: 17),
+                    label: Text(
+                      'Set Allin1 Admin as Default Phone App',
+                      style: GoogleFonts.outfit(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _red.withValues(alpha: 0.18),
+                      foregroundColor: _red,
+                      side: const BorderSide(color: _red),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+              if (!_isDefaultDialer)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Android must confirm this in system settings. Select Allin1 Admin once; returning here verifies the result.',
+                    style: GoogleFonts.outfit(
+                      color: _muted,
+                      fontSize: 10.5,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              if (!_isDefaultDialer) const SizedBox(height: 12),
               if (!_hasCallPermission ||
                   !_hasMicPermission ||
-                  !_hasOverlayPermission)
+                  !_hasOverlayPermission ||
+                  !_hasContactsPermission ||
+                  !_hasNotificationPermission)
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
@@ -984,15 +1152,17 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                       backgroundColor: _purple.withValues(alpha: 0.2),
                       side: const BorderSide(color: _purple),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 8),
                     ),
                     child: Text(
                       'Request Call Permissions',
                       style: GoogleFonts.outfit(
-                          color: _purple,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,),
+                        color: _purple,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 )
@@ -1000,15 +1170,19 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.check_circle_rounded,
-                        color: Colors.green, size: 16,),
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: Colors.green,
+                      size: 16,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       'Permissions configured successfully',
                       style: GoogleFonts.outfit(
-                          color: Colors.green,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,),
+                        color: Colors.green,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
@@ -1016,30 +1190,6 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
           ),
         ),
         const SizedBox(height: 12),
-        // NEW (Aug 31 2026 — debug-log viewer, right where the admin is
-        // already looking after a test call).
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                  builder: (_) => const ChittiDebugLogsScreen(),),
-            ),
-            icon: const Icon(Icons.bug_report_rounded, color: _red, size: 18),
-            label: Text(
-              'View Call Debug Logs',
-              style: GoogleFonts.outfit(
-                  color: _red, fontWeight: FontWeight.w600, fontSize: 12.5,),
-            ),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: _red),
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
         // NEW (Sep 1 2026 — Nizam: "as a ceo and admin other nan
         // oruthane pakkurathunala athuku thani monitoring ui namma
         // admin app la irukanum"). One screen showing where every
@@ -1050,20 +1200,28 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
           child: OutlinedButton.icon(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                  builder: (_) => const ChittiDevMonitorScreen(),),
+                builder: (_) => const ChittiDevMonitorScreen(),
+              ),
             ),
-            icon: const Icon(Icons.monitor_heart_rounded,
-                color: _purple, size: 18,),
+            icon: const Icon(
+              Icons.monitor_heart_rounded,
+              color: _purple,
+              size: 18,
+            ),
             label: Text(
               'Development Monitor (builds & test APK)',
               style: GoogleFonts.outfit(
-                  color: _purple, fontWeight: FontWeight.w600, fontSize: 12.5,),
+                color: _purple,
+                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
+              ),
             ),
             style: OutlinedButton.styleFrom(
               side: const BorderSide(color: _purple),
               padding: const EdgeInsets.symmetric(vertical: 10),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),),
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
         ),
@@ -1071,7 +1229,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
         Text(
           'AI-Recorded Appointments',
           style: GoogleFonts.outfit(
-              color: _text, fontWeight: FontWeight.w700, fontSize: 12.5,),
+            color: _text,
+            fontWeight: FontWeight.w700,
+            fontSize: 12.5,
+          ),
         ),
         const SizedBox(height: 8),
         _buildAppointmentsList(),
@@ -1092,9 +1253,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
             Text(
               isGranted ? 'Granted' : 'Denied',
               style: GoogleFonts.outfit(
-                  color: isGranted ? Colors.green : _red,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,),
+                color: isGranted ? Colors.green : _red,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(width: 6),
             Icon(
@@ -1201,9 +1363,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                       Text(
                         name,
                         style: GoogleFonts.outfit(
-                            color: _text,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,),
+                          color: _text,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
                       ),
                       Text(
                         dateStr,
@@ -1217,30 +1380,37 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                       Text(
                         phone,
                         style: GoogleFonts.outfit(
-                            color: _red,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,),
+                          color: _red,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const Spacer(),
                       if (localAudioPath != null)
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2,),
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.green.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.mic_rounded,
-                                  color: Colors.green, size: 12,),
+                              const Icon(
+                                Icons.mic_rounded,
+                                color: Colors.green,
+                                size: 12,
+                              ),
                               const SizedBox(width: 3),
                               Text(
                                 'Recorded',
                                 style: GoogleFonts.outfit(
-                                    color: Colors.green,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,),
+                                  color: Colors.green,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ],
                           ),
@@ -1257,9 +1427,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                     child: Text(
                       oneLineSummary,
                       style: GoogleFonts.outfit(
-                          color: _text,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,),
+                        color: _text,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -1269,8 +1440,11 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                       if (localAudioPath != null)
                         IconButton(
                           tooltip: 'Play / Share Voice Recording',
-                          icon: const Icon(Icons.play_circle_fill_rounded,
-                              color: Colors.green, size: 22,),
+                          icon: const Icon(
+                            Icons.play_circle_fill_rounded,
+                            color: Colors.green,
+                            size: 22,
+                          ),
                           onPressed: () async {
                             final file = File(localAudioPath);
                             if (file.existsSync()) {
@@ -1283,8 +1457,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                             } else if (audioUrl != null) {
                               final uri = Uri.parse(audioUrl);
                               if (await canLaunchUrl(uri)) {
-                                await launchUrl(uri,
-                                    mode: LaunchMode.externalApplication,);
+                                await launchUrl(
+                                  uri,
+                                  mode: LaunchMode.externalApplication,
+                                );
                               }
                             }
                           },
@@ -1292,8 +1468,11 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                       if (localTranscriptPath != null)
                         IconButton(
                           tooltip: 'Share Transcript',
-                          icon: const Icon(Icons.description_rounded,
-                              color: Colors.orange, size: 20,),
+                          icon: const Icon(
+                            Icons.description_rounded,
+                            color: Colors.orange,
+                            size: 20,
+                          ),
                           onPressed: () async {
                             final file = File(localTranscriptPath);
                             if (file.existsSync()) {
@@ -1309,8 +1488,11 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                       if (localAudioPath != null && audioUrl == null)
                         IconButton(
                           tooltip: 'Backup audio to Cloud',
-                          icon: const Icon(Icons.cloud_upload_rounded,
-                              color: Colors.blue, size: 20,),
+                          icon: const Icon(
+                            Icons.cloud_upload_rounded,
+                            color: Colors.blue,
+                            size: 20,
+                          ),
                           onPressed: () async {
                             try {
                               final file = File(localAudioPath);
@@ -1332,8 +1514,10 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                        content: Text(
-                                            'Audio successfully backed up to Cloud!',),),
+                                      content: Text(
+                                        'Audio successfully backed up to Cloud!',
+                                      ),
+                                    ),
                                   );
                                 }
                               }
@@ -1348,8 +1532,11 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                         ),
                       IconButton(
                         tooltip: 'Send SMS',
-                        icon: const Icon(Icons.sms_rounded,
-                            color: _purple, size: 18,),
+                        icon: const Icon(
+                          Icons.sms_rounded,
+                          color: _purple,
+                          size: 18,
+                        ),
                         onPressed: () async {
                           final uri = Uri.parse('sms:$phone');
                           if (await canLaunchUrl(uri)) {
@@ -1359,8 +1546,11 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
                       ),
                       IconButton(
                         tooltip: 'Call Back',
-                        icon: const Icon(Icons.phone_in_talk_rounded,
-                            color: Colors.green, size: 18,),
+                        icon: const Icon(
+                          Icons.phone_in_talk_rounded,
+                          color: Colors.green,
+                          size: 18,
+                        ),
                         onPressed: () async {
                           final uri = Uri.parse('tel:$phone');
                           if (await canLaunchUrl(uri)) {
@@ -1382,272 +1572,405 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: context.colors.surface,
         elevation: 0,
-        title: Text('Admin AI Configuration',
-            style: GoogleFonts.outfit(
-                color: _text, fontWeight: FontWeight.w700, fontSize: 16,),),
+        title: Text(
+          'Admin AI Configuration',
+          style: GoogleFonts.outfit(
+            color: context.colors.appBarForeground,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+          ),
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: _red))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: _card,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: _border),
+          : Stack(
+              children: [
+                // A quiet glassy workspace keeps the dense configuration
+                // controls readable without touching any API or persistence
+                // wiring. The soft colour fields are deliberately clipped by
+                // the page rather than painted into individual controls.
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          context.colors.background,
+                          const Color(0xFF11152A),
+                          context.colors.background,
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.support_agent_rounded,
-                            color: _red, size: 26,),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            "These keys power the Quick Task chatbox's three agents — Groq, Gemini, and DeepSeek. "
-                            'Pick a model under each key; whichever agent is active in Quick Task uses that model as '
-                            'your full admin assistant.',
-                            style: GoogleFonts.outfit(
-                                color: _muted, fontSize: 12.5, height: 1.4,),
-                          ),
+                Positioned(
+                  top: -90,
+                  right: -70,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 260,
+                      height: 260,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            const Color(0xFF6C8CFF).withValues(alpha: 0.18),
+                            Colors.transparent,
+                          ],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    // Which provider CHITTI itself uses. Placed above
-                    // the keys because it is the choice the CTO makes
-                    // often; the keys are pasted once and forgotten.
-                    Text(
-                      "Chitti's brain",
-                      style: GoogleFonts.outfit(
-                        color: _text,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Which provider the Chitti assistant talks to. If its '
-                      'key is missing or revoked, Chitti falls back to '
-                      'whichever one is configured rather than going dead.',
-                      style: GoogleFonts.outfit(
-                        color: _muted,
-                        fontSize: 11.5,
-                        height: 1.35,
+                  ),
+                ),
+                Positioned(
+                  bottom: -130,
+                  left: -100,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 300,
+                      height: 300,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            const Color(0xFFB21FFF).withValues(alpha: 0.12),
+                            Colors.transparent,
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final m in kChittiModels)
-                          ChoiceChip(
-                            selected: _chittiModelId == m.id,
-                            label: Text(
-                              m.label,
+                  ),
+                ),
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Material(
+                    color: context.colors.surface.withValues(alpha: 0.94),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(color: context.colors.border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.support_agent_rounded,
+                                color: _red,
+                                size: 26,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  "These keys power the Quick Task chatbox's three agents — Groq, Gemini, and DeepSeek. "
+                                  'Pick a model under each key; whichever agent is active in Quick Task uses that model as '
+                                  'your full admin assistant.',
+                                  style: GoogleFonts.outfit(
+                                    color: _muted,
+                                    fontSize: 12.5,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          // Which provider CHITTI itself uses. Placed above
+                          // the keys because it is the choice the CTO makes
+                          // often; the keys are pasted once and forgotten.
+                          Text(
+                            "Chitti's brain",
+                            style: GoogleFonts.outfit(
+                              color: _text,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Which provider the Chitti assistant talks to. If its '
+                            'key is missing or revoked, Chitti falls back to '
+                            'whichever one is configured rather than going dead.',
+                            style: GoogleFonts.outfit(
+                              color: _muted,
+                              fontSize: 11.5,
+                              height: 1.35,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              for (final m in kChittiModels)
+                                ChoiceChip(
+                                  selected: _chittiModelId == m.id,
+                                  label: Text(
+                                    m.label,
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: _chittiModelId == m.id
+                                          ? Colors.white
+                                          : _text,
+                                    ),
+                                  ),
+                                  selectedColor: _red,
+                                  backgroundColor: _bg,
+                                  onSelected: (_) =>
+                                      setState(() => _chittiModelId = m.id),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          SwitchListTile(
+                            title: Text(
+                              'Tool-calling mode (Action only)',
                               style: GoogleFonts.outfit(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: _chittiModelId == m.id
-                                    ? Colors.white
-                                    : _text,
+                                color: _text,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            selectedColor: _red,
-                            backgroundColor: _bg,
-                            onSelected: (_) =>
-                                setState(() => _chittiModelId = m.id),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    _buildChittiVoiceSection(),
-                    _buildCallAssistantSection(),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Text('Groq API Key',
-                            style: GoogleFonts.outfit(
-                                color: _text,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,),),
-                        const SizedBox(width: 8),
-                        _AdminKeyStatusChip(controller: _groqCtrl),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _groqCtrl,
-                      obscureText: true,
-                      style: const TextStyle(color: _text),
-                      decoration: InputDecoration(
-                        hintText: 'Paste your Groq API key',
-                        hintStyle: const TextStyle(color: _muted),
-                        prefixIcon: const Icon(Icons.key_rounded, color: _red),
-                        filled: true,
-                        fillColor: _bg,
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _modelDropdown(
-                      value: _groqModel,
-                      options: _kGroqModels,
-                      accent: _red,
-                      onChanged: (v) => setState(() => _groqModel = v),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Text('Gemini API Key',
-                            style: GoogleFonts.outfit(
-                                color: _text,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,),),
-                        const SizedBox(width: 8),
-                        _AdminKeyStatusChip(controller: _geminiCtrl),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _geminiCtrl,
-                      obscureText: true,
-                      style: const TextStyle(color: _text),
-                      decoration: InputDecoration(
-                        hintText: 'Paste your Gemini API key',
-                        hintStyle: const TextStyle(color: _muted),
-                        prefixIcon: const Icon(Icons.auto_awesome_rounded,
-                            color: _purple,),
-                        filled: true,
-                        fillColor: _bg,
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _modelDropdown(
-                      value: _geminiModel,
-                      options: _kGeminiModels,
-                      accent: _purple,
-                      onChanged: (v) => setState(() => _geminiModel = v),
-                    ),
-                    const SizedBox(height: 18),
-                    // NEW (Aug 11 2026): admin-only third agent, used as
-                    // the backup when Groq/Gemini free limits run out.
-                    Row(
-                      children: [
-                        Text('DeepSeek API Key (backup agent)',
-                            style: GoogleFonts.outfit(
-                                color: _text,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,),),
-                        const SizedBox(width: 8),
-                        _AdminKeyStatusChip(controller: _deepseekCtrl),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _deepseekCtrl,
-                      obscureText: true,
-                      style: const TextStyle(color: _text),
-                      decoration: InputDecoration(
-                        hintText: 'Paste your DeepSeek API key',
-                        hintStyle: const TextStyle(color: _muted),
-                        prefixIcon:
-                            const Icon(Icons.bolt_rounded, color: _purple),
-                        filled: true,
-                        fillColor: _bg,
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _modelDropdown(
-                      value: _deepseekModel,
-                      options: _kDeepSeekModels,
-                      accent: _purple,
-                      onChanged: (v) => setState(() => _deepseekModel = v),
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                              'Claude (Anthropic) API Key — Mobile Autonomous Dev',
+                            subtitle: Text(
+                              _actionOnlyMode
+                                  ? 'Chitti performs actions silently; asks only when unclear or approval is required.'
+                                  : 'Normal chat replies are enabled.',
                               style: GoogleFonts.outfit(
+                                  color: _muted, fontSize: 11),
+                            ),
+                            value: _actionOnlyMode,
+                            activeThumbColor: _red,
+                            activeTrackColor: _red.withValues(alpha: 0.3),
+                            inactiveThumbColor: _muted,
+                            contentPadding: EdgeInsets.zero,
+                            onChanged: (value) async {
+                              setState(() => _actionOnlyMode = value);
+                              await GuruOverlayService.instance
+                                  .setActionOnlyMode(value);
+                            },
+                          ),
+                          _buildChittiVoiceSection(),
+                          _buildCallAssistantSection(),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Text(
+                                'Groq API Key',
+                                style: GoogleFonts.outfit(
                                   color: _text,
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 13,),),
-                        ),
-                        const SizedBox(width: 8),
-                        _AdminKeyStatusChip(controller: _anthropicCtrl),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _anthropicCtrl,
-                      obscureText: true,
-                      style: const TextStyle(color: _text),
-                      decoration: InputDecoration(
-                        hintText: 'Paste your Anthropic API key (sk-ant-...)',
-                        hintStyle: const TextStyle(color: _muted),
-                        prefixIcon: const Icon(Icons.psychology_rounded,
-                            color: Colors.deepOrangeAccent,),
-                        filled: true,
-                        fillColor: _bg,
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,),
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              _AdminKeyStatusChip(controller: _groqCtrl),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _groqCtrl,
+                            obscureText: true,
+                            style: const TextStyle(color: _text),
+                            decoration: InputDecoration(
+                              hintText: 'Paste your Groq API key',
+                              hintStyle: const TextStyle(color: _muted),
+                              prefixIcon:
+                                  const Icon(Icons.key_rounded, color: _red),
+                              filled: true,
+                              fillColor: _bg,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          _modelDropdown(
+                            value: _groqModel,
+                            options: _kGroqModels,
+                            accent: _red,
+                            onChanged: (v) => setState(() => _groqModel = v),
+                          ),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Text(
+                                'Gemini API Key',
+                                style: GoogleFonts.outfit(
+                                  color: _text,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              _AdminKeyStatusChip(controller: _geminiCtrl),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _geminiCtrl,
+                            obscureText: true,
+                            style: const TextStyle(color: _text),
+                            decoration: InputDecoration(
+                              hintText: 'Paste your Gemini API key',
+                              hintStyle: const TextStyle(color: _muted),
+                              prefixIcon: const Icon(
+                                Icons.auto_awesome_rounded,
+                                color: _purple,
+                              ),
+                              filled: true,
+                              fillColor: _bg,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          _modelDropdown(
+                            value: _geminiModel,
+                            options: _kGeminiModels,
+                            accent: _purple,
+                            onChanged: (v) => setState(() => _geminiModel = v),
+                          ),
+                          const SizedBox(height: 18),
+                          // NEW (Aug 11 2026): admin-only third agent, used as
+                          // the backup when Groq/Gemini free limits run out.
+                          Row(
+                            children: [
+                              Text(
+                                'DeepSeek API Key (backup agent)',
+                                style: GoogleFonts.outfit(
+                                  color: _text,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              _AdminKeyStatusChip(controller: _deepseekCtrl),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _deepseekCtrl,
+                            obscureText: true,
+                            style: const TextStyle(color: _text),
+                            decoration: InputDecoration(
+                              hintText: 'Paste your DeepSeek API key',
+                              hintStyle: const TextStyle(color: _muted),
+                              prefixIcon: const Icon(Icons.bolt_rounded,
+                                  color: _purple),
+                              filled: true,
+                              fillColor: _bg,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          _modelDropdown(
+                            value: _deepseekModel,
+                            options: _kDeepSeekModels,
+                            accent: _purple,
+                            onChanged: (v) =>
+                                setState(() => _deepseekModel = v),
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  'Claude (Anthropic) API Key — Mobile Autonomous Dev',
+                                  style: GoogleFonts.outfit(
+                                    color: _text,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              _AdminKeyStatusChip(controller: _anthropicCtrl),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _anthropicCtrl,
+                            obscureText: true,
+                            style: const TextStyle(color: _text),
+                            decoration: InputDecoration(
+                              hintText:
+                                  'Paste your Anthropic API key (sk-ant-...)',
+                              hintStyle: const TextStyle(color: _muted),
+                              prefixIcon: const Icon(
+                                Icons.psychology_rounded,
+                                color: Colors.deepOrangeAccent,
+                              ),
+                              filled: true,
+                              fillColor: _bg,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          _modelDropdown(
+                            value: _anthropicModel,
+                            options: _kAnthropicModels,
+                            accent: Colors.deepOrangeAccent,
+                            onChanged: (v) =>
+                                setState(() => _anthropicModel = v),
+                          ),
+                          const SizedBox(height: 22),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: _saving ? null : _save,
+                              icon: _saving
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.save_rounded,
+                                      color: Colors.white,
+                                    ),
+                              label: Text(
+                                _saving ? 'Saving...' : 'Save Keys',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _red,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    _modelDropdown(
-                      value: _anthropicModel,
-                      options: _kAnthropicModels,
-                      accent: Colors.deepOrangeAccent,
-                      onChanged: (v) => setState(() => _anthropicModel = v),
-                    ),
-                    const SizedBox(height: 22),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: _saving ? null : _save,
-                        icon: _saving
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.white,),
-                              )
-                            : const Icon(Icons.save_rounded,
-                                color: Colors.white,),
-                        label: Text(
-                          _saving ? 'Saving...' : 'Save Keys',
-                          style: const TextStyle(
-                              color: Colors.white, fontWeight: FontWeight.w700,),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _red,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
     );
   }
@@ -1702,15 +2025,19 @@ class _AnsweringModeOption extends StatelessWidget {
                   Text(
                     title,
                     style: GoogleFonts.outfit(
-                        color: _text,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,),
+                      color: _text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     subtitle,
                     style: GoogleFonts.outfit(
-                        color: _muted, fontSize: 11, height: 1.3,),
+                      color: _muted,
+                      fontSize: 11,
+                      height: 1.3,
+                    ),
                   ),
                 ],
               ),
