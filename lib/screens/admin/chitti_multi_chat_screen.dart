@@ -491,10 +491,10 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
       if (_voiceModeEnabled) {
         unawaited(GuruOverlayService.instance.speakAssistantMessage(reply));
       }
-      final candidates = ChittiMemoryExtractor.extractFromTurn(
-        userText: raw,
-        verifiedAction: isDevTask ? 'admin_task:$raw' : null,
-      );
+      // Only explicit preferences/corrections are extracted here. A
+      // workflow must be recorded by the action-completion path with a real
+      // verifiedAction, never merely because the prompt sounds like a task.
+      final candidates = ChittiMemoryExtractor.extractFromTurn(userText: raw);
       if (candidates.isNotEmpty) {
         final tenantId = FirebaseAuth.instance.currentUser?.uid ?? 'admin';
         for (final c in candidates) {

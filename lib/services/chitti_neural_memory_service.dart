@@ -23,6 +23,7 @@ class ChittiNeuralMemoryService {
     required String insight,
     String tenantId = 'default',
     double confidence = 0.6,
+    DateTime? expiresAt,
   }) async {
     final value = insight.trim();
     final type = dimension.trim().toLowerCase();
@@ -39,6 +40,7 @@ class ChittiNeuralMemoryService {
       'confidence': confidence.clamp(0.0, 1.0),
       'count': (old is Map ? old['count'] as int? ?? 0 : 0) + 1,
       'updatedAt': now,
+      if (expiresAt != null) 'expiresAt': expiresAt.toIso8601String(),
     });
     await _trim(box);
   }
@@ -53,6 +55,11 @@ class ChittiNeuralMemoryService {
         .whereType<Map<dynamic, dynamic>>()
         .map(Map<String, dynamic>.from)
         .where((item) => item['tenantId'] == tenant)
+        .where((item) {
+          final rawExpiry = item['expiresAt'] as String?;
+          final expiry = rawExpiry == null ? null : DateTime.tryParse(rawExpiry);
+          return expiry == null || expiry.isAfter(DateTime.now());
+        })
         .toList();
     final queryTokens = query
         .toLowerCase()
