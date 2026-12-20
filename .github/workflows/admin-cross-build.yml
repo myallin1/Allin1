@@ -30,38 +30,18 @@ jobs:
           mkdir -p "$HOME/.gradle/init.d"
           cat > "$HOME/.gradle/init.d/maven-mirror.gradle" <<'EOF'
           def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
-          gradle.settingsEvaluated { settings ->
-            def repos = settings.pluginManagement.repositories
-            repos.all { repo ->
-              if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
-                repo.url = uri(mirrorUrl)
-              }
+          def rewriteRepo = { repo ->
+            if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+              repo.url = uri(mirrorUrl)
             }
-            def mirrorRepo = repos.maven { url = uri(mirrorUrl) }
-            repos.remove(mirrorRepo)
-            repos.add(0, mirrorRepo)
+          }
+          gradle.settingsEvaluated { settings ->
+            settings.pluginManagement.repositories.all(rewriteRepo)
+            settings.dependencyResolutionManagement.repositories.all(rewriteRepo)
           }
           allprojects {
-            buildscript {
-              def bRepos = repositories
-              bRepos.all { repo ->
-                if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
-                  repo.url = uri(mirrorUrl)
-                }
-              }
-              def bMirror = bRepos.maven { url = uri(mirrorUrl) }
-              bRepos.remove(bMirror)
-              bRepos.add(0, bMirror)
-            }
-            def pRepos = repositories
-            pRepos.all { repo ->
-              if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
-                repo.url = uri(mirrorUrl)
-              }
-            }
-            def pMirror = pRepos.maven { url = uri(mirrorUrl) }
-            pRepos.remove(pMirror)
-            pRepos.add(0, pMirror)
+            buildscript.repositories.all(rewriteRepo)
+            repositories.all(rewriteRepo)
           }
           EOF
 
