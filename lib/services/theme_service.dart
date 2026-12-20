@@ -1,13 +1,14 @@
 // ================================================================
-// ThemeService — 5-way app theme switcher
+// ThemeService — 6-way app theme switcher
 // ================================================================
 // Per Nizam's request: instead of the old 2-option (Purple/NJ Tech)
-// dropdown, customers can now pick from 5 distinct themes:
+// dropdown, customers can now pick from 6 distinct themes:
 //   1. pink_white    — brand pink & white, always light
 //   2. dark_purple   — brand purple, always dark
 //   3. system_dark   — neutral Material dark (no brand pink), always dark
 //   4. system_light  — neutral Material light (no brand pink), always light
 //   5. multicolor    — vibrant multi-hue accent theme, light background
+//   6. pink_gradient — brand pink with a REAL two-shade gradient, light
 // "system_dark"/"system_light" are neutral (non-branded) looks for
 // people who want a plain dark/light UI instead of the pink branding
 // — they are fixed choices in this dropdown, not tied to the phone's
@@ -241,7 +242,15 @@ class AppBrandTheme {
           backgroundColor: primary,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          // Vertical padding MUST stay zero; height comes from minimumSize.
+          // This used to be `vertical: 16`, which left no room for the
+          // label inside the many fixed-height boxes this app wraps
+          // buttons in — SizedBox(height: 40) gave the text just 8dp, and
+          // a Text clips its own overflow (an Icon does not), so the
+          // customer saw the top half of every button word. Raising this
+          // value back up re-breaks all of them at once.
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          minimumSize: const Size.fromHeight(48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
           ),
@@ -251,7 +260,9 @@ class AppBrandTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: primary,
           side: const BorderSide(color: borderPink),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+          // Same rule as the filled button above — see that comment.
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          minimumSize: const Size.fromHeight(48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
           ),
@@ -410,7 +421,15 @@ class AppBrandTheme {
           backgroundColor: primary,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          // Vertical padding MUST stay zero; height comes from minimumSize.
+          // This used to be `vertical: 16`, which left no room for the
+          // label inside the many fixed-height boxes this app wraps
+          // buttons in — SizedBox(height: 40) gave the text just 8dp, and
+          // a Text clips its own overflow (an Icon does not), so the
+          // customer saw the top half of every button word. Raising this
+          // value back up re-breaks all of them at once.
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          minimumSize: const Size.fromHeight(48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
           ),
@@ -420,7 +439,9 @@ class AppBrandTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: primary,
           side: BorderSide(color: primary.withValues(alpha: 0.4)),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+          // Same rule as the filled button above — see that comment.
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          minimumSize: const Size.fromHeight(48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
           ),
@@ -536,7 +557,7 @@ class MulticolorTheme {
               Color(0xFFFF6B35),
               Color(0xFFFFC900),
               Color(0xFF4FD1C5),
-              Color(0xFF6C63FF)
+              Color(0xFF6C63FF),
             ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -546,7 +567,7 @@ class MulticolorTheme {
               Color(0xFF6C63FF),
               Color(0xFF4FD1C5),
               Color(0xFFFFC900),
-              Color(0xFFFF6B35)
+              Color(0xFFFF6B35),
             ],
             begin: Alignment.topCenter,
             end: Alignment.bottomRight,
@@ -562,14 +583,37 @@ class MulticolorTheme {
   }
 }
 
+// ── Theme #6: Pink Dual Shade (brand pink + real gradient, light) ──
+// Same pink brand look as #1 (pink_white) but with a REAL two/three-shade
+// gradient instead of a flat pink. The gradient is not hand-authored
+// here — AppBrandTheme.light() derives AppBrandGradients.primary from the
+// three colours below ([primary, secondary, tertiary] = pink -> deep-pink
+// -> light-pink), so any surface that reads the theme's primary gradient
+// (e.g. the Mobiles section, see screens/mobiles/mobile_hub_screen.dart)
+// gets the pink dual-shade look automatically. This is the look the
+// Diwali banner style is modelled on.
+class NJPinkGradientTheme {
+  static ThemeData light() {
+    return AppBrandTheme.light(
+      primary: const Color(0xFFF83488),
+      secondary: const Color(0xFFC2185B),
+      tertiary: const Color(0xFFFF7EB6),
+    );
+  }
+}
+
 class ThemeService extends ChangeNotifier {
   ThemeService() {
     unawaited(_loadTheme());
   }
 
-  static const String _prefsKey = 'customer_theme_key';
+  static const String _legacyThemePrefsKey = 'customer_theme_key';
+  static const String _legacyIconPrefsKey = 'customer_icon_theme_key';
 
-  // FIX (Nizam's 5-theme request): expanded from the old 2-option
+  String get _prefsKey => 'theme_key_$currentAppVariant';
+  String get _iconPrefsKey => 'icon_theme_key_$currentAppVariant';
+
+  // FIX (Nizam's theme request): expanded from the old 2-option
   // (purple/nj_tech) dropdown to 5 distinct themes. Old saved
   // 'purple'/'nj_tech' values are mapped forward in _loadTheme() so
   // existing installs don't reset to a random theme after this update.
@@ -579,13 +623,32 @@ class ThemeService extends ChangeNotifier {
     'system_dark',
     'system_light',
     'multicolor',
+    'pink_gradient',
+  ];
+
+  // Keep every settings surface in sync with the service. A theme added here
+  // automatically becomes available to the customer, hero, seller, and admin
+  // pickers instead of requiring four separate edits.
+  static const List<Map<String, String>> themeOptions = [
+    {'key': 'pink_white', 'label': 'Pink & White'},
+    {'key': 'dark_purple', 'label': 'Dark Purple'},
+    {'key': 'system_dark', 'label': 'System Dark'},
+    {'key': 'system_light', 'label': 'System Light'},
+    {'key': 'multicolor', 'label': 'Multicolor'},
+    {'key': 'pink_gradient', 'label': 'Pink Dual Shade'},
+  ];
+
+  static const List<Map<String, String>> iconThemeOptions = [
+    {'key': 'pink_white_3d', 'label': 'Pink & White 3D'},
+    {'key': 'multicolor', 'label': 'Multicolor'},
+    {'key': 'photo_realistic', 'label': 'Photo Realistic'},
   ];
 
   // DEFAULT PER APP (Aug 19 2026, Nizam: sellers rejected the dark UI —
   // "business dull feel iruku dark la").
   //
   // The Seller app now starts on a LIGHT theme. Only the default
-  // changes: the picker in seller_settings_screen still offers all five,
+  // changes: the picker in seller_settings_screen still offers all six,
   // and a seller who has already chosen one keeps it, because
   // _loadTheme() overwrites this with their saved value on startup.
   //
@@ -594,8 +657,6 @@ class ThemeService extends ChangeNotifier {
       currentAppVariant == 'seller' ? 'system_light' : 'pink_white';
 
   String get themeKey => _themeKey;
-
-  static const String _iconPrefsKey = 'customer_icon_theme_key';
 
   // User requested 'pink_white_3d' to be the default icon theme
   String _iconThemeKey = 'pink_white_3d';
@@ -611,6 +672,8 @@ class ThemeService extends ChangeNotifier {
         return 'System Light';
       case 'multicolor':
         return 'Multicolor';
+      case 'pink_gradient':
+        return 'Pink Dual Shade';
       case 'pink_white':
       default:
         return 'Pink & White';
@@ -629,6 +692,8 @@ class ThemeService extends ChangeNotifier {
         return SystemLightTheme.light();
       case 'multicolor':
         return MulticolorTheme.light();
+      case 'pink_gradient':
+        return NJPinkGradientTheme.light();
       case 'pink_white':
       default:
         return NJPinkWhiteTheme.light();
@@ -636,6 +701,9 @@ class ThemeService extends ChangeNotifier {
   }
 
   Future<void> setTheme(String themeKey) async {
+    if (!themeKeys.contains(themeKey)) {
+      return;
+    }
     if (themeKey == _themeKey) {
       return;
     }
@@ -648,6 +716,9 @@ class ThemeService extends ChangeNotifier {
   }
 
   Future<void> setIconTheme(String iconThemeKey) async {
+    if (!iconThemeOptions.any((option) => option['key'] == iconThemeKey)) {
+      return;
+    }
     if (iconThemeKey == _iconThemeKey) {
       return;
     }
@@ -662,23 +733,36 @@ class ThemeService extends ChangeNotifier {
   Future<void> _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
     final savedTheme = prefs.getString(_prefsKey);
+    final legacyTheme = currentAppVariant == 'customer'
+        ? prefs.getString(_legacyThemePrefsKey)
+        : null;
     // No early return when savedTheme is null: a customer who only ever
     // changed the ICON theme has no color key saved, and returning here
     // dropped their icon choice on every restart.
-    if (savedTheme != null) {
+    if (savedTheme != null || legacyTheme != null) {
       // Map old 2-theme keys forward so existing installs keep a sensible
       // equivalent instead of silently resetting.
-      _themeKey = switch (savedTheme) {
+      final candidate = savedTheme ?? legacyTheme!;
+      _themeKey = switch (candidate) {
         'nj_tech' => 'pink_white',
         'purple' => 'dark_purple',
-        _ when themeKeys.contains(savedTheme) => savedTheme,
+        _ when themeKeys.contains(candidate) => candidate,
         _ => _themeKey,
       };
+      if (savedTheme == null && legacyTheme != null) {
+        await prefs.setString(_prefsKey, _themeKey);
+      }
     }
 
     final savedIconTheme = prefs.getString(_iconPrefsKey);
-    if (savedIconTheme != null) {
-      _iconThemeKey = savedIconTheme;
+    final legacyIconTheme = currentAppVariant == 'customer'
+        ? prefs.getString(_legacyIconPrefsKey)
+        : null;
+    if (savedIconTheme != null || legacyIconTheme != null) {
+      _iconThemeKey = savedIconTheme ?? legacyIconTheme!;
+      if (savedIconTheme == null && legacyIconTheme != null) {
+        await prefs.setString(_iconPrefsKey, _iconThemeKey);
+      }
     }
 
     notifyListeners();

@@ -28,6 +28,12 @@ import 'package:flutter/foundation.dart';
 class AdminShellNav {
   AdminShellNav._();
 
+  static const int overviewTabIndex = 0;
+  static const int servicesTabIndex = 1;
+  static const int chittiAiTabIndex = 2;
+  static const int devTabIndex = 3;
+  static const int aiStudioTabIndex = 4;
+
   /// Index of the GitHub/Browser tab in the admin shell's IndexedStack.
   static const int webTabIndex = 5;
 
@@ -35,12 +41,21 @@ class AdminShellNav {
   /// IndexedStack (Sep 22 2026).
   static const int claudeTabIndex = 6;
 
+  /// Index of the Calls / Call Testing Hub tab in the admin shell's
+  /// IndexedStack.
+  static const int callsTabIndex = 7;
+
   static void Function(int index)? _switcher;
+  static bool Function()? _backHandler;
 
   /// Called by the shell's State in initState, and cleared in dispose so
   /// a stale closure can never setState on a dead State.
-  static void register(void Function(int index) switcher) {
+  static void register(
+    void Function(int index) switcher, {
+    bool Function()? backHandler,
+  }) {
     _switcher = switcher;
+    _backHandler = backHandler;
   }
 
   static void unregister(void Function(int index) switcher) {
@@ -49,7 +64,22 @@ class AdminShellNav {
     // NOT guarantee they are the same object. identical() here would
     // silently fail to clear the callback on dispose, leaving a closure
     // holding a dead State alive for the life of the process.
-    if (_switcher == switcher) _switcher = null;
+    if (_switcher == switcher) {
+      _switcher = null;
+      _backHandler = null;
+    }
+  }
+
+  /// Steps back to the previous Admin bottom tab if history exists.
+  static bool goBackTab() {
+    final handler = _backHandler;
+    if (handler == null) return false;
+    try {
+      return handler();
+    } catch (e) {
+      debugPrint('[AdminShellNav] goBackTab failed: $e');
+      return false;
+    }
   }
 
   /// Brings a bottom tab to the front, if the shell is currently up.

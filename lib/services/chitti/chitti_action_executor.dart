@@ -36,38 +36,49 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app_navigator.dart' show navigatorKey;
 import '../../config/app_variant.dart';
 import '../../screens/admin/admin_ride_tracking_detail_screen.dart';
 import '../../screens/admin/admin_web_tabs_screen.dart';
 import '../../screens/bike_taxi/bike_booking_screen.dart';
 import '../../screens/service_request_tracking_screen.dart';
 import '../../screens/sos_screen.dart';
+import '../../services/antigravity_bridge_service.dart';
 import '../admin_ai_audit_tools.dart';
 import '../admin_kyc_vision_service.dart';
 import '../admin_kyc_write_service.dart';
+import '../admin_shell_nav.dart';
 import '../app_error_log_service.dart';
 import '../auth_prompt_service.dart';
 import '../auth_service.dart';
 import '../chitti_memory_service.dart';
+import '../chitti_neural_memory_service.dart';
 import '../chitti_order_memory_service.dart';
 import '../chitti_status_lookup_service.dart';
+import '../chitti_work_history_service.dart';
 import '../dynamic_app_layout_service.dart';
 import '../gemini_api_service.dart';
 import '../grocery_ai_notes_service.dart';
 import '../guru_admin_api_service.dart';
 import '../localization_service.dart';
+import '../prefs_cache.dart';
+import '../route_breadcrumb_observer.dart';
 import '../service_request_service.dart';
 import '../voice_booking_intent_service.dart';
 import 'chitti_accessibility_bridge.dart';
+import 'chitti_contact_resolver.dart';
 import 'chitti_dev_monitor_service.dart';
 import 'chitti_dev_task_service.dart';
 import 'chitti_hero_voice.dart';
 import 'chitti_host_bridge.dart';
+import 'chitti_knowledge_graph_service.dart';
+import 'chitti_persistent_memory_service.dart';
 import 'chitti_role_lookup_service.dart';
 import 'chitti_screen_guide.dart';
 import 'chitti_screen_loop.dart';
@@ -180,16 +191,31 @@ class ChittiActionExecutor {
     // cost of the check is nothing.
     if (!ChittiToolRegistry.isAllowedFor(action)) {
       debugPrint(
-          '[ChittiActionExecutor] refused "$action" in $currentAppVariant',);
+        '[ChittiActionExecutor] refused "$action" in $currentAppVariant',
+      );
       return const ChittiActionResult();
     }
 
     try {
       switch (action) {
         case 'system_perform_action':
-          return await _executeSystemAction(args);
+          return await _executeSystemAction(args, context: context);
         case 'navigate_to_section':
           return _navigate(args);
+        case 'navigate_back':
+          return await _navigateBack();
+        case 'save_shop_memory':
+          return await _saveShopMemory(args);
+        case 'save_work_item':
+          return await _saveWorkItem(args);
+        case 'list_work_history':
+          return await _listWorkHistory();
+        case 'rename_work_item':
+          return await _renameWorkItem(args);
+        case 'archive_work_item':
+          return await _archiveWorkItem(args);
+        case 'share_work_item':
+          return _shareWorkItem(args);
         case 'book_transport':
           return await _bookTransport(args);
         case 'add_to_grocery_cart':
@@ -208,6 +234,8 @@ class ChittiActionExecutor {
           return _shareReferral();
         case 'open_external_app':
           return await _openExternalApp(args);
+        case 'send_whatsapp':
+          return await _sendWhatsApp(args);
 
         // ── reads ──────────────────────────────────────────────────
         //
@@ -443,12 +471,25 @@ class ChittiActionExecutor {
           return await _approveDevPlan(args, isTamil: languageCode == 'ta');
         case 'check_pr_status':
           return await _checkPrStatus(args, isTamil: languageCode == 'ta');
+        case 'switch_active_project':
+          return await _switchActiveProject(
+            args,
+            isTamil: languageCode == 'ta',
+          );
+        case 'get_project_status':
+          return await _getProjectStatus(args, isTamil: languageCode == 'ta');
         case 'get_app_error_logs':
           return await _getAppErrorLogs(args, isTamil: languageCode == 'ta');
         case 'create_dev_task_from_error':
-          return await _createDevTaskFromError(args, isTamil: languageCode == 'ta');
+          return await _createDevTaskFromError(
+            args,
+            isTamil: languageCode == 'ta',
+          );
         case 'rearrange_admin_layout':
-          return await _rearrangeAdminLayout(args, isTamil: languageCode == 'ta');
+          return await _rearrangeAdminLayout(
+            args,
+            isTamil: languageCode == 'ta',
+          );
         case 'open_admin_browser':
           return await _openAdminBrowser(args, isTamil: languageCode == 'ta');
         case 'browse_admin_url':
@@ -496,6 +537,188 @@ class ChittiActionExecutor {
     }
   }
 
+  static Future<ChittiActionResult> _saveShopMemory(
+    Map<String, dynamic> args,
+  ) async {
+    final dimension = (args['dimension'] as String?)?.trim() ?? '';
+    final insight = (args['insight'] as String?)?.trim() ?? '';
+    if (dimension.isEmpty || insight.isEmpty || insight.length > 240) {
+      return const ChittiActionResult(
+        success: false,
+        text: 'I need one short fact and its category to remember it.',
+      );
+    }
+    await ChittiNeuralMemoryService.instance.record(
+      dimension: dimension,
+      insight: insight,
+      tenantId: _memoryTenantId(),
+    );
+    // Keep the existing shop-insight store, and also connect the same
+    // explicit fact to the bounded general memory + graph neighbourhood.
+    // None of these stores accept secrets or raw transcripts.
+    await ChittiPersistentMemoryService.instance.remember(
+      category: dimension,
+      value: insight,
+      source: 'chitti_save_shop_memory',
+    );
+    await ChittiKnowledgeGraphService.instance.rememberEpisode(
+      label: insight,
+      description: '$dimension: $insight',
+      type: 'memory',
+    );
+    return const ChittiActionResult(
+      text: 'I saved that preference for this account.',
+    );
+  }
+
+  static String _memoryTenantId() {
+    try {
+      return FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
+    } catch (_) {
+      return 'anonymous';
+    }
+  }
+
+  static Future<ChittiActionResult> _saveWorkItem(
+    Map<String, dynamic> args,
+  ) async {
+    final title = (args['title'] as String?)?.trim() ?? '';
+    if (title.isEmpty || title.length > 160) {
+      return const ChittiActionResult(
+        success: false,
+        text: 'Work title should be short so I can find it later.',
+      );
+    }
+    final existing = await ChittiWorkHistoryService.instance.list(
+      includeArchived: true,
+    );
+    final sameTitle = existing.where(
+      (item) => item.title.toLowerCase() == title.toLowerCase(),
+    );
+    final id = sameTitle.isEmpty
+        ? 'work_${DateTime.now().microsecondsSinceEpoch}'
+        : sameTitle.first.id;
+    var resumeRoute = (args['resumeRoute'] as String?)?.trim() ?? '';
+    var resumeArgs = <String, dynamic>{};
+    final rawResumeArgs = args['resumeArgs'];
+    if (rawResumeArgs is Map) {
+      resumeArgs = Map<String, dynamic>.from(rawResumeArgs);
+    }
+    if (!isRouteSafeToRestore(resumeRoute)) {
+      resumeRoute = '';
+      resumeArgs = <String, dynamic>{};
+    }
+    if (resumeRoute.isEmpty) {
+      try {
+        final breadcrumb = await PrefsCache.loadBreadcrumb();
+        if (breadcrumb != null && isRouteSafeToRestore(breadcrumb.route)) {
+          resumeRoute = breadcrumb.route;
+          resumeArgs = breadcrumb.args ?? <String, dynamic>{};
+        }
+      } catch (_) {
+        // Work saving must still succeed if breadcrumb storage is unavailable.
+      }
+    }
+    await ChittiWorkHistoryService.instance.save(
+      ChittiWorkItem(
+        id: id,
+        title: title,
+        updatedAt: DateTime.now(),
+        filePath: (args['filePath'] as String?)?.trim() ?? '',
+        summary: (args['summary'] as String?)?.trim() ?? '',
+        stage: (args['stage'] as String?)?.trim() ?? 'draft',
+        appVariant: currentAppVariant,
+        resumeRoute: resumeRoute,
+        resumeArgs: resumeArgs,
+      ),
+    );
+    return ChittiActionResult(
+      text: 'Saved “$title”. I can resume this work after a restart.',
+      suggestions: const <String>['Show work history', 'Continue this work'],
+    );
+  }
+
+  static Future<ChittiActionResult> _listWorkHistory() async {
+    final items = await ChittiWorkHistoryService.instance.list();
+    if (items.isEmpty) {
+      return const ChittiActionResult(text: 'No saved work items yet.');
+    }
+    final lines = items.take(8).map((item) {
+      final stage = item.stage.isEmpty ? 'draft' : item.stage;
+      return '• ${item.title} — $stage';
+    }).join('\n');
+    return ChittiActionResult(
+      text: 'Saved work history:\n$lines',
+      suggestions: <String>[items.first.title, 'Continue ${items.first.title}'],
+    );
+  }
+
+  static Future<ChittiActionResult> _renameWorkItem(
+    Map<String, dynamic> args,
+  ) async {
+    final current = (args['current_title'] as String?)?.trim() ?? '';
+    final next = (args['new_title'] as String?)?.trim() ?? '';
+    if (current.isEmpty || next.isEmpty || next.length > 160) {
+      return const ChittiActionResult(
+        success: false,
+        text: 'Tell me the current work name and the new short name.',
+      );
+    }
+    final items = await ChittiWorkHistoryService.instance.list(
+      includeArchived: true,
+    );
+    final match = items.where(
+      (item) => item.title.toLowerCase() == current.toLowerCase(),
+    );
+    if (match.isEmpty) {
+      return ChittiActionResult(
+        success: false,
+        text: 'I could not find “$current”.',
+      );
+    }
+    await ChittiWorkHistoryService.instance.rename(match.first.id, next);
+    return ChittiActionResult(text: 'Renamed “$current” to “$next”.');
+  }
+
+  static Future<ChittiActionResult> _archiveWorkItem(
+    Map<String, dynamic> args,
+  ) async {
+    final title = (args['title'] as String?)?.trim() ?? '';
+    if (title.isEmpty) {
+      return const ChittiActionResult(
+        success: false,
+        text: 'Tell me which saved work should be archived.',
+      );
+    }
+    final items = await ChittiWorkHistoryService.instance.list(
+      includeArchived: true,
+    );
+    final match = items.where(
+      (item) => item.title.toLowerCase() == title.toLowerCase(),
+    );
+    if (match.isEmpty) {
+      return ChittiActionResult(
+        success: false,
+        text: 'I could not find “$title”.',
+      );
+    }
+    await ChittiWorkHistoryService.instance.archive(match.first.id);
+    return ChittiActionResult(
+      text: 'Archived “$title”. It is still saved and can be restored later.',
+    );
+  }
+
+  static ChittiActionResult _shareWorkItem(Map<String, dynamic> args) {
+    final title = (args['title'] as String?)?.trim() ?? 'saved work';
+    final section = chittiSectionByKey('work_history', currentAppVariant);
+    return ChittiActionResult(
+      text: 'I opened the share flow for “$title”. Review it and choose '
+          'WhatsApp or another app before sending.',
+      openScreen: section?.builder,
+      openScreenLabel: section?.label,
+    );
+  }
+
   // ── handlers ──────────────────────────────────────────────────────
 
   // FIX (Sep 7 2026 audit): this used to be shadowed by a duplicate
@@ -515,7 +738,9 @@ class ChittiActionExecutor {
   // as a SUCCESS to anything checking .success, which is exactly the
   // signal ChittiTaskChain's "stop on first failure" rule depends on.
   static Future<ChittiActionResult> _executeSystemAction(
-      Map<String, dynamic> args,) async {
+    Map<String, dynamic> args, {
+    required BuildContext context,
+  }) async {
     final bridge = ChittiAccessibilityBridge.instance;
     final isGranted = await bridge.isPermissionGranted();
     if (!isGranted) {
@@ -540,35 +765,63 @@ class ChittiActionExecutor {
       case 'click':
         if (targetText.isEmpty) {
           return const ChittiActionResult(
-              success: false, text: 'What element should I click?',);
+            success: false,
+            text: 'What element should I click?',
+          );
         }
         final ok = await bridge.clickElement(targetText);
         final feedback =
             ok ? 'Clicked $targetText' : 'Could not find $targetText to click';
         return ChittiActionResult(
-            success: ok, text: feedback, spokenTextOverride: feedback,);
+          success: ok,
+          text: feedback,
+          spokenTextOverride: feedback,
+        );
       case 'type':
         final ok = await bridge.inputText(targetText, inputValue);
         final feedback = ok
             ? 'Typed $inputValue in $targetText'
             : 'Could not find input field $targetText';
         return ChittiActionResult(
-            success: ok, text: feedback, spokenTextOverride: feedback,);
+          success: ok,
+          text: feedback,
+          spokenTextOverride: feedback,
+        );
       case 'scroll':
         final ok = await bridge.scroll(scrollDirection);
         final feedback = ok ? 'Scrolled $scrollDirection' : 'Could not scroll';
         return ChittiActionResult(
-            success: ok, text: feedback, spokenTextOverride: feedback,);
+          success: ok,
+          text: feedback,
+          spokenTextOverride: feedback,
+        );
       case 'go_back':
-        final ok = await bridge.goBack();
+        // Prefer the Flutter app's own route stack. This returns to the last
+        // customer screen in both Tamil and English voice flows, instead of
+        // asking the native accessibility bridge to guess which app state to
+        // leave. Native back remains the fallback for system-owned screens.
+        final navigator = Navigator.of(context, rootNavigator: true);
+        final bool ok;
+        if (navigator.canPop()) {
+          navigator.pop();
+          ok = true;
+        } else {
+          ok = await bridge.goBack();
+        }
         final feedback = ok ? 'Went back' : 'Could not go back';
         return ChittiActionResult(
-            success: ok, text: feedback, spokenTextOverride: feedback,);
+          success: ok,
+          text: feedback,
+          spokenTextOverride: feedback,
+        );
       case 'go_home':
         final ok = await bridge.goHome();
         final feedback = ok ? 'Went home' : 'Could not go home';
         return ChittiActionResult(
-            success: ok, text: feedback, spokenTextOverride: feedback,);
+          success: ok,
+          text: feedback,
+          spokenTextOverride: feedback,
+        );
       case 'read_screen':
         final screenText = await bridge.readScreen();
         return ChittiActionResult(
@@ -578,17 +831,25 @@ class ChittiActionExecutor {
       case 'launch_app':
         if (targetText.isEmpty) {
           return const ChittiActionResult(
-              success: false, text: 'Which app should I open?',);
+            success: false,
+            text: 'Which app should I open?',
+          );
         }
         final ok = await bridge.launchApp(targetText);
         final feedback =
             ok ? 'Opened $targetText' : 'Could not open $targetText';
         return ChittiActionResult(
-            success: ok, text: feedback, spokenTextOverride: feedback,);
+          success: ok,
+          text: feedback,
+          spokenTextOverride: feedback,
+        );
       default:
         final feedback = 'Unknown action type: $actionType';
         return ChittiActionResult(
-            success: false, text: feedback, spokenTextOverride: feedback,);
+          success: false,
+          text: feedback,
+          spokenTextOverride: feedback,
+        );
     }
   }
 
@@ -607,11 +868,50 @@ class ChittiActionExecutor {
         suggestions: <String>['Order food', 'Book a ride', 'My orders'],
       );
     }
+    if (currentAppVariant == 'admin' &&
+        !(navigatorKey.currentState?.canPop() ?? false)) {
+      final tabIndex = switch (section.key) {
+        'admin_home' => AdminShellNav.overviewTabIndex,
+        'admin_ai_settings' => AdminShellNav.chittiAiTabIndex,
+        'admin_ai_dev_studio' => AdminShellNav.aiStudioTabIndex,
+        'admin_call_testing_hub' => AdminShellNav.callsTabIndex,
+        _ => null,
+      };
+      if (tabIndex != null) {
+        AdminShellNav.openTab(tabIndex);
+        return ChittiActionResult(
+          text: 'Switched to ${section.label}.',
+          suggestions: const ['Show me something else', 'Go back'],
+        );
+      }
+    }
     return ChittiActionResult(
       text: 'Sure! Opening ${section.label} for you now.',
       suggestions: const ['Show me something else', 'Go back to chat'],
       openScreen: section.builder,
       openScreenLabel: section.label,
+    );
+  }
+
+  static Future<ChittiActionResult> _navigateBack() async {
+    final navigator = navigatorKey.currentState;
+    if (navigator?.canPop() ?? false) {
+      navigator!.pop();
+      return const ChittiActionResult(
+        text: 'Going back to the previous screen.',
+      );
+    }
+    if (currentAppVariant == 'admin' && AdminShellNav.goBackTab()) {
+      return const ChittiActionResult(
+        text: 'Going back to the previous tab.',
+      );
+    }
+    final didGoBack = await ChittiAccessibilityBridge.instance.goBack();
+    return ChittiActionResult(
+      success: didGoBack,
+      text: didGoBack
+          ? 'Going back to the previous screen.'
+          : 'There is no previous screen to go back to.',
     );
   }
 
@@ -1002,8 +1302,38 @@ class ChittiActionExecutor {
         );
 
       case 'call':
-        final phone =
+        var phone =
             (args['phone'] as String?)?.replaceAll(RegExp(r'[^\d+]'), '') ?? '';
+        final contactName = (args['contactName'] as String?)?.trim();
+        if (phone.isEmpty && contactName != null && contactName.isNotEmpty) {
+          final granted =
+              await FlutterContacts.requestPermission(readonly: true);
+          if (!granted) {
+            return const ChittiActionResult(
+              success: false,
+              text: 'Allow Contacts access so I can find that person.',
+            );
+          }
+          final contacts =
+              await FlutterContacts.getContacts(withProperties: true);
+          final matches = ChittiContactResolver.rank(contacts, contactName);
+          if (matches.isEmpty) {
+            return ChittiActionResult(
+              success: false,
+              text: 'I could not find a contact matching "$contactName".',
+            );
+          }
+          if (matches.length > 1) {
+            final names = matches.take(3).map((c) => c.displayName).join(', ');
+            return ChittiActionResult(
+              success: false,
+              text:
+                  'I found more than one match: $names. Which one should I call?',
+            );
+          }
+          phone = matches.first.phones.first.number
+              .replaceAll(RegExp(r'[^\d+]'), '');
+        }
         final uri =
             phone.isNotEmpty ? Uri.parse('tel:$phone') : Uri.parse('tel:');
         if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
@@ -1021,6 +1351,55 @@ class ChittiActionExecutor {
           suggestions: <String>['WhatsApp', 'Maps', 'Call'],
         );
     }
+  }
+
+  static Future<ChittiActionResult> _sendWhatsApp(
+    Map<String, dynamic> args,
+  ) async {
+    final phone =
+        (args['phone'] as String?)?.replaceAll(RegExp(r'[^\d+]'), '') ?? '';
+    final message = (args['message'] as String?)?.trim() ?? '';
+    if (phone.isEmpty || message.isEmpty) {
+      return const ChittiActionResult(
+        success: false,
+        text: 'I need both the recipient number and the message.',
+      );
+    }
+    final bridge = ChittiAccessibilityBridge.instance;
+    if (!await bridge.isPermissionGranted()) {
+      await bridge.openSettings();
+      return const ChittiActionResult(
+        success: false,
+        text:
+            'Enable Accessibility permission before I send the WhatsApp message.',
+      );
+    }
+    final uri = Uri.parse(
+      'https://wa.me/${phone.replaceAll('+', '')}?text=${Uri.encodeComponent(message)}',
+    );
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      return const ChittiActionResult(
+        success: false,
+        text: 'Could not open WhatsApp.',
+      );
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
+    if (!await bridge.isWhatsAppActive()) {
+      return const ChittiActionResult(
+        success: false,
+        text:
+            'WhatsApp did not become the active app, so I did not send the message.',
+      );
+    }
+    final sent = await bridge.clickElement('Send') ||
+        await bridge.clickElement('SEND') ||
+        await bridge.clickElement('Send message');
+    return ChittiActionResult(
+      success: sent,
+      text: sent
+          ? 'WhatsApp message sent successfully.'
+          : 'The WhatsApp chat opened, but the Send button was not confirmed.',
+    );
   }
 
   static Future<ChittiActionResult> _heroSetOnline(
@@ -1173,11 +1552,13 @@ class ChittiActionExecutor {
   }
 
   static Future<ChittiActionResult> _searchOrder(
-      Map<String, dynamic> args,) async {
+    Map<String, dynamic> args,
+  ) async {
     final query = (args['query'] as String? ?? '').trim();
     if (query.isEmpty) {
       return const ChittiActionResult(
-          text: 'Please provide an order or ride ID to search.',);
+        text: 'Please provide an order or ride ID to search.',
+      );
     }
 
     try {
@@ -1253,11 +1634,13 @@ class ChittiActionExecutor {
   }
 
   static Future<ChittiActionResult> _searchCustomer(
-      Map<String, dynamic> args,) async {
+    Map<String, dynamic> args,
+  ) async {
     final query = (args['query'] as String? ?? '').trim();
     if (query.isEmpty) {
       return const ChittiActionResult(
-          text: 'Please provide a customer name or phone to search.',);
+        text: 'Please provide a customer name or phone to search.',
+      );
     }
 
     try {
@@ -1320,7 +1703,8 @@ class ChittiActionExecutor {
   }
 
   static Future<ChittiActionResult> _generateKycReport(
-      Map<String, dynamic> args,) async {
+    Map<String, dynamic> args,
+  ) async {
     final type = args['type'] as String?;
     final targetUid = args['targetUid'] as String?;
     final result = switch (type) {
@@ -1374,7 +1758,8 @@ class ChittiActionExecutor {
   }
 
   static Future<ChittiActionResult> _executeAdminWriteAction(
-      Map<String, dynamic> args,) async {
+    Map<String, dynamic> args,
+  ) async {
     final actionType = (args['actionType'] as String?) ?? '';
     final isApprove = actionType.startsWith('approve');
     final uid = (args['targetUid'] as String?)?.trim();
@@ -1459,6 +1844,70 @@ class ChittiActionExecutor {
     }
   }
 
+  static Future<ChittiActionResult> _switchActiveProject(
+    Map<String, dynamic> args, {
+    bool isTamil = true,
+  }) async {
+    final projectId =
+        (args['projectId'] as String?)?.trim().toLowerCase() ?? '';
+    if (projectId.isEmpty) {
+      return ChittiActionResult(
+        success: false,
+        text: isTamil
+            ? 'எந்த ப்ராஜெக்ட்டுக்கு மாற வேண்டும் என்று சொல்லுங்கள் பாஸ் (allin1, mbook, cctv, vendor_assistant).'
+            : 'Please specify the project ID to switch to.',
+      );
+    }
+    if (!AntigravityBridgeService.registeredProjects.containsKey(projectId)) {
+      return ChittiActionResult(
+        success: false,
+        text: 'Unknown project "$projectId". Choose a registered project.',
+      );
+    }
+    AntigravityBridgeService.instance.setActiveProject(projectId);
+    final activeId = AntigravityBridgeService.instance.activeProjectId;
+    final path = AntigravityBridgeService.instance.activeProjectPath;
+
+    return ChittiActionResult(
+      text: isTamil
+          ? 'ஆக்டிவ் ப்ராஜெக்ட் "$activeId"-க்கு மாற்றப்பட்டது பாஸ்! ($path)'
+          : 'Active project switched to "$activeId" at $path.',
+      suggestions: const <String>[
+        'Project status',
+        'Create dev task',
+        'Antigravity bridge',
+      ],
+    );
+  }
+
+  static Future<ChittiActionResult> _getProjectStatus(
+    Map<String, dynamic> args, {
+    bool isTamil = true,
+  }) async {
+    final requestedId = (args['projectId'] as String?)?.trim().toLowerCase();
+    final targetId = (requestedId != null && requestedId.isNotEmpty)
+        ? requestedId
+        : AntigravityBridgeService.instance.activeProjectId;
+    final targetPath = AntigravityBridgeService.registeredProjects[targetId];
+    if (targetPath == null) {
+      return ChittiActionResult(
+        success: false,
+        text: 'Unknown project "$targetId". Choose a registered project.',
+      );
+    }
+
+    return ChittiActionResult(
+      text: isTamil
+          ? 'ப்ராஜெக்ட்: $targetId\nலோகேஷன்: $targetPath\nநிலை: மொபைலில் இருந்து டாஸ்க் queue-க்கு அனுப்பலாம். IDE worker இணைந்துள்ளதா என்பது இன்னும் உறுதி செய்யப்படவில்லை.'
+          : 'Project: $targetId\nPath: $targetPath\nStatus: Mobile tasks can be queued. IDE worker connection has not been verified.',
+      suggestions: const <String>[
+        'Switch project',
+        'Create dev task',
+        'Antigravity bridge',
+      ],
+    );
+  }
+
   static Future<ChittiActionResult> _sendSms(Map<String, dynamic> args) async {
     final phoneNumber = (args['phoneNumber'] as String?)?.trim() ?? '';
     final message = (args['message'] as String?)?.trim() ?? '';
@@ -1486,8 +1935,9 @@ class ChittiActionExecutor {
     }
   }
 
-  static Future<ChittiActionResult> _readRecentSms(
-      {bool isTamil = true,}) async {
+  static Future<ChittiActionResult> _readRecentSms({
+    bool isTamil = true,
+  }) async {
     final list = await ChittiAccessibilityBridge.instance.getRecentSms();
     if (list.isEmpty) {
       return ChittiActionResult(
@@ -1527,8 +1977,9 @@ class ChittiActionExecutor {
     );
   }
 
-  static Future<ChittiActionResult> _summarizeLastCall(
-      {bool isTamil = true,}) async {
+  static Future<ChittiActionResult> _summarizeLastCall({
+    bool isTamil = true,
+  }) async {
     try {
       final snap = await FirebaseFirestore.instance
           .collection('chitti_appointments')
@@ -1645,7 +2096,14 @@ class ChittiActionExecutor {
       target: (args['step_target'] as String?)?.trim() ?? '',
       text: (args['step_text'] as String?)?.trim() ?? '',
     );
-    final ok = await ChittiScreenLoop.performApproved(step);
+    final approvedScreen = (args['approved_screen'] as String?) ?? '';
+    final previousSteps =
+        (args['previous_steps'] as List?)?.whereType<String>().toList() ??
+            const <String>[];
+    final ok = await ChittiScreenLoop.performApproved(
+      step,
+      approvedScreen: approvedScreen,
+    );
     if (!ok) {
       return ChittiActionResult(
         success: false,
@@ -1660,7 +2118,13 @@ class ChittiActionExecutor {
       );
     }
     return _screenLoopResultToAction(
-      await ChittiScreenLoop.run(goal),
+      await ChittiScreenLoop.run(
+        goal,
+        previousSteps: <String>[
+          ...previousSteps,
+          '${step.action} ${step.target}'.trim(),
+        ],
+      ),
       goal: goal,
       isTamil: isTamil,
     );
@@ -1682,6 +2146,8 @@ class ChittiActionExecutor {
           'step_action': step.action,
           'step_target': step.target,
           'step_text': step.text,
+          'approved_screen': result.pendingScreen,
+          'previous_steps': result.transcript,
         },
       );
     }
@@ -1704,8 +2170,67 @@ class ChittiActionExecutor {
       );
     }
 
-    final engine = ChittiDevEngineTag.fromName(args['engine'] as String?);
-    final result = await ChittiDevTaskService.createIssue(
+    final engine = ChittiDevEngineTag.fromName(
+      (args['engine'] as String?) ?? 'antigravity',
+    );
+    final requestedProject =
+        (args['projectId'] as String?)?.trim().toLowerCase();
+    final activeProject = requestedProject == null || requestedProject.isEmpty
+        ? AntigravityBridgeService.instance.activeProjectId
+        : requestedProject;
+    if (!AntigravityBridgeService.registeredProjects
+        .containsKey(activeProject)) {
+      return ChittiActionResult(
+        success: false,
+        text: 'Unknown project "$activeProject". Choose a registered project.',
+      );
+    }
+    if (engine == ChittiDevEngine.codex && activeProject != 'allin1') {
+      return const ChittiActionResult(
+        success: false,
+        text: 'Codex GitHub issue runner is connected to Allin1 only. '
+            'Choose Allin1 or use the project bridge for this task.',
+      );
+    }
+    if (engine == ChittiDevEngine.antigravity || activeProject != 'allin1') {
+      try {
+        String? imageUrl;
+        if (imageBytes != null) {
+          imageUrl = await AntigravityBridgeService.instance.uploadScreenshot(
+            imageBytes,
+          );
+          if (imageUrl == null) {
+            return const ChittiActionResult(
+              success: false,
+              text: 'Screenshot upload failed. Task was not queued.',
+            );
+          }
+        }
+        final task = await AntigravityBridgeService.instance.submitTask(
+          prompt: '$title\n\n$description',
+          projectId: activeProject,
+          imageUrl: imageUrl,
+          priority: 'high',
+          clientContext: {
+            'source': 'chitti_voice_ai',
+            'requestedEngine': engine.name,
+          },
+        );
+        return ChittiActionResult(
+          text: 'Task ${task.id} queued for $activeProject. Antigravity will '
+              'prepare a plan first. Review and approve it in the bridge screen '
+              'before code changes begin.',
+          suggestions: const ['Antigravity bridge', 'Project status'],
+        );
+      } catch (error) {
+        return ChittiActionResult(
+          success: false,
+          text: 'Could not queue the development task: $error',
+        );
+      }
+    }
+
+    final result = await ChittiDevTaskService.createPlanIssue(
       title: title,
       description: description,
       engine: engine,
@@ -1714,9 +2239,9 @@ class ChittiActionExecutor {
 
     if (result.success) {
       return ChittiActionResult(
-        text: 'Done — created "${result.issueTitle}" on GitHub. '
-            '${engine.label} will start working on it now, and I will let '
-            'you know once a pull request is ready for you to review.'
+        text: 'Created plan request "${result.issueTitle}" on GitHub. '
+            'Review ${engine.label} response in Dev Monitor before approving '
+            'code changes.'
             '${result.issueUrl != null ? '\n${result.issueUrl}' : ''}',
         suggestions: const <String>[
           "Today's activity",
@@ -1881,7 +2406,9 @@ class ChittiActionExecutor {
 
     final buffer = StringBuffer();
     if (isTamil) {
-      buffer.writeln('$dateStr-ல மொத்தம் ${summary.total} எரர்(கள்) வந்திருக்கு:');
+      buffer.writeln(
+        '$dateStr-ல மொத்தம் ${summary.total} எரர்(கள்) வந்திருக்கு:',
+      );
       if (summary.criticalCount > 0) {
         buffer.writeln('• Critical: ${summary.criticalCount}');
       }
@@ -2209,9 +2736,12 @@ class ChittiActionExecutor {
     Map<String, dynamic> args, {
     bool isTamil = true,
   }) async {
-    final actionType = (args['action_type'] as String?)?.toLowerCase() ?? 'reorder';
-    final rawSection = (args['section_key'] as String?)?.trim() ?? 'super_admin_home.services';
-    final sectionKey = rawSection.isEmpty ? 'super_admin_home.services' : rawSection;
+    final actionType =
+        (args['action_type'] as String?)?.toLowerCase() ?? 'reorder';
+    final rawSection =
+        (args['section_key'] as String?)?.trim() ?? 'super_admin_home.services';
+    final sectionKey =
+        rawSection.isEmpty ? 'super_admin_home.services' : rawSection;
 
     final rawPriority = args['priority_tiles'];
     final priorityTiles = <String>[];
@@ -2261,7 +2791,8 @@ class ChittiActionExecutor {
       'dev_tasks',
     ];
 
-    final defaultIds = sectionKey.contains('dev') ? defaultDev : defaultServices;
+    final defaultIds =
+        sectionKey.contains('dev') ? defaultDev : defaultServices;
 
     // Fuzzy map keyword to tile ID
     final resolvedTileIds = <String>[];
@@ -2281,7 +2812,8 @@ class ChittiActionExecutor {
       }
     }
 
-    final targetIds = resolvedTileIds.isNotEmpty ? resolvedTileIds : priorityTiles;
+    final targetIds =
+        resolvedTileIds.isNotEmpty ? resolvedTileIds : priorityTiles;
     await DynamicAppLayoutService.instance.moveTilesToFront(
       sectionKey: sectionKey,
       tileIds: targetIds,

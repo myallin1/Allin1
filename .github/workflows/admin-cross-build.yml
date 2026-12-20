@@ -39,7 +39,15 @@ jobs:
           if [ ! -f .env ]; then touch .env; fi
 
       - name: Build Admin Android APK
-        run: flutter build apk --flavor admin -t lib/main_admin.dart --debug
+        run: |
+          for attempt in 1 2 3; do
+            echo "Android build attempt $attempt..."
+            if flutter build apk --flavor admin -t lib/main_admin.dart --debug; then
+              exit 0
+            fi
+            sleep 15
+          done
+          exit 1
 
       - name: Upload Admin Android APK
         uses: actions/upload-artifact@v4

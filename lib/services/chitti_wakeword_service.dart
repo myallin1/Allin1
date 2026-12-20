@@ -36,6 +36,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:porcupine_flutter/porcupine_manager.dart';
 import 'package:provider/provider.dart';
@@ -57,6 +58,7 @@ class ChittiWakeWordService {
 
   PorcupineManager? _manager;
   bool _starting = false;
+  String? _lastStartError;
   // NEW (Sep 22 2026 reaudit — real mic-contention bug). Porcupine's
   // VoiceProcessor and speech_to_text (which GuruOverlayService's own
   // panel uses once it's actually open and listening) cannot both hold
@@ -73,6 +75,10 @@ class ChittiWakeWordService {
   bool _pausedForOverlay = false;
 
   bool get isActive => _manager != null;
+  String get configurationStatus {
+    if (_manager != null) return 'Wake-word engine is active.';
+    return _lastStartError ?? 'Wake-word engine is off.';
+  }
 
   void _onOverlayVisibilityChanged() {
     final showing = GuruOverlayService.instance.isShowing;
@@ -103,9 +109,12 @@ class ChittiWakeWordService {
   Future<void> start() async {
     if (_manager != null || _starting) return;
     _starting = true;
+    PorcupineManager? createdManager;
     try {
       final accessKey = dotenv.env['PICOVOICE_ACCESS_KEY']?.trim() ?? '';
       if (accessKey.isEmpty) {
+        _lastStartError =
+            'Add PICOVOICE_ACCESS_KEY to .env to enable “Hey Chitti”.';
         debugPrint(
           '[ChittiWakeWordService] PICOVOICE_ACCESS_KEY not set in .env — '
           'wake-word stays inactive until Nizam adds one from '
@@ -113,8 +122,24 @@ class ChittiWakeWordService {
         );
         return;
       }
-      final keywordAsset = Platform.isIOS ? _iosKeywordAsset : _androidKeywordAsset;
-      _manager = await PorcupineManager.fromKeywordPaths(
+      final keywordAsset =
+          Platform.isIOS ? _iosKeywordAsset : _androidKeywordAsset;
+      try {
+        final model = await rootBundle.load(keywordAsset);
+        if (model.lengthInBytes == 0) {
+          _lastStartError =
+              'Download the real “Hey Chitti” .ppn model and replace the empty placeholder.';
+          debugPrint(
+              '[ChittiWakeWordService] Empty keyword model: $keywordAsset');
+          return;
+        }
+      } on FlutterError catch (e) {
+        _lastStartError =
+            'Wake-word model is missing from the app: $keywordAsset';
+        debugPrint('[ChittiWakeWordService] Keyword model missing: $e');
+        return;
+      }
+      createdManager = await PorcupineManager.fromKeywordPaths(
         accessKey,
         [keywordAsset],
         _onWakeWordDetected,
@@ -122,6 +147,8 @@ class ChittiWakeWordService {
           debugPrint('[ChittiWakeWordService] runtime error: ${error.message}');
         },
       );
+      _manager = createdManager;
+      _lastStartError = null;
       // FIX (Sep 22 2026 reaudit — real mic-contention bug): if the
       // overlay already happens to be open (e.g. the toggle was
       // flipped on mid-conversation), start already paused instead of
@@ -140,6 +167,14 @@ class ChittiWakeWordService {
       // Nizam has finished the Picovoice Console setup, none of them
       // should ever be fatal.
       debugPrint('[ChittiWakeWordService] start() failed (non-fatal): $e');
+      _lastStartError = 'Wake-word setup failed: $e';
+      try {
+        await createdManager?.stop();
+        await createdManager?.delete();
+      } catch (cleanupError) {
+        debugPrint(
+            '[ChittiWakeWordService] cleanup after start failure failed: $cleanupError');
+      }
       _manager = null;
     } finally {
       _starting = false;
