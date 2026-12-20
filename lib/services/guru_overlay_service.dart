@@ -197,6 +197,13 @@ class GuruOverlayService extends ChangeNotifier {
 
   final List<GuruChatTurn> messages = [];
 
+  // Voice commands can arrive before the previous accessibility/model action
+  // has finished. Do not drop those commands: process them in order, with a
+  // small bound so a noisy microphone cannot create an unbounded backlog.
+  static const int _maxQueuedCommands = 8;
+  final List<String> _queuedCommands = <String>[];
+  bool _drainingCommandQueue = false;
+
   // ── CONTINUE / NEW / HISTORY (Aug 28 2026 — Nizam: "chitti ku
   // customer app mari admin kum continue & new chat option kudu") ──
   //
@@ -797,6 +804,34 @@ class GuruOverlayService extends ChangeNotifier {
   }
 
   Future<void> sendMessage(String text) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    if (_sending || _drainingCommandQueue) {
+      if (_queuedCommands.length < _maxQueuedCommands) {
+        _queuedCommands.add(trimmed);
+        debugPrint(
+          '[Chitti] queued voice command (${_queuedCommands.length}/'
+          '$_maxQueuedCommands): $trimmed',
+        );
+      } else {
+        debugPrint('[Chitti] command queue full; dropping newest command');
+      }
+      return;
+    }
+
+    _drainingCommandQueue = true;
+    try {
+      await _processMessage(trimmed);
+      while (_queuedCommands.isNotEmpty) {
+        final next = _queuedCommands.removeAt(0);
+        await _processMessage(next);
+      }
+    } finally {
+      _drainingCommandQueue = false;
+    }
+  }
+
+  Future<void> _processMessage(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || _sending) return;
     await _loadActionOnlyMode();
