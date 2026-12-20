@@ -1,4 +1,4 @@
-# ================================================================
+﻿# ================================================================
 # deploy_web.ps1 — build + deploy the web apps, safely
 #
 # Two things this exists to prevent, both of which bit us for real:
@@ -268,7 +268,7 @@ function Build-And-Deploy {
     # search silently falls back to wrong results.
     $required = @(
         'build\web\manifest.json',
-        'build\web\flutter_service_worker.js',
+        'build\web\pwa_fallback_sw.js',
         'build\web\assets\.env'
     )
     $missing = $required | Where-Object { -not (Test-Path $_) }

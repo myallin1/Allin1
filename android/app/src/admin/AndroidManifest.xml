@@ -195,5 +195,11 @@
                 <action android:name="android.speech.RecognitionService" />
             </intent-filter>
         </service>
+        <!-- Android 14+ foreground service declaration for Admin keep-alive
+             and optional background wake-word microphone access. -->
+        <service
+            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="microphone|dataSync"
+            android:exported="false" />
     </application>
 </manifest>

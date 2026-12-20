@@ -42,18 +42,22 @@ import '../../screens/admin/admin_db_usage_screen.dart';
 import '../../screens/admin/admin_dialer_screen.dart';
 import '../../screens/admin/admin_hero_dispatch_screen.dart';
 import '../../screens/admin/admin_laptop_control_screen.dart';
+import '../../screens/admin/admin_laptop_host_screen.dart';
+import '../../screens/admin/admin_laptop_screen_view_screen.dart';
 import '../../screens/admin/admin_new_orders_screen.dart';
 import '../../screens/admin/admin_ride_tracking_screen.dart';
 import '../../screens/admin/admin_seller_approval_screen.dart';
 import '../../screens/admin/admin_signature_store_screen.dart';
 import '../../screens/admin/admin_sos_kyc_approvals_screen.dart';
 import '../../screens/admin/admin_wallet_approvals_screen.dart';
+import '../../screens/admin/admin_whatsapp_multi_send_screen.dart';
 import '../../screens/admin/approved_heroes_screen.dart';
 import '../../screens/admin/bug_reports_screen.dart';
 import '../../screens/admin/chitti_conversations_screen.dart';
 import '../../screens/admin/chitti_debug_logs_screen.dart';
 import '../../screens/admin/chitti_dev_monitor_screen.dart';
 import '../../screens/admin/chitti_enquiries_screen.dart';
+import '../../screens/admin/chitti_multi_chat_screen.dart';
 import '../../screens/admin/erode_offers_management_screen.dart';
 import '../../screens/admin/fare_management_screen.dart';
 import '../../screens/admin/hero_approvals_screen.dart';
@@ -954,6 +958,67 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
       'customer history',
     ],
   ),
+  ChittiSection(
+    key: 'admin_chitti_multi_chat',
+    label: 'Chitti Multi-Chat & Agents',
+    description:
+        'Multi-tab task chats, 4-sub-agent orchestrator, offline calling & bridge approvals.',
+    variants: {'admin'},
+    builder: _adminChittiMultiChat,
+    screenType: ChittiMultiChatScreen,
+    aliases: [
+      'multi chat',
+      'chitti multi chat',
+      'task chat',
+      'sub agents',
+      'orchestrator',
+    ],
+  ),
+  ChittiSection(
+    key: 'admin_whatsapp_multi_send',
+    label: 'WhatsApp Multi-Send',
+    description:
+        'Send WhatsApp text/media messages to multiple selected contacts with configurable delays.',
+    variants: {'admin'},
+    builder: _adminWhatsappMultiSend,
+    screenType: AdminWhatsappMultiSendScreen,
+    aliases: [
+      'whatsapp multi send',
+      'bulk whatsapp',
+      'whatsapp broadcast',
+      'multi send',
+    ],
+  ),
+  ChittiSection(
+    key: 'admin_laptop_host',
+    label: 'Windows Remote Host',
+    description:
+        'Host this Windows Admin desktop over WebRTC with PIN-gated remote control.',
+    variants: {'admin'},
+    builder: _adminLaptopHost,
+    screenType: AdminLaptopHostScreen,
+    aliases: [
+      'remote host',
+      'windows host',
+      'share desktop',
+      'host desktop',
+    ],
+  ),
+  ChittiSection(
+    key: 'admin_laptop_remote_view',
+    label: 'Laptop Remote Control',
+    description:
+        'View and control the Windows Admin desktop live over WebRTC.',
+    variants: {'admin'},
+    builder: _adminLaptopRemoteView,
+    screenType: AdminLaptopScreenViewScreen,
+    aliases: [
+      'remote control',
+      'view laptop screen',
+      'control laptop',
+      'laptop screen',
+    ],
+  ),
 ];
 
 /// Sections legal for [variant], in registry order.
@@ -1069,3 +1134,9 @@ Widget _adminCallTestingHub(BuildContext _) =>
     const AdminCallTestingHubScreen();
 Widget _adminDialer(BuildContext _) => const AdminDialerScreen();
 Widget _adminCrm(BuildContext _) => const AdminCrmScreen();
+Widget _adminChittiMultiChat(BuildContext _) => const ChittiMultiChatScreen();
+Widget _adminWhatsappMultiSend(BuildContext _) =>
+    const AdminWhatsappMultiSendScreen();
+Widget _adminLaptopHost(BuildContext _) => const AdminLaptopHostScreen();
+Widget _adminLaptopRemoteView(BuildContext _) =>
+    const AdminLaptopScreenViewScreen();

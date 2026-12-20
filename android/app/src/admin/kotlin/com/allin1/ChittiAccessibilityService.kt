@@ -462,8 +462,12 @@ class ChittiAccessibilityService : AccessibilityService() {
                     "com.whatsapp"
                 else -> return false
             }
+            val mimeType = when (imageFile.extension.lowercase()) {
+                "mp4", "mov", "mkv", "3gp", "webm", "avi" -> "video/*"
+                else -> "image/*"
+            }
             val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/*"
+                type = mimeType
                 `package` = targetPackage
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_TEXT, caption)

@@ -839,8 +839,12 @@ class MainActivity : FlutterActivity() {
                                     result.error("WHATSAPP_NOT_INSTALLED", "WhatsApp or WhatsApp Business is not installed", null)
                                     return@setMethodCallHandler
                                 }
+                                val mimeType = when (imageFile.extension.lowercase()) {
+                                    "mp4", "mov", "mkv", "3gp", "webm", "avi" -> "video/*"
+                                    else -> "image/*"
+                                }
                                 val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                    type = "image/*"
+                                    type = mimeType
                                     `package` = targetPackage
                                     putExtra(android.content.Intent.EXTRA_STREAM, uri)
                                     putExtra(android.content.Intent.EXTRA_TEXT, caption)
