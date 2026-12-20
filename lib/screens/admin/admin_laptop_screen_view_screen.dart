@@ -11,11 +11,15 @@
 // This mirrors backend-admin/screen_share/viewer_test.html's EXACT
 // Firestore contract (field names, subcollection names, session id) - keep
 // both in sync if either changes.
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+const Color _green = Color(0xFF4ADE80);
 const Color _amber = Color(0xFFFFB020);
 
 const String _sessionId = 'nizam_laptop';
@@ -38,10 +42,16 @@ class _AdminLaptopScreenViewScreenState
   Color get _accent => Theme.of(context).colorScheme.secondary;
 
   final RTCVideoRenderer _remoteRenderer = RTCVideoRenderer();
+  final TextEditingController _pinController = TextEditingController();
+  final TextEditingController _textController = TextEditingController();
   RTCPeerConnection? _pc;
+  RTCDataChannel? _controlChannel;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _offerIceSub;
   String _status = 'Not connected.';
   bool _connecting = false;
   bool _connected = false;
+  bool _hostAllowsControl = false;
+  bool _pinAuthorized = false;
 
   DocumentReference<Map<String, dynamic>> get _sessionRef => FirebaseFirestore
       .instance
@@ -56,14 +66,72 @@ class _AdminLaptopScreenViewScreenState
 
   @override
   void dispose() {
-    _teardown();
+    _pinController.dispose();
+    _textController.dispose();
+    unawaited(_teardown());
     _remoteRenderer.dispose();
     super.dispose();
   }
 
   Future<void> _teardown() async {
+    await _offerIceSub?.cancel();
+    _offerIceSub = null;
+    await _controlChannel?.close();
+    _controlChannel = null;
     await _pc?.close();
     _pc = null;
+  }
+
+  void _sendControl(Map<String, dynamic> payload) {
+    final dc = _controlChannel;
+    if (dc == null || dc.state != RTCDataChannelState.RTCDataChannelOpen) {
+      return;
+    }
+    unawaited(dc.send(RTCDataChannelMessage(jsonEncode(payload))));
+  }
+
+  void _attachControlChannel(RTCDataChannel dc) {
+    _controlChannel = dc;
+    dc.onMessage = (msg) {
+      if (msg.isBinary) return;
+      try {
+        final data = jsonDecode(msg.text) as Map<String, dynamic>;
+        if (data['type'] == 'status' && mounted) {
+          setState(() {
+            _hostAllowsControl = data['controlEnabled'] == true;
+            _pinAuthorized = data['pinAuthorized'] == true;
+          });
+        }
+      } catch (_) {}
+    };
+    dc.onDataChannelState = (state) {
+      if (state == RTCDataChannelState.RTCDataChannelClosed && mounted) {
+        setState(() {
+          _hostAllowsControl = false;
+          _pinAuthorized = false;
+        });
+      }
+    };
+  }
+
+  bool get _controlReady => _hostAllowsControl && _pinAuthorized;
+
+  void _handlePointerClick(
+    Offset localPos,
+    Size boxSize,
+    String button,
+  ) {
+    if (!_controlReady || boxSize.width <= 0 || boxSize.height <= 0) return;
+    final nx = (localPos.dx / boxSize.width).clamp(0.0, 1.0);
+    final ny = (localPos.dy / boxSize.height).clamp(0.0, 1.0);
+    _sendControl({'type': 'click', 'x': nx, 'y': ny, 'button': button});
+  }
+
+  void _handlePointerMove(Offset localPos, Size boxSize) {
+    if (!_controlReady || boxSize.width <= 0 || boxSize.height <= 0) return;
+    final nx = (localPos.dx / boxSize.width).clamp(0.0, 1.0);
+    final ny = (localPos.dy / boxSize.height).clamp(0.0, 1.0);
+    _sendControl({'type': 'move', 'x': nx, 'y': ny});
   }
 
   Future<void> _connect() async {
@@ -80,10 +148,12 @@ class _AdminLaptopScreenViewScreenState
         setState(() {
           _connecting = false;
           _status = 'Laptop is not sharing right now.\n'
-              'Open host.html on the laptop and tap "Start Screen Share" first.';
+              'Open Windows Admin App → Laptop Control → Host this Windows desktop first.';
         });
         return;
       }
+
+      await _teardown();
 
       final pc = await createPeerConnection({
         'iceServers': [
@@ -97,6 +167,12 @@ class _AdminLaptopScreenViewScreenState
       });
       _pc = pc;
 
+      pc.onDataChannel = (dc) {
+        if (dc.label == 'control') {
+          _attachControlChannel(dc);
+        }
+      };
+
       pc.onTrack = (event) {
         if (event.streams.isNotEmpty) {
           _remoteRenderer.srcObject = event.streams.first;
@@ -108,7 +184,9 @@ class _AdminLaptopScreenViewScreenState
       final offerCandidates = _sessionRef.collection('offerCandidates');
 
       pc.onIceCandidate = (candidate) {
-        answerCandidates.add(Map<String, dynamic>.from(candidate.toMap() as Map));
+        unawaited(
+          answerCandidates.add(Map<String, dynamic>.from(candidate.toMap() as Map)),
+        );
       };
 
       await pc.setRemoteDescription(
@@ -121,16 +199,18 @@ class _AdminLaptopScreenViewScreenState
         'answer': {'type': answer.type, 'sdp': answer.sdp},
       });
 
-      offerCandidates.snapshots().listen((snapshot) {
+      _offerIceSub = offerCandidates.snapshots().listen((snapshot) {
         for (final change in snapshot.docChanges) {
           if (change.type == DocumentChangeType.added) {
             final c = change.doc.data();
             if (c == null) continue;
-            pc.addCandidate(
-              RTCIceCandidate(
-                c['candidate'] as String?,
-                c['sdpMid'] as String?,
-                c['sdpMLineIndex'] as int?,
+            unawaited(
+              pc.addCandidate(
+                RTCIceCandidate(
+                  c['candidate'] as String?,
+                  c['sdpMid'] as String?,
+                  c['sdpMLineIndex'] as int?,
+                ),
               ),
             );
           }
@@ -153,6 +233,8 @@ class _AdminLaptopScreenViewScreenState
     await _teardown();
     setState(() {
       _connected = false;
+      _hostAllowsControl = false;
+      _pinAuthorized = false;
       _status = 'Disconnected.';
     });
   }
@@ -167,36 +249,89 @@ class _AdminLaptopScreenViewScreenState
         elevation: 0,
         iconTheme: IconThemeData(color: _text),
         title: Text(
-          'Laptop Screen View',
+          'Laptop Remote Control',
           style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700),
         ),
+        actions: [
+          if (_connected)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: (_controlReady ? _green : _amber).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: _controlReady ? _green : _amber,
+                    ),
+                  ),
+                  child: Text(
+                    _controlReady ? 'Control ON' : 'View Only',
+                    style: GoogleFonts.outfit(
+                      color: _controlReady ? _green : _amber,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AspectRatio(
               aspectRatio: 16 / 9,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _border),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: _connected
-                    ? RTCVideoView(_remoteRenderer)
-                    : Center(
-                        child: Icon(
-                          Icons.laptop_mac_outlined,
-                          color: _muted.withValues(alpha: 0.4),
-                          size: 48,
-                        ),
-                      ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final boxSize = Size(constraints.maxWidth, constraints.maxHeight);
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: _connected
+                        ? GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapUp: (d) => _handlePointerClick(
+                              d.localPosition,
+                              boxSize,
+                              'left',
+                            ),
+                            onDoubleTapDown: (d) => _handlePointerClick(
+                              d.localPosition,
+                              boxSize,
+                              'double',
+                            ),
+                            onLongPressStart: (d) => _handlePointerClick(
+                              d.localPosition,
+                              boxSize,
+                              'right',
+                            ),
+                            onPanUpdate: (d) => _handlePointerMove(
+                              d.localPosition,
+                              boxSize,
+                            ),
+                            child: RTCVideoView(_remoteRenderer),
+                          )
+                        : Center(
+                            child: Icon(
+                              Icons.laptop_mac_outlined,
+                              color: _muted.withValues(alpha: 0.4),
+                              size: 48,
+                            ),
+                          ),
+                  );
+                },
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -209,7 +344,7 @@ class _AdminLaptopScreenViewScreenState
                 style: GoogleFonts.outfit(color: _muted, fontSize: 12),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             if (!_connected)
               ElevatedButton.icon(
                 onPressed: _connecting ? null : _connect,
@@ -217,7 +352,9 @@ class _AdminLaptopScreenViewScreenState
                   backgroundColor: _accent,
                   foregroundColor: theme.colorScheme.onSecondary,
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12,),
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -227,19 +364,133 @@ class _AdminLaptopScreenViewScreenState
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white,),
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
                     : const Icon(Icons.wifi_tethering),
                 label: Text(_connecting ? 'Connecting...' : 'Connect'),
               )
-            else
+            else ...[
+              if (!_pinAuthorized)
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _pinController,
+                        keyboardType: TextInputType.number,
+                        maxLength: 4,
+                        style: GoogleFonts.outfit(color: _text),
+                        decoration: InputDecoration(
+                          counterText: '',
+                          labelText: '4-digit Host PIN',
+                          labelStyle: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                          filled: true,
+                          fillColor: _surface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        final pin = _pinController.text.trim();
+                        if (pin.length != 4) return;
+                        _sendControl({'type': 'auth', 'pin': pin});
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _accent,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
+                      ),
+                      icon: const Icon(Icons.lock_open_rounded, size: 18),
+                      label: const Text('Unlock'),
+                    ),
+                  ],
+                ),
+              if (_controlReady) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _textController,
+                        style: GoogleFonts.outfit(color: _text, fontSize: 13),
+                        decoration: InputDecoration(
+                          hintText: 'Type text to send to laptop...',
+                          hintStyle: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                          filled: true,
+                          fillColor: _surface,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: () {
+                        final txt = _textController.text;
+                        if (txt.isEmpty) return;
+                        _sendControl({'type': 'text', 'text': txt});
+                        _textController.clear();
+                      },
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final entry in const <String, String>{
+                      'Enter': 'enter',
+                      'Backspace': 'backspace',
+                      'Esc': 'escape',
+                      'Tab': 'tab',
+                      'Ctrl+C': 'ctrl_c',
+                      'Ctrl+V': 'ctrl_v',
+                      'Alt+Tab': 'alt_tab',
+                    }.entries)
+                      ActionChip(
+                        label: Text(
+                          entry.key,
+                          style: GoogleFonts.outfit(color: _text, fontSize: 11.5),
+                        ),
+                        onPressed: () =>
+                            _sendControl({'type': 'key', 'code': entry.value}),
+                      ),
+                    ActionChip(
+                      label: Text('Scroll ↑', style: GoogleFonts.outfit(color: _text, fontSize: 11.5)),
+                      onPressed: () => _sendControl({'type': 'scroll', 'dy': 240}),
+                    ),
+                    ActionChip(
+                      label: Text('Scroll ↓', style: GoogleFonts.outfit(color: _text, fontSize: 11.5)),
+                      onPressed: () => _sendControl({'type': 'scroll', 'dy': -240}),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
               ElevatedButton.icon(
                 onPressed: _disconnect,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _amber,
                   foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12,),
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -247,6 +498,7 @@ class _AdminLaptopScreenViewScreenState
                 icon: const Icon(Icons.close),
                 label: const Text('Disconnect'),
               ),
+            ],
           ],
         ),
       ),

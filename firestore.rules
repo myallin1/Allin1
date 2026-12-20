@@ -2145,11 +2145,14 @@ service cloud.firestore {
     // LAPTOP CONTROL & SCREEN SHARE (Admin Remote Control)
     // ==============================================================
     match /laptop_control/{deviceId} {
-      allow read, write: if isRealUser() || isAdminAny();
+      allow read, write: if isAdminAny();
     }
 
     match /laptop_screen_share/{sessionId} {
-      allow read, write: if isRealUser() || isAdminAny();
+      allow read, write: if isAdminAny();
+      match /{subcollection}/{docId} {
+        allow read, write: if isAdminAny();
+      }
     }
 
     // ==============================================================

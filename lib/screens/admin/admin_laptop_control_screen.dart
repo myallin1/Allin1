@@ -8,9 +8,11 @@
 // header for why (WiFi Wake-on-LAN is unsupported on this laptop's NIC).
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'admin_laptop_host_screen.dart';
 import 'admin_laptop_screen_view_screen.dart';
 
 const Color _green = Color(0xFF4ADE80);
@@ -159,8 +161,32 @@ class AdminLaptopControlScreen extends StatelessWidget {
                     ),
                   ),
                   icon: const Icon(Icons.screen_share_outlined),
-                  label: const Text('View laptop screen (live)'),
+                  label: const Text('View & control laptop (live)'),
                 ),
+                if (!kIsWeb &&
+                    defaultTargetPlatform == TargetPlatform.windows) ...[
+                  const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminLaptopHostScreen(),
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _green,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.cast_connected_rounded),
+                    label: const Text('Host this Windows desktop (Remote Control)'),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Text(
                   'Remote WAKE is not available on this laptop - its WiFi '
@@ -184,7 +210,7 @@ class AdminLaptopControlScreen extends StatelessWidget {
         title: Text(
           'Put laptop to sleep?',
           style: GoogleFonts.outfit(
-              color: _text(ctx), fontWeight: FontWeight.w700),
+              color: _text(ctx), fontWeight: FontWeight.w700,),
         ),
         content: Text(
           'It will sleep within a few seconds. You cannot wake it '
