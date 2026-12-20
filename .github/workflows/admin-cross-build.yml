@@ -1,0 +1,86 @@
+name: Admin Only Cross-Build (Android + Windows)
+
+on:
+  push:
+    branches:
+      - agent/chitti-orchestrator-cross-build
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.44.2'
+  JAVA_VERSION: '17'
+
+jobs:
+  admin-android:
+    name: Admin Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Create placeholder .env for asset bundling
+        run: |
+          if [ ! -f .env ]; then touch .env; fi
+
+      - name: Build Admin Android APK
+        run: flutter build apk --flavor admin -t lib/main_admin.dart --debug
+
+      - name: Upload Admin Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-android-apk
+          path: build/app/outputs/flutter-apk/app-admin-debug.apk
+          retention-days: 7
+
+  admin-windows:
+    name: Admin Windows App
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Create placeholder .env for asset bundling
+        shell: pwsh
+        run: |
+          if (-not (Test-Path .env)) { New-Item -ItemType File -Path .env | Out-Null }
+
+      - name: Build Admin Windows App
+        shell: pwsh
+        run: flutter build windows -t lib/main_admin.dart --release
+
+      - name: Zip Admin Windows Release
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath admin-windows-app.zip -Force
+
+      - name: Upload Admin Windows App
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-windows-app
+          path: admin-windows-app.zip
+          retention-days: 7
