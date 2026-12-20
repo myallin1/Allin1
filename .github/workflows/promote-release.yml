@@ -83,14 +83,25 @@ jobs:
           cp release_assets/allin1-hero-*.apk promoted/allin1-hero.apk
           cp release_assets/allin1-admin-*.apk promoted/allin1-admin.apk
           cp release_assets/allin1-seller-*.apk promoted/allin1-seller.apk
+          # Also promote Windows admin release bundle if present on the source release.
+          gh release download "$SOURCE_TAG" \
+            --repo "${{ github.repository }}" \
+            --pattern "allin1-admin-windows.zip" \
+            --dir promoted 2>/dev/null || true
 
-          # Delete any existing "latest" release+tag first (--cleanup-tag
-          # removes the git tag too, not just the release) — the apps
-          # always read /releases/latest, so there must be exactly one
-          # non-prerelease release for that to resolve predictably.
-          gh release delete latest --repo myallin1/Allin1-update-release --yes --cleanup-tag 2>/dev/null || true
+          # Use a real semver tag from pubspec.yaml (e.g. v1.0.10) instead of
+          # literal "latest" so AppUpdateChecker._parseVersion() can compare it
+          # against PackageInfo.version on Android & Windows Admin apps.
+          PUBSPEC_VER=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/^version:\s*([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
+          RELEASE_TAG="v${PUBSPEC_VER}"
+          if [ -z "$PUBSPEC_VER" ]; then
+            echo "::error::Could not parse semver version from pubspec.yaml"
+            exit 1
+          fi
 
-          gh release create latest promoted/*.apk \
+          gh release delete "$RELEASE_TAG" --repo myallin1/Allin1-update-release --yes --cleanup-tag 2>/dev/null || true
+
+          gh release create "$RELEASE_TAG" promoted/* \
             --repo myallin1/Allin1-update-release \
-            --title "$TITLE" \
+            --title "$TITLE ($RELEASE_TAG)" \
             --notes "Promoted from myallin1/Allin1 release '$SOURCE_TAG' after in-app admin approval."

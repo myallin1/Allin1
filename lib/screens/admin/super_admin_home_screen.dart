@@ -26,6 +26,7 @@ import '../../services/service_requests_listener.dart';
 import '../../services/sos_dispatch_service.dart';
 import '../../services/session_service.dart';
 import '../../services/web_version_checker.dart';
+import '../../widgets/native_update_button.dart';
 import '../../widgets/admin/admin_reorderable_tile_list.dart';
 import '../../widgets/admin_incoming_call_dialog.dart';
 import '../../widgets/download_app_banner.dart';
@@ -1489,6 +1490,7 @@ class _SuperAdminHomeScreenState extends State<SuperAdminHomeScreen> {
               ],
             ),
           ),
+          const NativeUpdateButton(appVariant: 'admin'),
           IconButton(
             onPressed: () {},
             icon: Icon(
