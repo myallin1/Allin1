@@ -298,6 +298,7 @@ void main() {
     },
     appRunner: () async {
       WidgetsFlutterBinding.ensureInitialized();
+      debugPrint('[main_admin] boot: Flutter binding ready');
       final previousPlatformOnError = PlatformDispatcher.instance.onError;
       PlatformDispatcher.instance.onError = (error, stack) {
         debugPrint('[main_admin] PlatformDispatcher error: $error');
@@ -321,6 +322,7 @@ void main() {
       // complete immediately (nothing to wait for) and _BootLoadingApp is
       // never even built.
       final earlyPrefs = await SharedPreferences.getInstance();
+      debugPrint('[main_admin] boot: shared preferences ready');
       final hasSeenSplashVideoEver =
           earlyPrefs.getBool(_kSplashVideoSeenEverKey) ?? false;
 
@@ -352,6 +354,7 @@ void main() {
       // an actual login action.
       if (!hasSeenSplashVideoEver) {
         await Hive.initFlutter();
+        debugPrint('[main_admin] boot: Hive ready');
       } else {
         unawaited(
           Hive.initFlutter().catchError((Object e) {
@@ -361,20 +364,32 @@ void main() {
       }
 
       try {
+        debugPrint('[main_admin] boot: Firebase initialization started');
         if (Firebase.apps.isEmpty) {
           try {
             await Firebase.initializeApp(
               options: DefaultFirebaseOptions.currentPlatform,
+            ).timeout(
+              const Duration(seconds: 20),
+              onTimeout: () => throw TimeoutException(
+                'Firebase initialization timed out after 20 seconds',
+              ),
             );
           } catch (initErr) {
             debugPrint(
               '[main_admin] Options init error: $initErr, attempting native fallback',
             );
             if (Firebase.apps.isEmpty) {
-              await Firebase.initializeApp();
+              await Firebase.initializeApp().timeout(
+                const Duration(seconds: 10),
+                onTimeout: () => throw TimeoutException(
+                  'Firebase native fallback timed out after 10 seconds',
+                ),
+              );
             }
           }
         }
+        debugPrint('[main_admin] boot: Firebase ready');
         // Enable Firestore offline persistence on web (PWA). Mobile
         // (Android/iOS) already has persistence on by default, so this
         // is guarded to web only; a capped 50MB cache (CTO-specified)
