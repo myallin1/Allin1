@@ -3,6 +3,7 @@
 // HIDDEN — Not for public!
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:app_links/app_links.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -58,6 +59,20 @@ import 'services/theme_service.dart';
 import 'widgets/branded_loading_screen.dart';
 import 'widgets/migration_notice_overlay.dart';
 import 'widgets/permission_consent_gate.dart';
+
+void _adminBootTrace(String message) {
+  final line = '${DateTime.now().toIso8601String()} [main_admin] $message\n';
+  debugPrint(line.trimRight());
+  if (defaultTargetPlatform == TargetPlatform.windows) {
+    try {
+      final log = File(r'C:\Allin1AdminWindows\logs\flutter-boot.log');
+      log.parent.createSync(recursive: true);
+      log.writeAsStringSync(line, mode: FileMode.append, flush: true);
+    } catch (_) {
+      // Diagnostics must never prevent the app from opening.
+    }
+  }
+}
 
 // NEW (per Nizam's request — Admin "WhatsApp model" closed-app alerts):
 // mirrors main_hero.dart's _firebaseMessagingBackgroundHandler. Must be
@@ -272,6 +287,7 @@ class _BootLoadingAppState extends State<_BootLoadingApp> {
 }
 
 void main() {
+  _adminBootTrace('entrypoint reached');
   final previousFlutterOnError = FlutterError.onError;
   FlutterError.onError = (details) {
     debugPrint('[main_admin] Flutter error: ${details.exceptionAsString()}');
@@ -305,6 +321,7 @@ void main() {
     },
     appRunner: () async {
       WidgetsFlutterBinding.ensureInitialized();
+      _adminBootTrace('Flutter binding ready; appRunner started');
       debugPrint('[main_admin] boot: Flutter binding ready');
       final previousPlatformOnError = PlatformDispatcher.instance.onError;
       PlatformDispatcher.instance.onError = (error, stack) {
@@ -329,6 +346,7 @@ void main() {
       // complete immediately (nothing to wait for) and _BootLoadingApp is
       // never even built.
       final earlyPrefs = await SharedPreferences.getInstance();
+      _adminBootTrace('SharedPreferences ready');
       debugPrint('[main_admin] boot: shared preferences ready');
       final hasSeenSplashVideoEver =
           earlyPrefs.getBool(_kSplashVideoSeenEverKey) ?? false;
@@ -361,6 +379,7 @@ void main() {
       // an actual login action.
       if (!hasSeenSplashVideoEver) {
         await Hive.initFlutter();
+        _adminBootTrace('Hive ready');
         debugPrint('[main_admin] boot: Hive ready');
       } else {
         unawaited(
@@ -371,6 +390,7 @@ void main() {
       }
 
       try {
+        _adminBootTrace('Firebase initialization started');
         debugPrint('[main_admin] boot: Firebase initialization started');
         if (Firebase.apps.isEmpty) {
           try {
@@ -397,6 +417,7 @@ void main() {
           }
         }
         debugPrint('[main_admin] boot: Firebase ready');
+        _adminBootTrace('Firebase ready');
         // Enable Firestore offline persistence on web (PWA). Mobile
         // (Android/iOS) already has persistence on by default, so this
         // is guarded to web only; a capped 50MB cache (CTO-specified)
@@ -416,6 +437,7 @@ void main() {
           }
         }
       } on FirebaseException catch (e, stack) {
+        _adminBootTrace('FirebaseException: ${e.code} ${e.message}');
         if (e.code == 'duplicate-app') {
           debugPrint('[main_admin] Firebase already initialized, continuing.');
         } else {
@@ -430,6 +452,7 @@ void main() {
           }
         }
       } catch (e, stack) {
+        _adminBootTrace('Firebase initialization error: $e');
         debugPrint('[main_admin] Firebase init failed: $e\n$stack');
         if (Firebase.apps.isEmpty) {
           runApp(
