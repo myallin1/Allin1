@@ -75,6 +75,10 @@ class _AdminCrmScreenState extends State<AdminCrmScreen>
     final uri = Uri(scheme: 'tel', path: clean);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open dialer for $clean')),
+      );
     }
   }
 
@@ -88,6 +92,10 @@ class _AdminCrmScreenState extends State<AdminCrmScreen>
     final uri = Uri.parse('https://wa.me/$clean?text=$msg');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open WhatsApp for $clean')),
+      );
     }
   }
 

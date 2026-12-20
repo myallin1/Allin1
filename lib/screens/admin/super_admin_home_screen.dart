@@ -25,6 +25,7 @@ import '../../services/pwa_cache_platform_stub.dart'
 import '../../services/service_requests_listener.dart';
 import '../../services/sos_dispatch_service.dart';
 import '../../services/session_service.dart';
+import '../../services/app_update_checker.dart';
 import '../../services/web_version_checker.dart';
 import '../../widgets/native_update_button.dart';
 import '../../widgets/admin/admin_reorderable_tile_list.dart';
@@ -2929,6 +2930,53 @@ Future<void> _runAdminManualUpdateCheck(BuildContext context) async {
       ),
     ),
   );
+
+  if (!kIsWeb) {
+    final hasUpdate = await AppUpdateChecker().isUpdateAvailable();
+    if (!context.mounted) return;
+    navigator.pop();
+    if (!hasUpdate) {
+      ScaffoldMessenger.of(navigator.context).showSnackBar(
+        const SnackBar(
+          content: Text('You already have the latest version.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    final install = await showDialog<bool>(
+      context: navigator.context,
+      builder: (dlg) => AlertDialog(
+        title: const Text('Update Available'),
+        content: const Text(
+          'A newer Admin build is ready. Saved chats, tasks, settings, and '
+          'data will be preserved.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dlg).pop(false),
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dlg).pop(true),
+            child: const Text('Update now'),
+          ),
+        ],
+      ),
+    );
+    if (install == true) {
+      try {
+        await AppUpdateChecker().downloadAndInstall(appVariant: 'admin');
+      } catch (e) {
+        if (navigator.context.mounted) {
+          ScaffoldMessenger.of(navigator.context).showSnackBar(
+            SnackBar(content: Text('Update failed: $e')),
+          );
+        }
+      }
+    }
+    return;
+  }
 
   await WebVersionChecker.instance.checkNow();
   if (!context.mounted) return;

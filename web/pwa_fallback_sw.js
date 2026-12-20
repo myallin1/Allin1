@@ -318,6 +318,80 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   // ================================================================
+  // CACHE-FIRST FOR VERSIONED FLUTTER ASSETS
+  // ================================================================
+  // Flutter puts images, icons, audio, video and bundled fonts under
+  // /assets/ (with stable asset URLs).  These are read-only resources;
+  // sending every one through the generic network-first branch made a
+  // slow online connection delay already-cached screens before the
+  // browser was allowed to use its offline copy.  Keep them in the
+  // current deploy's shell bucket: a stamped CACHE_VERSION clears them
+  // on the next deploy, so an updated asset cannot remain stale forever.
+  // Pure cache-first (zero repeat bandwidth) for immutable bundled fonts,
+  // favicon, and manifest before the broader SWR static-asset rule.
+  const isImmutableCoreAsset =
+    url.pathname === '/manifest.json' ||
+    url.pathname === '/favicon.png' ||
+    (url.pathname.startsWith('/assets/') && /\.(?:ttf|otf|woff2?)$/.test(url.pathname));
+
+  if (isImmutableCoreAsset) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        }).catch(() => new Response('', { status: 504, statusText: 'Offline' }));
+      })
+    );
+    return;
+  }
+
+  const isStaticAsset = !url.pathname.endsWith('/version.json') && (
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/icons/') ||
+    /\.(?:png|jpe?g|gif|svg|webp|avif|woff2?|ttf|otf|mp3|mp4|json)$/.test(
+      url.pathname
+    )
+  );
+
+  if (isStaticAsset) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) {
+          // Return the cached asset immediately, then refresh it in the
+          // background. This keeps repeat opens fast without allowing a
+          // long-lived static asset to remain stale while online.
+          event.waitUntil(
+            fetch(req).then((res) => {
+              if (res && res.status === 200) {
+                return caches.open(CACHE_VERSION).then((cache) =>
+                  cache.put(req, res.clone())
+                );
+              }
+              return undefined;
+            }).catch(() => undefined)
+          );
+          return cached;
+        }
+        return fetch(req).then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        }).catch(() =>
+          new Response('', { status: 504, statusText: 'Offline' })
+        );
+      })
+    );
+    return;
+  }
+
+  // ================================================================
   // ALWAYS NETWORK-FIRST: /version.json
   // ================================================================
   // FIX (Aug 20 2026 — Zero-bandwidth repeat-open architecture):

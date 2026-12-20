@@ -872,8 +872,12 @@ class ChittiActionExecutor {
         !(navigatorKey.currentState?.canPop() ?? false)) {
       final tabIndex = switch (section.key) {
         'admin_home' => AdminShellNav.overviewTabIndex,
+        'admin_service_requests' => AdminShellNav.servicesTabIndex,
         'admin_ai_settings' => AdminShellNav.chittiAiTabIndex,
+        'chitti_dev_monitor' => AdminShellNav.devTabIndex,
         'admin_ai_dev_studio' => AdminShellNav.aiStudioTabIndex,
+        'admin_web_tabs' => AdminShellNav.webTabIndex,
+        'admin_claude_dev_tabs' => AdminShellNav.claudeTabIndex,
         'admin_call_testing_hub' => AdminShellNav.callsTabIndex,
         _ => null,
       };

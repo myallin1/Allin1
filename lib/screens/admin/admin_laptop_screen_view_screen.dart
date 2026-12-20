@@ -52,6 +52,8 @@ class _AdminLaptopScreenViewScreenState
   bool _connected = false;
   bool _hostAllowsControl = false;
   bool _pinAuthorized = false;
+  bool _lockScrollForMouse = false;
+  String? _authError;
 
   DocumentReference<Map<String, dynamic>> get _sessionRef => FirebaseFirestore
       .instance
@@ -100,6 +102,13 @@ class _AdminLaptopScreenViewScreenState
           setState(() {
             _hostAllowsControl = data['controlEnabled'] == true;
             _pinAuthorized = data['pinAuthorized'] == true;
+            if (_pinAuthorized) {
+              _authError = null;
+            } else if (data['pinRotated'] == true) {
+              _authError = 'Too many wrong attempts — host rotated PIN. Enter the new PIN.';
+            } else if (data['authRejected'] == true) {
+              _authError = 'Wrong PIN. Check the Windows Host screen and try again.';
+            }
           });
         }
       } catch (_) {}
@@ -177,6 +186,27 @@ class _AdminLaptopScreenViewScreenState
         if (event.streams.isNotEmpty) {
           _remoteRenderer.srcObject = event.streams.first;
           if (mounted) setState(() => _connected = true);
+        }
+      };
+
+      pc.onConnectionState = (state) {
+        if (!mounted) return;
+        if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
+          setState(() {
+            _connected = true;
+            _status = 'Connected live to Windows Admin desktop.';
+          });
+        } else if (state ==
+                RTCPeerConnectionState.RTCPeerConnectionStateDisconnected ||
+            state == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
+            state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
+          setState(() {
+            _connected = false;
+            _hostAllowsControl = false;
+            _pinAuthorized = false;
+            _lockScrollForMouse = false;
+            _status = 'Connection lost. Tap Connect once the host is sharing.';
+          });
         }
       };
 
@@ -280,6 +310,9 @@ class _AdminLaptopScreenViewScreenState
         ],
       ),
       body: SingleChildScrollView(
+        physics: _lockScrollForMouse
+            ? const NeverScrollableScrollPhysics()
+            : null,
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -372,7 +405,19 @@ class _AdminLaptopScreenViewScreenState
                 label: Text(_connecting ? 'Connecting...' : 'Connect'),
               )
             else ...[
-              if (!_pinAuthorized)
+              if (!_pinAuthorized) ...[
+                if (_authError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      _authError!,
+                      style: GoogleFonts.outfit(
+                        color: const Color(0xFFF87171),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 Row(
                   children: [
                     Expanded(
@@ -413,6 +458,7 @@ class _AdminLaptopScreenViewScreenState
                     ),
                   ],
                 ),
+              ],
               if (_controlReady) ...[
                 const SizedBox(height: 10),
                 Row(
@@ -458,6 +504,10 @@ class _AdminLaptopScreenViewScreenState
                       'Backspace': 'backspace',
                       'Esc': 'escape',
                       'Tab': 'tab',
+                      '↑': 'up',
+                      '↓': 'down',
+                      '←': 'left',
+                      '→': 'right',
                       'Ctrl+C': 'ctrl_c',
                       'Ctrl+V': 'ctrl_v',
                       'Alt+Tab': 'alt_tab',
@@ -470,6 +520,14 @@ class _AdminLaptopScreenViewScreenState
                         onPressed: () =>
                             _sendControl({'type': 'key', 'code': entry.value}),
                       ),
+                    FilterChip(
+                      label: Text(
+                        _lockScrollForMouse ? 'Drag: Mouse' : 'Drag: Page',
+                        style: GoogleFonts.outfit(color: _text, fontSize: 11.5),
+                      ),
+                      selected: _lockScrollForMouse,
+                      onSelected: (v) => setState(() => _lockScrollForMouse = v),
+                    ),
                     ActionChip(
                       label: Text('Scroll ↑', style: GoogleFonts.outfit(color: _text, fontSize: 11.5)),
                       onPressed: () => _sendControl({'type': 'scroll', 'dy': 240}),

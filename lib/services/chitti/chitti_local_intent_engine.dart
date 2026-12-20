@@ -954,18 +954,20 @@ class ChittiLocalIntentEngine {
       ],
     ),
     // ── system automation (offline voice control) ─────────────────
+    // Explicit Android system-back phrases (kept distinct from `navigate_back`
+    // so 'go back' / 'previous screen' don't shadow this rule on admin).
     _IntentRule(
       action: 'system_perform_action',
       variants: {'admin'},
       slots: {'actionType': 'go_back'},
       phrases: [
-        'go back',
-        'back po',
-        'back',
-        'previous screen',
-        'பின்னாடி போ',
-        'பின்னே போ',
-        'முன்னாடி போ',
+        'press system back',
+        'android back',
+        'system back button',
+        'device back',
+        'back button press',
+        'சிஸ்டம் பேக்',
+        'ஆண்ட்ராய்டு பேக்',
       ],
       requiresCommandTone: true,
     ),

@@ -60,6 +60,7 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
   bool _remoteDescSet = false;
   bool _allowControl = false;
   bool _pinAuthorized = false;
+  int _failedPinAttempts = 0;
   String _sessionPin = '';
   String _status = 'Ready to share this Windows desktop to Admin Mobile.';
   String _lastEvent = '—';
@@ -164,13 +165,17 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
           } else if (state ==
               RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
             _pinAuthorized = false;
+            _remoteDescSet = false;
+            _failedPinAttempts = 0;
             _sessionPin = _generatePin();
-            _status = 'Viewer disconnected.';
+            _status = 'Viewer disconnected — PIN rotated, ready for reconnect.';
           } else if (state ==
               RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
             _pinAuthorized = false;
+            _remoteDescSet = false;
+            _failedPinAttempts = 0;
             _sessionPin = _generatePin();
-            _status = 'Connection failed. Restart sharing to retry.';
+            _status = 'Connection failed — PIN rotated. Restart sharing to retry.';
           }
         });
       };
@@ -270,7 +275,10 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
     };
   }
 
-  Future<void> _sendStatusToViewer() async {
+  Future<void> _sendStatusToViewer({
+    bool authRejected = false,
+    bool pinRotated = false,
+  }) async {
     final dc = _controlChannel;
     if (dc == null || dc.state != RTCDataChannelState.RTCDataChannelOpen) return;
     await dc.send(
@@ -279,6 +287,8 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
           'type': 'status',
           'controlEnabled': _allowControl,
           'pinAuthorized': _pinAuthorized,
+          if (authRejected) 'authRejected': true,
+          if (pinRotated) 'pinRotated': true,
         }),
       ),
     );
@@ -296,13 +306,28 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
     if (type == 'auth') {
       final pin = (cmd['pin'] as String? ?? '').trim();
       final ok = pin.isNotEmpty && pin == _sessionPin;
+      var rotated = false;
+      if (ok) {
+        _failedPinAttempts = 0;
+      } else {
+        _failedPinAttempts++;
+        if (_failedPinAttempts >= 5) {
+          _failedPinAttempts = 0;
+          _sessionPin = _generatePin();
+          rotated = true;
+        }
+      }
       if (mounted) {
         setState(() {
           _pinAuthorized = ok;
-          _lastEvent = ok ? 'PIN verified' : 'Invalid PIN attempt';
+          _lastEvent = ok
+              ? 'PIN verified'
+              : (rotated
+                  ? '5 wrong PINs — PIN auto-rotated'
+                  : 'Invalid PIN attempt ($_failedPinAttempts/5)');
         });
       }
-      await _sendStatusToViewer();
+      await _sendStatusToViewer(authRejected: !ok, pinRotated: rotated);
       return;
     }
 

@@ -36,21 +36,29 @@ import '../../screens/admin/admin_ai_settings_screen.dart';
 import '../../screens/admin/admin_antigravity_bridge_screen.dart';
 import '../../screens/admin/admin_app_error_log_screen.dart';
 import '../../screens/admin/admin_call_testing_hub_screen.dart';
+import '../../screens/admin/admin_claude_dev_tabs_screen.dart';
 import '../../screens/admin/admin_crm_screen.dart';
 import '../../screens/admin/admin_dashboard_screen.dart';
 import '../../screens/admin/admin_db_usage_screen.dart';
 import '../../screens/admin/admin_dialer_screen.dart';
+import '../../screens/admin/admin_food_orders_screen.dart';
 import '../../screens/admin/admin_hero_dispatch_screen.dart';
 import '../../screens/admin/admin_laptop_control_screen.dart';
 import '../../screens/admin/admin_laptop_host_screen.dart';
 import '../../screens/admin/admin_laptop_screen_view_screen.dart';
 import '../../screens/admin/admin_new_orders_screen.dart';
+import '../../screens/admin/admin_payment_reconciliation_screen.dart';
 import '../../screens/admin/admin_ride_tracking_screen.dart';
 import '../../screens/admin/admin_seller_approval_screen.dart';
+import '../../screens/admin/admin_seller_payouts_screen.dart';
+import '../../screens/admin/admin_service_requests_screen.dart';
 import '../../screens/admin/admin_signature_store_screen.dart';
 import '../../screens/admin/admin_sos_kyc_approvals_screen.dart';
+import '../../screens/admin/admin_taxi_rides_screen.dart';
 import '../../screens/admin/admin_wallet_approvals_screen.dart';
+import '../../screens/admin/admin_web_tabs_screen.dart';
 import '../../screens/admin/admin_whatsapp_multi_send_screen.dart';
+import '../../screens/admin/admin_whatsapp_studio_screen.dart';
 import '../../screens/admin/approved_heroes_screen.dart';
 import '../../screens/admin/bug_reports_screen.dart';
 import '../../screens/admin/chitti_conversations_screen.dart';
@@ -1019,6 +1027,78 @@ const List<ChittiSection> kChittiSections = <ChittiSection>[
       'laptop screen',
     ],
   ),
+  ChittiSection(
+    key: 'admin_web_tabs',
+    label: 'Admin Web & GitHub',
+    description: 'Embedded GitHub & browser tabs inside the Admin shell.',
+    variants: {'admin'},
+    builder: _adminWebTabs,
+    screenType: AdminWebTabsScreen,
+    aliases: ['admin browser', 'web tab', 'github tab', 'open web tab'],
+  ),
+  ChittiSection(
+    key: 'admin_claude_dev_tabs',
+    label: 'Claude Dev Activity',
+    description: 'Embedded Claude / Codex dev tabs and code review workspace.',
+    variants: {'admin'},
+    builder: _adminClaudeDevTabs,
+    screenType: AdminClaudeDevTabsScreen,
+    aliases: ['claude tab', 'codex tab', 'dev activity', 'claude dev'],
+  ),
+  ChittiSection(
+    key: 'admin_service_requests',
+    label: 'Service & Grocery Requests',
+    description: 'Review incoming grocery, custom food & hero service requests.',
+    variants: {'admin'},
+    builder: _adminServiceRequests,
+    screenType: AdminServiceRequestsScreen,
+    aliases: ['service requests', 'grocery requests', 'custom requests'],
+  ),
+  ChittiSection(
+    key: 'admin_taxi_rides',
+    label: 'Taxi & Rides Admin',
+    description: 'Manage live taxi rides, customers, and escalated rides.',
+    variants: {'admin'},
+    builder: _adminTaxiRides,
+    screenType: AdminTaxiRidesScreen,
+    aliases: ['taxi rides', 'admin rides', 'rides list'],
+  ),
+  ChittiSection(
+    key: 'admin_food_orders',
+    label: 'Food Orders Admin',
+    description: 'Monitor and manage incoming restaurant & food orders.',
+    variants: {'admin'},
+    builder: _adminFoodOrders,
+    screenType: AdminFoodOrdersScreen,
+    aliases: ['food orders', 'restaurant orders', 'hotel orders'],
+  ),
+  ChittiSection(
+    key: 'admin_seller_payouts',
+    label: 'Seller Payouts',
+    description: 'Review and settle pending seller withdrawal requests.',
+    variants: {'admin'},
+    builder: _adminSellerPayouts,
+    screenType: AdminSellerPayoutsScreen,
+    aliases: ['seller payouts', 'payouts', 'withdrawals'],
+  ),
+  ChittiSection(
+    key: 'admin_payment_reconciliation',
+    label: 'Payment Reconciliation',
+    description: 'Reconcile PhonePe, wallet & order payment records.',
+    variants: {'admin'},
+    builder: _adminPaymentReconciliation,
+    screenType: AdminPaymentReconciliationScreen,
+    aliases: ['reconciliation', 'payment audit', 'payment check'],
+  ),
+  ChittiSection(
+    key: 'admin_whatsapp_studio',
+    label: 'WhatsApp Studio',
+    description: 'Parse WhatsApp order messages & manage campaign templates.',
+    variants: {'admin'},
+    builder: _adminWhatsappStudio,
+    screenType: AdminWhatsAppStudioScreen,
+    aliases: ['whatsapp studio', 'message parser', 'whatsapp templates'],
+  ),
 ];
 
 /// Sections legal for [variant], in registry order.
@@ -1140,3 +1220,16 @@ Widget _adminWhatsappMultiSend(BuildContext _) =>
 Widget _adminLaptopHost(BuildContext _) => const AdminLaptopHostScreen();
 Widget _adminLaptopRemoteView(BuildContext _) =>
     const AdminLaptopScreenViewScreen();
+Widget _adminWebTabs(BuildContext _) => const AdminWebTabsScreen();
+Widget _adminClaudeDevTabs(BuildContext _) => const AdminClaudeDevTabsScreen();
+Widget _adminServiceRequests(BuildContext _) =>
+    const AdminServiceRequestsScreen(
+      requestType: 'grocery',
+      title: 'Grocery & Service Requests',
+    );
+Widget _adminTaxiRides(BuildContext _) => const AdminTaxiRidesScreen();
+Widget _adminFoodOrders(BuildContext _) => const AdminFoodOrdersScreen();
+Widget _adminSellerPayouts(BuildContext _) => const AdminSellerPayoutsScreen();
+Widget _adminPaymentReconciliation(BuildContext _) =>
+    const AdminPaymentReconciliationScreen();
+Widget _adminWhatsappStudio(BuildContext _) => const AdminWhatsAppStudioScreen();

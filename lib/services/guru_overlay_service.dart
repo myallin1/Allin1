@@ -445,10 +445,15 @@ class GuruOverlayService extends ChangeNotifier {
   // turn there is no urgency to start listening a beat early).
   Future<void> wakeAndGreet(String greeting) async {
     show();
+    await _tts.awaitSpeakCompletion(true);
     await _speak(greeting);
     if (_entry == null) return; // dismissed while the greeting was playing
-    _autoStartMicOnOpen = true;
-    notifyListeners();
+    if (onConversationWantsMic != null) {
+      onConversationWantsMic!.call();
+    } else {
+      _autoStartMicOnOpen = true;
+      notifyListeners();
+    }
   }
 
   /// Inserts the single global overlay entry. Safe to call repeatedly —
@@ -2114,7 +2119,13 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
               _finishVoiceInput();
               return;
             }
+            // True barge-in: cut TTS off immediately when the user speaks a
+            // new non-echo utterance, so Chitti responds right away instead
+            // of talking over them until the 20s TTS timeout.
+            unawaited(GuruOverlayService.instance.stopSpeaking());
             convo.queuePendingTopic(words);
+            _finishVoiceInput();
+            return;
           }
           if (words.isNotEmpty) {
             _accumulatedVoiceText = _accumulatedVoiceText.isEmpty

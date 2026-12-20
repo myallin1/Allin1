@@ -46,34 +46,36 @@ void MoveCursorNormalized(double nx, double ny) {
   SetCursorPos(x, y);
 }
 
-void SendMouseButton(DWORD down_flag, DWORD up_flag) {
+bool SendMouseButton(DWORD down_flag, DWORD up_flag) {
   INPUT inputs[2] = {};
   inputs[0].type = INPUT_MOUSE;
   inputs[0].mi.dwFlags = down_flag;
   inputs[1].type = INPUT_MOUSE;
   inputs[1].mi.dwFlags = up_flag;
-  SendInput(2, inputs, sizeof(INPUT));
+  return SendInput(2, inputs, sizeof(INPUT)) == 2;
 }
 
-void SendWheel(int delta) {
+bool SendWheel(int delta) {
   INPUT input = {};
   input.type = INPUT_MOUSE;
   input.mi.dwFlags = MOUSEEVENTF_WHEEL;
   input.mi.mouseData = static_cast<DWORD>(delta);
-  SendInput(1, &input, sizeof(INPUT));
+  return SendInput(1, &input, sizeof(INPUT)) == 1;
 }
 
-void SendVirtualKey(WORD vk) {
+bool SendVirtualKey(WORD vk, bool extended = false) {
+  DWORD ext_flag = extended ? KEYEVENTF_EXTENDEDKEY : 0;
   INPUT inputs[2] = {};
   inputs[0].type = INPUT_KEYBOARD;
   inputs[0].ki.wVk = vk;
+  inputs[0].ki.dwFlags = ext_flag;
   inputs[1].type = INPUT_KEYBOARD;
   inputs[1].ki.wVk = vk;
-  inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
-  SendInput(2, inputs, sizeof(INPUT));
+  inputs[1].ki.dwFlags = ext_flag | KEYEVENTF_KEYUP;
+  return SendInput(2, inputs, sizeof(INPUT)) == 2;
 }
 
-void SendKeyChord(WORD mod_vk, WORD key_vk) {
+bool SendKeyChord(WORD mod_vk, WORD key_vk) {
   INPUT inputs[4] = {};
   inputs[0].type = INPUT_KEYBOARD;
   inputs[0].ki.wVk = mod_vk;
@@ -85,14 +87,14 @@ void SendKeyChord(WORD mod_vk, WORD key_vk) {
   inputs[3].type = INPUT_KEYBOARD;
   inputs[3].ki.wVk = mod_vk;
   inputs[3].ki.dwFlags = KEYEVENTF_KEYUP;
-  SendInput(4, inputs, sizeof(INPUT));
+  return SendInput(4, inputs, sizeof(INPUT)) == 4;
 }
 
-void SendUnicodeText(const std::string& utf8) {
-  if (utf8.empty()) return;
+bool SendUnicodeText(const std::string& utf8) {
+  if (utf8.empty()) return true;
   int wlen = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(),
                                  static_cast<int>(utf8.size()), nullptr, 0);
-  if (wlen <= 0) return;
+  if (wlen <= 0) return false;
   std::wstring wide(static_cast<size_t>(wlen), L'\0');
   MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(),
                       static_cast<int>(utf8.size()), &wide[0], wlen);
@@ -108,7 +110,9 @@ void SendUnicodeText(const std::string& utf8) {
     up.ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
     inputs.push_back(up);
   }
-  SendInput(static_cast<UINT>(inputs.size()), inputs.data(), sizeof(INPUT));
+  const UINT sent =
+      SendInput(static_cast<UINT>(inputs.size()), inputs.data(), sizeof(INPUT));
+  return sent == static_cast<UINT>(inputs.size());
 }
 
 }  // namespace
@@ -156,48 +160,64 @@ bool FlutterWindow::OnCreate() {
         } else if (method == "click") {
           MoveCursorNormalized(GetDoubleArg(map, "x"), GetDoubleArg(map, "y"));
           std::string button = GetStringArg(map, "button");
+          bool ok = false;
           if (button == "right") {
-            SendMouseButton(MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP);
+            ok = SendMouseButton(MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP);
           } else if (button == "double") {
-            SendMouseButton(MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP);
-            SendMouseButton(MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP);
+            ok = SendMouseButton(MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP) &&
+                 SendMouseButton(MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP);
           } else {
-            SendMouseButton(MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP);
+            ok = SendMouseButton(MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP);
           }
-          result->Success(flutter::EncodableValue(true));
+          if (ok) {
+            result->Success(flutter::EncodableValue(true));
+          } else {
+            result->Error("UIPI_BLOCKED", "SendInput blocked (elevated window or lock screen)");
+          }
         } else if (method == "scroll") {
           int delta = static_cast<int>(std::lround(GetDoubleArg(map, "dy")));
-          SendWheel(delta);
-          result->Success(flutter::EncodableValue(true));
+          if (SendWheel(delta)) {
+            result->Success(flutter::EncodableValue(true));
+          } else {
+            result->Error("UIPI_BLOCKED", "SendInput scroll blocked");
+          }
         } else if (method == "typeText") {
-          SendUnicodeText(GetStringArg(map, "text"));
-          result->Success(flutter::EncodableValue(true));
+          if (SendUnicodeText(GetStringArg(map, "text"))) {
+            result->Success(flutter::EncodableValue(true));
+          } else {
+            result->Error("UIPI_BLOCKED", "SendInput text blocked");
+          }
         } else if (method == "key") {
           std::string code = GetStringArg(map, "code");
+          bool ok = true;
           if (code == "enter") {
-            SendVirtualKey(VK_RETURN);
+            ok = SendVirtualKey(VK_RETURN);
           } else if (code == "backspace") {
-            SendVirtualKey(VK_BACK);
+            ok = SendVirtualKey(VK_BACK);
           } else if (code == "escape") {
-            SendVirtualKey(VK_ESCAPE);
+            ok = SendVirtualKey(VK_ESCAPE);
           } else if (code == "tab") {
-            SendVirtualKey(VK_TAB);
+            ok = SendVirtualKey(VK_TAB);
           } else if (code == "up") {
-            SendVirtualKey(VK_UP);
+            ok = SendVirtualKey(VK_UP, true);
           } else if (code == "down") {
-            SendVirtualKey(VK_DOWN);
+            ok = SendVirtualKey(VK_DOWN, true);
           } else if (code == "left") {
-            SendVirtualKey(VK_LEFT);
+            ok = SendVirtualKey(VK_LEFT, true);
           } else if (code == "right") {
-            SendVirtualKey(VK_RIGHT);
+            ok = SendVirtualKey(VK_RIGHT, true);
           } else if (code == "ctrl_c") {
-            SendKeyChord(VK_CONTROL, 'C');
+            ok = SendKeyChord(VK_CONTROL, 'C');
           } else if (code == "ctrl_v") {
-            SendKeyChord(VK_CONTROL, 'V');
+            ok = SendKeyChord(VK_CONTROL, 'V');
           } else if (code == "alt_tab") {
-            SendKeyChord(VK_MENU, VK_TAB);
+            ok = SendKeyChord(VK_MENU, VK_TAB);
           }
-          result->Success(flutter::EncodableValue(true));
+          if (ok) {
+            result->Success(flutter::EncodableValue(true));
+          } else {
+            result->Error("UIPI_BLOCKED", "SendInput key blocked");
+          }
         } else {
           result->NotImplemented();
         }

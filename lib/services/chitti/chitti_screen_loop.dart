@@ -272,6 +272,7 @@ class ChittiScreenLoop {
       );
     }
 
+    final seenStateActions = <String>{};
     while (steps < kMaxSteps) {
       if (isCancelled?.call() ?? false) {
         return ChittiLoopResult(
@@ -329,6 +330,14 @@ class ChittiScreenLoop {
           ending: ChittiLoopEnding.cancelled,
           stepsTaken: steps,
           transcript: transcript,
+        );
+      }
+      final stateActionKey = '${screen.hashCode}|${step.action}|${step.target}';
+      if (!seenStateActions.add(stateActionKey)) {
+        return ChittiLoopResult(
+          ending: ChittiLoopEnding.actionFailed,
+          stepsTaken: steps,
+          transcript: <String>[...transcript, 'stopped (repeated action)'],
         );
       }
       final ok = await _perform(step);
