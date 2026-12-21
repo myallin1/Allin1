@@ -54,6 +54,7 @@ class AdminForegroundService {
 
   static bool _initialized = false;
   static bool _orchestratorListenerAttached = false;
+  static bool _quotaExhausted = false;
   static String _lastNotifTitle = '';
   static String _lastNotifText = '';
 
@@ -130,6 +131,12 @@ class AdminForegroundService {
   /// should always be reachable while logged in).
   static Future<void> start() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (_quotaExhausted) {
+      debugPrint(
+        '[AdminForegroundService] Skipping start(): Android 15 dataSync quota exhausted for this session',
+      );
+      return;
+    }
     if (!_initialized) initialize();
     try {
       final permission = await FlutterForegroundTask.checkNotificationPermission();
@@ -150,12 +157,23 @@ class AdminForegroundService {
         ChittiOrchestratorService.instance.addListener(_onOrchestratorChanged);
       }
     } catch (e) {
-      debugPrint('[AdminForegroundService] start() failed (non-fatal): $e');
+      final msg = e.toString();
+      if (msg.contains('ForegroundServiceStartNotAllowedException') ||
+          msg.contains('Time limit already exhausted') ||
+          msg.contains('dataSync')) {
+        _quotaExhausted = true;
+        debugPrint(
+          '[AdminForegroundService] Android 15 dataSync limit hit — disabling retries for this session: $e',
+        );
+      } else {
+        debugPrint('[AdminForegroundService] start() failed (non-fatal): $e');
+      }
     }
   }
 
   /// Call on logout.
   static Future<void> stop() async {
+    _quotaExhausted = false;
     if (_orchestratorListenerAttached) {
       _orchestratorListenerAttached = false;
       ChittiOrchestratorService.instance.removeListener(_onOrchestratorChanged);

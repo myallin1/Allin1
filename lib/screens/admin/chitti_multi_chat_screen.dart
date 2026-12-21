@@ -122,6 +122,8 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
       if (mounted) setState(() => _isListening = false);
       return;
     }
+    // Barge-in: stop any active TTS before opening the microphone.
+    unawaited(GuruOverlayService.instance.stopSpeaking());
     final ok = await _speech.initialize(
       onError: (_) {
         unawaited(_speech.stop());
@@ -143,9 +145,17 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
         if (result.finalResult) {
           // Release the recognizer before starting the AI request. This
           // prevents a late status/result callback from racing the send.
+          final sw = Stopwatch()..start();
           unawaited(_speech.stop());
           setState(() => _isListening = false);
-          unawaited(_handleSend(tab));
+          unawaited(
+            _handleSend(tab).whenComplete(() {
+              sw.stop();
+              debugPrint(
+                '[ChittiVoiceLoop] final="$words" -> handled in ${sw.elapsedMilliseconds}ms',
+              );
+            }),
+          );
         }
       },
     );
