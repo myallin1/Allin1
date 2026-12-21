@@ -263,12 +263,78 @@ class ChittiScreenLoop {
         normalizedGoal == 'go next' ||
         normalizedGoal == 'forward' ||
         normalizedGoal == 'go forward') {
+      final sw = Stopwatch()..start();
       final ok = await ChittiAccessibilityBridge.instance.clickElement('Next') ||
           await ChittiAccessibilityBridge.instance.clickElement('Forward');
+      sw.stop();
+      debugPrint(
+        '[ChittiScreenLoop] fast-path "$normalizedGoal" ok=$ok in ${sw.elapsedMilliseconds}ms',
+      );
       return ChittiLoopResult(
         ending: ok ? ChittiLoopEnding.goalReached : ChittiLoopEnding.actionFailed,
         stepsTaken: steps + 1,
-        transcript: <String>[...transcript, 'next'],
+        transcript: <String>[...transcript, 'next (${sw.elapsedMilliseconds}ms)'],
+      );
+    }
+
+    // Fast-path: deterministic single-tap confirmation/action buttons (0ms LLM).
+    const fastTapTargets = <String, List<String>>{
+      'ok': ['OK', 'Ok'],
+      'okay': ['OK', 'Ok'],
+      'accept': ['Accept', 'ACCEPT'],
+      'approve': ['Approve', 'APPROVE'],
+      'allow': ['Allow', 'While using the app', 'ALLOW'],
+      'confirm': ['Confirm', 'CONFIRM'],
+      'send': ['Send', 'SEND'],
+      'continue': ['Continue', 'CONTINUE'],
+    };
+    final tapCandidates = fastTapTargets[normalizedGoal];
+    if (tapCandidates != null) {
+      final sw = Stopwatch()..start();
+      var ok = false;
+      String? hit;
+      for (final label in tapCandidates) {
+        if (await ChittiAccessibilityBridge.instance.clickElement(label)) {
+          ok = true;
+          hit = label;
+          break;
+        }
+      }
+      sw.stop();
+      debugPrint(
+        '[ChittiScreenLoop] fast-path "$normalizedGoal" hit=$hit ok=$ok in ${sw.elapsedMilliseconds}ms',
+      );
+      return ChittiLoopResult(
+        ending: ok ? ChittiLoopEnding.goalReached : ChittiLoopEnding.actionFailed,
+        stepsTaken: steps + 1,
+        transcript: <String>[
+          ...transcript,
+          'click ${hit ?? normalizedGoal} (${sw.elapsedMilliseconds}ms)',
+        ],
+      );
+    }
+
+    if (normalizedGoal == 'scroll down' ||
+        normalizedGoal == 'scroll up' ||
+        normalizedGoal == 'down' ||
+        normalizedGoal == 'up') {
+      final direction =
+          (normalizedGoal == 'scroll up' || normalizedGoal == 'up')
+              ? 'up'
+              : 'down';
+      final sw = Stopwatch()..start();
+      final ok = await ChittiAccessibilityBridge.instance.scroll(direction);
+      sw.stop();
+      debugPrint(
+        '[ChittiScreenLoop] fast-path "scroll $direction" ok=$ok in ${sw.elapsedMilliseconds}ms',
+      );
+      return ChittiLoopResult(
+        ending: ok ? ChittiLoopEnding.goalReached : ChittiLoopEnding.actionFailed,
+        stepsTaken: steps + 1,
+        transcript: <String>[
+          ...transcript,
+          'scroll $direction (${sw.elapsedMilliseconds}ms)',
+        ],
       );
     }
 

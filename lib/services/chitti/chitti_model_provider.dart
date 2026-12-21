@@ -102,7 +102,7 @@ const List<ChittiModel> kChittiModels = <ChittiModel>[
     id: 'groq',
     label: 'Groq (fastest)',
     endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-    textModel: 'llama-3.3-70b-versatile',
+    textModel: 'qwen/qwen3.8-27b',
     // FIX (Sep 17 2026 — Nizam: "gemini api irunthum image upload panna
     // chitti-nala paakka mudila yen?"). Root cause: Groq decommissioned
     // llama-4-scout-17b-16e-instruct (the model this used to point to)

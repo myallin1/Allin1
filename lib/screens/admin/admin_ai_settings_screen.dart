@@ -69,6 +69,7 @@ const String _kAnthropicModelPrefsKey = 'personal_anthropic_model';
 // Gemini's _modelCandidates fallback order, DeepSeek's _model
 // default/documented alternative).
 const List<String> _kGroqModels = [
+  'qwen/qwen3.8-27b',
   'llama-3.1-8b-instant',
   'llama-3.3-70b-versatile',
   'gemma2-9b-it',
