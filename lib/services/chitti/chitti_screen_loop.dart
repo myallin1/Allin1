@@ -277,7 +277,11 @@ class ChittiScreenLoop {
       );
     }
 
-    // Fast-path: deterministic single-tap confirmation/action buttons (0ms LLM).
+    // Fast-path: deterministic single-tap confirmation/action buttons
+    // (skips the LLM round-trip; actual latency is Accessibility bridge + UI).
+    // Always reads the current screen and passes through ChittiScreenAgent's
+    // safety gate so sensitive labels (send/approve/allow/confirm) never tap
+    // blindly on the wrong screen.
     const fastTapTargets = <String, List<String>>{
       'ok': ['OK', 'Ok'],
       'okay': ['OK', 'Ok'],
@@ -291,15 +295,57 @@ class ChittiScreenLoop {
     final tapCandidates = fastTapTargets[normalizedGoal];
     if (tapCandidates != null) {
       final sw = Stopwatch()..start();
-      var ok = false;
+      final screen = await _readScreenSafely();
+      if (screen.isEmpty) {
+        sw.stop();
+        debugPrint(
+          '[ChittiScreenLoop] fast-path "$normalizedGoal" aborted: empty screen (${sw.elapsedMilliseconds}ms)',
+        );
+        return ChittiLoopResult(
+          ending: ChittiLoopEnding.unreadableStep,
+          stepsTaken: steps,
+          transcript: transcript,
+        );
+      }
+      final lowerScreen = screen.toLowerCase();
       String? hit;
       for (final label in tapCandidates) {
-        if (await ChittiAccessibilityBridge.instance.clickElement(label)) {
-          ok = true;
+        if (lowerScreen.contains(label.toLowerCase())) {
           hit = label;
           break;
         }
       }
+      if (hit == null) {
+        sw.stop();
+        debugPrint(
+          '[ChittiScreenLoop] fast-path "$normalizedGoal" no matching label on current screen (${sw.elapsedMilliseconds}ms)',
+        );
+        return ChittiLoopResult(
+          ending: ChittiLoopEnding.actionFailed,
+          stepsTaken: steps,
+          transcript: transcript,
+        );
+      }
+      final decision = ChittiScreenAgent.assess(
+        actionType: 'click',
+        targetText: hit,
+        screenText: screen,
+      );
+      if (decision.needsConfirmation) {
+        sw.stop();
+        debugPrint(
+          '[ChittiScreenLoop] fast-path "$normalizedGoal" gated by safety check (${sw.elapsedMilliseconds}ms)',
+        );
+        return ChittiLoopResult(
+          ending: ChittiLoopEnding.awaitingConfirmation,
+          stepsTaken: steps,
+          pendingStep: ChittiScreenStep(action: 'click', target: hit),
+          pendingReason: decision.reason,
+          pendingScreen: screen,
+          transcript: transcript,
+        );
+      }
+      final ok = await ChittiAccessibilityBridge.instance.clickElement(hit);
       sw.stop();
       debugPrint(
         '[ChittiScreenLoop] fast-path "$normalizedGoal" hit=$hit ok=$ok in ${sw.elapsedMilliseconds}ms',
@@ -309,7 +355,7 @@ class ChittiScreenLoop {
         stepsTaken: steps + 1,
         transcript: <String>[
           ...transcript,
-          'click ${hit ?? normalizedGoal} (${sw.elapsedMilliseconds}ms)',
+          'click $hit (${sw.elapsedMilliseconds}ms)',
         ],
       );
     }
