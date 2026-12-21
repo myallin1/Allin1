@@ -10,10 +10,13 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/chitti/chitti_accessibility_bridge.dart';
+import '../../services/chitti/chitti_action_executor.dart';
 import '../../services/chitti/chitti_contact_resolver.dart';
+import '../../services/chitti/chitti_local_intent_engine.dart';
 import '../../services/chitti/chitti_memory_extractor.dart';
 import '../../services/chitti/chitti_orchestrator_service.dart';
 import '../../services/chitti/chitti_screen_loop.dart';
+import '../../services/chitti/chitti_voice_dispatch_guard.dart';
 import '../../services/chitti_neural_memory_service.dart';
 import '../../services/guru_admin_api_service.dart';
 import '../../services/guru_overlay_service.dart';
@@ -68,6 +71,9 @@ class _ChittiTaskTab {
   final TextEditingController inputCtrl = TextEditingController();
   bool isLoading = false;
   String? lastFailedPrompt;
+  // Transient confirmation-gated local tool call. It is intentionally not
+  // persisted: a sensitive action must be re-issued after an app restart.
+  Map<String, dynamic>? pendingLocalAction;
 
   _ChittiTaskTab({
     required this.taskId,
@@ -106,26 +112,36 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
   bool _voiceModeEnabled = true;
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _isListening = false;
+  bool _allowAutoRelisten = false;
+  final ChittiVoiceDispatchGuard _voiceDispatchGuard =
+      ChittiVoiceDispatchGuard();
 
   Future<void> _toggleVoiceMode() async {
     final next = !_voiceModeEnabled;
     setState(() => _voiceModeEnabled = next);
     await _box?.put('voiceModeEnabled', next);
     if (!next) {
+      _allowAutoRelisten = false;
+      unawaited(_speech.stop());
       unawaited(GuruOverlayService.instance.stopSpeaking());
     }
   }
 
-  Future<void> _toggleTabMic(_ChittiTaskTab tab) async {
+  Future<void> _toggleTabMic(_ChittiTaskTab tab, {bool fromAutoRelisten = false}) async {
     if (_isListening) {
+      _allowAutoRelisten = false;
       await _speech.stop();
       if (mounted) setState(() => _isListening = false);
       return;
+    }
+    if (!fromAutoRelisten) {
+      _allowAutoRelisten = _voiceModeEnabled;
     }
     // Barge-in: stop any active TTS before opening the microphone.
     unawaited(GuruOverlayService.instance.stopSpeaking());
     final ok = await _speech.initialize(
       onError: (_) {
+        _allowAutoRelisten = false;
         unawaited(_speech.stop());
         if (mounted) setState(() => _isListening = false);
       },
@@ -137,14 +153,16 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
     );
     if (!ok || !mounted) return;
     setState(() => _isListening = true);
+    final sessionId = _voiceDispatchGuard.beginSession();
     await _speech.listen(
       onResult: (result) {
         final words = result.recognizedWords.trim();
         if (words.isEmpty || !mounted) return;
         tab.inputCtrl.text = words;
         if (result.finalResult) {
-          // Release the recognizer before starting the AI request. This
-          // prevents a late status/result callback from racing the send.
+          // Per-listen guard: ignore duplicate finalResult callbacks for the
+          // same listening session so a command is never dispatched twice.
+          if (!_voiceDispatchGuard.claimFinal(sessionId)) return;
           final sw = Stopwatch()..start();
           unawaited(_speech.stop());
           setState(() => _isListening = false);
@@ -152,14 +170,21 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
             _handleSend(tab).whenComplete(() {
               sw.stop();
               debugPrint(
-                '[ChittiVoiceLoop] final="$words" -> handled in ${sw.elapsedMilliseconds}ms',
+                '[ChittiPipeline] intent="$words" -> tool=multi_chat_send -> result=done -> ${sw.elapsedMilliseconds}ms',
               );
+              if (mounted &&
+                  _voiceModeEnabled &&
+                  _allowAutoRelisten &&
+                  !_isListening) {
+                unawaited(_toggleTabMic(tab, fromAutoRelisten: true));
+              }
             }),
           );
         }
       },
     );
   }
+
   Box<dynamic>? _box;
 
   @override
@@ -370,6 +395,69 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
         ),
       );
       return;
+    }
+
+    // 2.5 Deterministic local intent engine check (before LLM/ScreenLoop)
+    final localIntent = ChittiLocalIntentEngine.resolve(raw);
+    if (localIntent != null &&
+        localIntent.action != null &&
+        localIntent.confidence >= ChittiLocalIntentEngine.confidenceThreshold) {
+      final localSw = Stopwatch()..start();
+      debugPrint(
+        '[ChittiPipeline] intent="$raw" -> tool=${localIntent.action} -> result=dispatching',
+      );
+      setState(() {
+        tab.isLoading = true;
+        tab.status = 'running';
+      });
+      try {
+        final result = await ChittiActionExecutor.execute(
+          localIntent.args,
+          context: context,
+        );
+        if (!mounted) return;
+        localSw.stop();
+        final reply = result.text.isEmpty
+            ? (result.success ? 'Done.' : 'That action did not complete.')
+            : result.text;
+        setState(() {
+          tab.isLoading = false;
+          tab.pendingLocalAction = result.pendingConfirmAction;
+          tab.status = result.pendingConfirmAction == null
+              ? (result.success ? 'completed' : 'failed')
+              : 'awaiting_approval';
+          tab.messages.add(
+            _ChatMessage(
+              isUser: false,
+              text: reply,
+              at: DateTime.now(),
+              isError: !result.success,
+            ),
+          );
+        });
+        debugPrint(
+          '[ChittiPipeline] intent="$raw" -> tool=${localIntent.action} -> '
+          'result=${result.success ? 'ok' : 'failed'} -> ${localSw.elapsedMilliseconds}ms',
+        );
+        if (_voiceModeEnabled && reply.isNotEmpty) {
+          unawaited(GuruOverlayService.instance.speakAssistantMessage(reply));
+        }
+        await _persistTabs();
+        return;
+      } catch (e) {
+        localSw.stop();
+        debugPrint(
+          '[ChittiPipeline] intent="$raw" -> tool=${localIntent.action} -> '
+          'result=error -> ${localSw.elapsedMilliseconds}ms: $e',
+        );
+        if (mounted) {
+          setState(() {
+            tab.isLoading = false;
+            tab.status = 'failed';
+          });
+        }
+        return;
+      }
     }
 
     // 3. Zero-Touch Accessibility Automation (ChittiScreenLoop)
@@ -759,6 +847,50 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
 
   Future<void> _executeApprovedTask(_ChittiTaskTab tab) async {
     if (tab.isLoading) return;
+    final pendingLocalAction = tab.pendingLocalAction;
+    if (pendingLocalAction != null) {
+      setState(() => tab.isLoading = true);
+      try {
+        final result = await ChittiActionExecutor.execute(
+          pendingLocalAction,
+          context: context,
+        );
+        if (!mounted) return;
+        setState(() {
+          tab.isLoading = false;
+          tab.pendingLocalAction = result.pendingConfirmAction;
+          tab.status = result.pendingConfirmAction == null
+              ? (result.success ? 'completed' : 'failed')
+              : 'awaiting_approval';
+          tab.messages.add(
+            _ChatMessage(
+              isUser: false,
+              text: result.text.isEmpty
+                  ? (result.success ? 'Done.' : 'That action did not complete.')
+                  : result.text,
+              at: DateTime.now(),
+              isError: !result.success,
+            ),
+          );
+        });
+        await _persistTabs();
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          tab.isLoading = false;
+          tab.status = 'failed';
+          tab.messages.add(
+            _ChatMessage(
+              isUser: false,
+              text: 'Action failed: $e',
+              at: DateTime.now(),
+              isError: true,
+            ),
+          );
+        });
+      }
+      return;
+    }
     if (tab.bridgeTaskId != null && tab.status != 'failed') {
       return;
     }

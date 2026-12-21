@@ -22,7 +22,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'chitti/chitti_orchestrator_service.dart';
 
@@ -51,6 +53,9 @@ void _adminForegroundTaskCallback() {
 
 class AdminForegroundService {
   AdminForegroundService._();
+
+  static const String _backoffPrefsKey = 'admin_fgs_backoff_until_ms';
+  static const Duration _quotaBackoffDuration = Duration(hours: 1);
 
   static bool _initialized = false;
   static bool _orchestratorListenerAttached = false;
@@ -129,11 +134,72 @@ class AdminForegroundService {
   /// Call once the admin is signed in — keeps running for the whole
   /// session (unlike Hero's start/stop-per-online-toggle, an admin
   /// should always be reachable while logged in).
+  static Future<bool> _isInPersistedBackoff() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final untilMs = prefs.getInt(_backoffPrefsKey) ?? 0;
+      if (untilMs <= 0) return false;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      if (nowMs < untilMs) return true;
+      await prefs.remove(_backoffPrefsKey);
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> _setPersistedBackoff() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final untilMs = DateTime.now()
+          .add(_quotaBackoffDuration)
+          .millisecondsSinceEpoch;
+      await prefs.setInt(_backoffPrefsKey, untilMs);
+    } catch (_) {
+      // Non-fatal: in-memory guard still protects this session.
+    }
+  }
+
+  static Future<void> _clearPersistedBackoff() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_backoffPrefsKey);
+    } catch (_) {
+      // Non-fatal.
+    }
+  }
+
+  static bool _isDataSyncLimitError(Object e) {
+    if (e is PlatformException) {
+      final code = e.code.toLowerCase();
+      final msg = (e.message ?? '').toLowerCase();
+      if (code.contains('foreground') ||
+          code.contains('datasync') ||
+          msg.contains('foregroundservicestartnotallowedexception') ||
+          msg.contains('time limit already exhausted') ||
+          msg.contains('datasync')) {
+        return true;
+      }
+    }
+    final msg = e.toString().toLowerCase();
+    return msg.contains('foregroundservicestartnotallowedexception') ||
+        msg.contains('time limit already exhausted') ||
+        msg.contains('datasync');
+  }
+
+  /// Test seam for the Android 15 failure classification. The actual start
+  /// call remains platform-owned; this keeps the dangerous retry decision
+  /// deterministic and unit-testable without starting an Android service.
+  @visibleForTesting
+  static bool isDataSyncLimitErrorForTesting(Object error) =>
+      _isDataSyncLimitError(error);
+
   static Future<void> start() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    if (_quotaExhausted) {
+    if (_quotaExhausted || await _isInPersistedBackoff()) {
+      _quotaExhausted = true;
       debugPrint(
-        '[AdminForegroundService] Skipping start(): Android 15 dataSync quota exhausted for this session',
+        '[AdminForegroundService] Skipping start(): Android 15 dataSync backoff active',
       );
       return;
     }
@@ -157,13 +223,11 @@ class AdminForegroundService {
         ChittiOrchestratorService.instance.addListener(_onOrchestratorChanged);
       }
     } catch (e) {
-      final msg = e.toString();
-      if (msg.contains('ForegroundServiceStartNotAllowedException') ||
-          msg.contains('Time limit already exhausted') ||
-          msg.contains('dataSync')) {
+      if (_isDataSyncLimitError(e)) {
         _quotaExhausted = true;
+        await _setPersistedBackoff();
         debugPrint(
-          '[AdminForegroundService] Android 15 dataSync limit hit — disabling retries for this session: $e',
+          '[AdminForegroundService] Android 15 dataSync limit hit — persisted 1h backoff: $e',
         );
       } else {
         debugPrint('[AdminForegroundService] start() failed (non-fatal): $e');
@@ -174,6 +238,7 @@ class AdminForegroundService {
   /// Call on logout.
   static Future<void> stop() async {
     _quotaExhausted = false;
+    await _clearPersistedBackoff();
     if (_orchestratorListenerAttached) {
       _orchestratorListenerAttached = false;
       ChittiOrchestratorService.instance.removeListener(_onOrchestratorChanged);

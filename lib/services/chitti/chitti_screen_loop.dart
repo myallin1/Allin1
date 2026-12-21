@@ -346,16 +346,19 @@ class ChittiScreenLoop {
         );
       }
       final ok = await ChittiAccessibilityBridge.instance.clickElement(hit);
+      final afterScreen = ok ? await _readScreenSafely() : '';
+      final screenChanged =
+          afterScreen.isNotEmpty && afterScreen != screen;
       sw.stop();
       debugPrint(
-        '[ChittiScreenLoop] fast-path "$normalizedGoal" hit=$hit ok=$ok in ${sw.elapsedMilliseconds}ms',
+        '[ChittiPipeline] intent="$normalizedGoal" -> tool=click($hit) -> result=ok:$ok,changed:$screenChanged -> ${sw.elapsedMilliseconds}ms',
       );
       return ChittiLoopResult(
         ending: ok ? ChittiLoopEnding.goalReached : ChittiLoopEnding.actionFailed,
         stepsTaken: steps + 1,
         transcript: <String>[
           ...transcript,
-          'click $hit (${sw.elapsedMilliseconds}ms)',
+          'click $hit (changed=$screenChanged, ${sw.elapsedMilliseconds}ms)',
         ],
       );
     }
