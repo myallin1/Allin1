@@ -185,6 +185,23 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
     );
   }
 
+  /// Keep the conversation alive when a command launches an external app.
+  /// The tab-local SpeechToText session is tied to this route and is stopped
+  /// by Android when Chrome/WhatsApp/the dialer comes to the foreground. The
+  /// global Guru overlay is the only voice surface that can continue across
+  /// that app boundary.
+  void _handoffVoiceAcrossAppBoundary() {
+    if (!mounted || !_voiceModeEnabled) return;
+    _allowAutoRelisten = false;
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 350), () {
+        if (mounted && _voiceModeEnabled) {
+          GuruOverlayService.instance.show(autoStartMic: true);
+        }
+      }),
+    );
+  }
+
   Box<dynamic>? _box;
 
   @override
@@ -440,7 +457,10 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
           'result=${result.success ? 'ok' : 'failed'} -> ${localSw.elapsedMilliseconds}ms',
         );
         if (_voiceModeEnabled && reply.isNotEmpty) {
-          unawaited(GuruOverlayService.instance.speakAssistantMessage(reply));
+          await GuruOverlayService.instance.speakAssistantMessage(reply);
+        }
+        if (localIntent.action == 'open_external_app') {
+          _handoffVoiceAcrossAppBoundary();
         }
         await _persistTabs();
         return;
@@ -526,6 +546,12 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
               );
             });
             await _persistTabs();
+          }
+          if (RegExp(
+            r'\b(open|chrome|browser|whatsapp|maps|dialer|call)\b',
+            caseSensitive: false,
+          ).hasMatch(goal)) {
+            _handoffVoiceAcrossAppBoundary();
           }
           return summaryText;
         },
