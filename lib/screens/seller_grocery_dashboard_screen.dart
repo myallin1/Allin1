@@ -236,7 +236,7 @@ class _SellerGroceryDashboardScreenState
               ),
               Switch(
                 value: isOpen,
-                activeColor: _green,
+                activeThumbColor: _green,
                 inactiveThumbColor: _red,
                 onChanged: _toggleStoreStatus,
               ),
@@ -580,7 +580,7 @@ class _SellerGroceryDashboardScreenState
                     scale: 0.8,
                     child: Switch(
                       value: inStock,
-                      activeColor: _green,
+                      activeThumbColor: _green,
                       inactiveThumbColor: _red,
                       onChanged: (val) async {
                         await FirebaseFirestore.instance

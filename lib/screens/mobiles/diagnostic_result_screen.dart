@@ -265,7 +265,7 @@ class _DiagnosticResultScreenState extends State<DiagnosticResultScreen> {
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.12),
+                    color: Colors.black.withValues(alpha: 0.12),
                     blurRadius: 16,
                     offset: const Offset(0, 8),
                   ),
@@ -281,9 +281,9 @@ class _DiagnosticResultScreenState extends State<DiagnosticResultScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: _kGreen.withOpacity(0.2),
+                          color: _kGreen.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: _kGreen.withOpacity(0.5)),
+                          border: Border.all(color: _kGreen.withValues(alpha: 0.5)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -306,7 +306,7 @@ class _DiagnosticResultScreenState extends State<DiagnosticResultScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
-                            color: Colors.amber.withOpacity(0.2),
+                            color: Colors.amber.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -347,7 +347,7 @@ class _DiagnosticResultScreenState extends State<DiagnosticResultScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.08),
+                      color: Colors.white.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
@@ -371,7 +371,7 @@ class _DiagnosticResultScreenState extends State<DiagnosticResultScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.amber.withOpacity(0.12),
+                        color: Colors.amber.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Row(
@@ -412,7 +412,7 @@ class _DiagnosticResultScreenState extends State<DiagnosticResultScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: _kPink.withOpacity(0.1),
+                      color: _kPink.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(Icons.qr_code_2_rounded,
@@ -570,7 +570,7 @@ class _DiagnosticResultScreenState extends State<DiagnosticResultScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: isSelected ? _kBlue.withOpacity(0.1) : null,
+                color: isSelected ? _kBlue.withValues(alpha: 0.1) : null,
                 gradient: isSelected
                     ? null
                     : LinearGradient(
@@ -598,7 +598,7 @@ class _DiagnosticResultScreenState extends State<DiagnosticResultScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: _kGreen.withOpacity(0.12),
+                          color: _kGreen.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(badge,

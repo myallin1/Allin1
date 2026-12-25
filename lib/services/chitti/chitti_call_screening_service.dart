@@ -253,7 +253,7 @@ class ChittiCallScreeningService {
     }
 
     // Wait 1.5 seconds for call audio routing setup to complete on the device speaker
-    await Future.delayed(const Duration(milliseconds: 1500));
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
 
     final greeting = _languageCode == 'ta'
         ? 'வணக்கம், பாஸ் பிஸியா இருக்காரு. நான் அவரோட அசிஸ்டெண்ட் சிட்டி பேசுறேன். இந்த அழைப்பு பதிவு செய்யப்படுகிறது. உங்களுக்கு என்ன வேணும்னு சொல்லுங்க பாஸ்.'
@@ -279,7 +279,7 @@ class ChittiCallScreeningService {
     _screeningTimeoutTimer = null;
 
     // Wait 1.5 seconds for call audio routing setup to complete on the device speaker
-    await Future.delayed(const Duration(milliseconds: 1500));
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
 
     // STRENGTHENED (Sep 2 2026 — Nizam: "quick greeting ah innum
     // konjam storng pannuvom"). Names the business, states this is a
@@ -388,7 +388,7 @@ class ChittiCallScreeningService {
       // the call stream, and that tail comes back as "caller speech" —
       // the self-echo Nizam heard on speaker mode.
       if (!_isScreening) return;
-      await Future.delayed(_postSpeakSettle);
+      await Future<void>.delayed(_postSpeakSettle);
     } catch (e) {
       await _log('[ChittiCallScreeningService] speak failed: $e');
     }
@@ -419,12 +419,14 @@ class ChittiCallScreeningService {
         // the "mic turns on but Chitti doesn't understand" symptom. The
         // TTS side was already given ta-IN (see _locale, used by
         // speakOnCallStream); the listening side simply never was.
-        localeId: _locale,
         // Also lengthened: 8s/3s cut a caller off mid-sentence, and a
         // truncated phrase is another way to get no_match. A real
         // caller answering "what do you need?" usually needs longer.
-        listenFor: const Duration(seconds: 20),
-        pauseFor: const Duration(seconds: 5),
+        listenOptions: stt.SpeechListenOptions(
+          localeId: _locale,
+          listenFor: const Duration(seconds: 20),
+          pauseFor: const Duration(seconds: 5),
+        ),
       );
       await _log('[ChittiCallScreeningService] Listening for caller speech '
           '(localeId=$_locale, listenFor=20s, pauseFor=5s)');

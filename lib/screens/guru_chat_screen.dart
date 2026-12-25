@@ -1419,21 +1419,21 @@ class _GuruChatScreenState extends State<GuruChatScreen>
             unawaited(_startVoiceSegment(localeId));
           }
         },
-        localeId: localeId,
         // Unchanged from the original fix: partial results stay off on
         // the PUBLIC API surface (avoids the "word word word" stutter
         // this was fixed for before) — the live preview above is built
         // from final-per-segment results only, not raw partials.
-        listenOptions: stt.SpeechListenOptions(
-          partialResults: false,
-          cancelOnError: true,
-        ),
         // Short PER-SEGMENT caps on purpose — we WANT the OS to hand
         // control back to us quickly so we can restart and keep the
         // overall session going; _voiceSilenceTimer below is what
         // actually enforces the customer-facing silence threshold now.
-        listenFor: const Duration(seconds: 12),
-        pauseFor: const Duration(seconds: 6),
+        listenOptions: stt.SpeechListenOptions(
+          localeId: localeId,
+          partialResults: false,
+          cancelOnError: true,
+          listenFor: const Duration(seconds: 12),
+          pauseFor: const Duration(seconds: 6),
+        ),
       ),
     );
   }

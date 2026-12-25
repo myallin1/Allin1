@@ -1054,13 +1054,15 @@ class _AdminQuickTaskPanelState extends State<_AdminQuickTaskPanel> {
             unawaited(_send(words));
           }
         },
-        listenOptions:
-            stt.SpeechListenOptions(partialResults: false, cancelOnError: true),
         // CTO's explicit spec: 3s of silence = "that's the whole
         // command," but never force-stop a still-talking admin before
         // 10s total.
-        listenFor: const Duration(seconds: 10),
-        pauseFor: const Duration(seconds: 3),
+        listenOptions: stt.SpeechListenOptions(
+          partialResults: false,
+          cancelOnError: true,
+          listenFor: const Duration(seconds: 10),
+          pauseFor: const Duration(seconds: 3),
+        ),
       ),
     );
   }
