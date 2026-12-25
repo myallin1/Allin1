@@ -148,6 +148,103 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (packageName == "com.allin1.admin") {
+            val voice = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.allin1/voice_session")
+            val session = Intent().setClassName(this, "com.allin1.ChittiMicSession")
+            val stream = ChittiSegments(this, voice)
+            var live: ChittiAudioPipe? = null
+            var video: ChittiLiveVideo? = null
+            io.flutter.plugin.common.EventChannel(flutterEngine.dartExecutor.binaryMessenger,
+                "com.allin1/screen_events").setStreamHandler(ChittiScreenEvents)
+            voice.setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "start" -> {
+                            session.putExtra("projection", call.argument<Boolean>("projection") == true)
+                            session.putExtra("epoch", call.argument<Int>("epoch")!!)
+                            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(session)
+                            else startService(session)
+                            result.success(true)
+                        }
+                        "live" -> {
+                            val epoch = call.argument<Int>("epoch")!!
+                            check(epoch == session.getIntExtra("epoch", -1))
+                            val plugin = flutterEngine.plugins.get(com.cloudwebrtc.webrtc.FlutterWebRTCPlugin::class.java)
+                                as com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
+                            val track = plugin.getTrackForId(call.argument<String>("track")!!, null) as org.webrtc.VideoTrack
+                            video?.close()
+                            video = ChittiLiveVideo(track) { bytes ->
+                                voice.invokeMethod(if (bytes == null) "stopped" else "video",
+                                    mapOf("epoch" to epoch, "video" to bytes))
+                            }.also { it.start() }
+                            if (call.argument<Boolean>("videoOnly") != true) {
+                                stream.close()
+                                live?.close()
+                                val pending = java.util.concurrent.atomic.AtomicInteger()
+                                lateinit var pipe: ChittiAudioPipe
+                                pipe = ChittiAudioPipe(live = { bytes ->
+                                    if (pending.incrementAndGet() <= 10) {
+                                        runOnUiThread {
+                                            pending.decrementAndGet()
+                                            if (live === pipe) voice.invokeMethod("pcm", mapOf("epoch" to epoch, "pcm" to bytes))
+                                        }
+                                    } else pending.decrementAndGet()
+                                }) {
+                                    runOnUiThread {
+                                        if (live === pipe) voice.invokeMethod("stopped", mapOf("epoch" to epoch))
+                                    }
+                                }
+                                live = pipe
+                                pipe.start()
+                            }
+                            result.success(true)
+                        }
+                        "stream" -> result.success(stream.start(call.argument<Int>("epoch")!!))
+                        "stop" -> {
+                            video?.close()
+                            video = null
+                            live?.close()
+                            live = null
+                            stream.close()
+                            stopService(session)
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) { result.error("MIC_SESSION", e.javaClass.simpleName, null) }
+            }
+            val receiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: android.content.Context, intent: Intent) {
+                    if (!intent.getBooleanExtra("ready", false) && intent.getIntExtra("epoch", -1) == session.getIntExtra("epoch", -2)) {
+                        video?.close()
+                        video = null
+                        live?.close()
+                        live = null
+                        stream.close()
+                    }
+                    if (intent.getBooleanExtra("ready", false)) {
+                        voice.invokeMethod("readyLive", mapOf("epoch" to intent.getIntExtra("epoch", -1)))
+                        return
+                    }
+                    voice.invokeMethod("stopped", mapOf("epoch" to intent.getIntExtra("epoch", -1)))
+                }
+            }
+            androidx.core.content.ContextCompat.registerReceiver(this, receiver,
+                android.content.IntentFilter("com.allin1.admin.MIC_ENDED"),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+                override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
+                    ChittiScreenEvents.onCancel(null)
+                    video?.close()
+                    video = null
+                    live?.close()
+                    live = null
+                    stream.close()
+                    unregisterReceiver(receiver)
+                    stopService(session)
+                }
+            })
+        }
 
         // Minimize task channel
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, minimizeChannel)

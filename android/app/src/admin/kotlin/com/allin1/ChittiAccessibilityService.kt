@@ -43,6 +43,10 @@ class ChittiAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        serviceInfo = serviceInfo.apply {
+            eventTypes = eventTypes or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_VIEW_SCROLLED
+        }
         setupFloatingBubble()
     }
 
@@ -60,7 +64,11 @@ class ChittiAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // No-op - we only act on-demand via voice commands
+        when (event?.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> ChittiScreenEvents.changed()
+        }
     }
 
     override fun onInterrupt() {
@@ -396,8 +404,7 @@ class ChittiAccessibilityService : AccessibilityService() {
                 if (child.className == "android.widget.EditText" || child.isEditable) {
                     val arguments = Bundle()
                     arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
-                    child.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
-                    return true
+                    return child.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
                 }
             }
         }

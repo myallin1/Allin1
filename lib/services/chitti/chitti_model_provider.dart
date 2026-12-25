@@ -181,6 +181,36 @@ const List<ChittiModel> kChittiModels = <ChittiModel>[
 
 /// Where the admin's chosen model id is stored.
 const String kChittiModelPrefsKey = 'chitti_model_id';
+const String kChittiSpeedModelPrefsKey = 'chitti_speed_model_id';
+const String kChittiIntentModelPrefsKey = 'chitti_intent_model_id';
+const String kChittiExecutorModelPrefsKey = 'chitti_executor_model_id';
+
+class ChittiModelPriority {
+  const ChittiModelPriority(
+      {required this.speed, required this.intent, required this.executor});
+  final String speed;
+  final String intent;
+  final String executor;
+}
+
+Future<ChittiModelPriority> getChittiModelPriority() async {
+  final prefs = await SharedPreferences.getInstance();
+  return ChittiModelPriority(
+    speed: prefs.getString(kChittiSpeedModelPrefsKey) ?? 'groq',
+    intent: prefs.getString(kChittiIntentModelPrefsKey) ?? 'gemini',
+    executor: prefs.getString(kChittiExecutorModelPrefsKey) ?? 'groq',
+  );
+}
+
+Future<void> setChittiModelPriority(
+    {required String speed,
+    required String intent,
+    required String executor}) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString(kChittiSpeedModelPrefsKey, speed);
+  await prefs.setString(kChittiIntentModelPrefsKey, intent);
+  await prefs.setString(kChittiExecutorModelPrefsKey, executor);
+}
 
 /// Persists the admin's model choice.
 ///

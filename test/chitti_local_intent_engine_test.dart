@@ -32,6 +32,13 @@ void main() {
       expect(actionFor('invite a friend'), 'share_referral');
     });
 
+    test('admin call command resolves locally even with a speech prefix', () {
+      expect(
+        actionFor('Shri call my number', variant: 'admin'),
+        'open_external_app',
+      );
+    });
+
     test('reads, including question-shaped ones', () {
       // These MUST work as questions — "how much balance do I have" is
       // how the question is actually asked. An over-eager question

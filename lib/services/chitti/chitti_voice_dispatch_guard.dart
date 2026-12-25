@@ -6,8 +6,10 @@ class ChittiVoiceDispatchGuard {
 
   int beginSession() => ++_nextSession;
 
+  bool isCurrent(int id) => id == _nextSession && id != _handledSession;
+
   bool claimFinal(int sessionId) {
-    if (_handledSession == sessionId) return false;
+    if (sessionId != _nextSession || _handledSession == sessionId) return false;
     _handledSession = sessionId;
     return true;
   }

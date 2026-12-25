@@ -1124,8 +1124,11 @@ ChittiSection? chittiSectionForScreen(Object screen) {
 /// customer-only section even if the model hallucinates the key.
 ChittiSection? chittiSectionByKey(String? key, String variant) {
   if (key == null || key.isEmpty) return null;
+  // Keep the short admin-model contract stable while retaining the original
+  // registry key used by existing navigation callers.
+  final resolvedKey = key == 'admin_orders' ? 'admin_new_orders' : key;
   for (final s in kChittiSections) {
-    if (s.key == key && s.variants.contains(variant)) return s;
+    if (s.key == resolvedKey && s.variants.contains(variant)) return s;
   }
   return null;
 }

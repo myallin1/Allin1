@@ -179,13 +179,8 @@ class ChittiActionExecutor {
     // as before this param existed.
     Uint8List? imageBytes,
   }) async {
-    final action = args['action'] as String?;
-    // The customer's own language, for anything Chitti says in its own
-    // voice rather than relaying from a lookup. read(), not watch():
-    // this is a one-shot value inside an async handler, and watching
-    // here would subscribe a widget that is about to be popped.
-    final languageCode = context.read<LocalizationService>().languageCode;
-
+    final rawAction = args['action'];
+    final action = rawAction is String ? rawAction : null;
     // Belt and braces. Both callers already gate on the registry, but
     // this is the last point before a real Firestore write, and the
     // cost of the check is nothing.
@@ -193,10 +188,15 @@ class ChittiActionExecutor {
       debugPrint(
         '[ChittiActionExecutor] refused "$action" in $currentAppVariant',
       );
-      return const ChittiActionResult();
+      return const ChittiActionResult(
+        success: false,
+        text: 'That action is not available in this app.',
+      );
     }
 
     try {
+      // Read the language only after authorization, inside the failure guard.
+      final languageCode = context.read<LocalizationService>().languageCode;
       switch (action) {
         case 'system_perform_action':
           return await _executeSystemAction(args, context: context);
@@ -526,7 +526,10 @@ class ChittiActionExecutor {
           // check_and_update_app and analyze_screen_with_vision are
           // handled by the hosts themselves — the update flow needs the
           // host's own PWA/native branch, and vision needs image bytes.
-          return const ChittiActionResult();
+          return const ChittiActionResult(
+            success: false,
+            text: 'This action needs to be handled by the app screen.',
+          );
       }
     } catch (e, stack) {
       debugPrint('[ChittiActionExecutor] "$action" failed: $e\n$stack');
@@ -757,7 +760,8 @@ class ChittiActionExecutor {
     final actionType =
         (args['actionType'] as String?)?.toLowerCase().trim() ?? '';
     final targetText = (args['targetText'] as String?)?.trim() ?? '';
-    final inputValue = (args['inputValue'] as String?)?.trim() ?? '';
+    final inputValue =
+        ((args['inputValue'] ?? args['text']) as String?)?.trim() ?? '';
     final scrollDirection =
         (args['scrollDirection'] as String?)?.toLowerCase().trim() ?? 'down';
 
@@ -1231,6 +1235,7 @@ class ChittiActionExecutor {
     } catch (e) {
       debugPrint('[ChittiActionExecutor] setLanguage failed: $e');
       return const ChittiActionResult(
+        success: false,
         text: "I couldn't switch the language — you can change it from "
             'Settings.',
         suggestions: <String>['Open Settings'],
@@ -1281,7 +1286,10 @@ class ChittiActionExecutor {
           '${message.isNotEmpty ? '?text=${Uri.encodeComponent(message)}' : ''}',
         );
         if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-          return const ChittiActionResult(text: 'Could not open WhatsApp.');
+          return const ChittiActionResult(
+            success: false,
+            text: 'Could not open WhatsApp.',
+          );
         }
         return const ChittiActionResult(
           text: 'Opened WhatsApp with your message ready — just hit send.',
@@ -1299,7 +1307,10 @@ class ChittiActionExecutor {
           '&destination=${Uri.encodeComponent(destination)}',
         );
         if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-          return const ChittiActionResult(text: 'Could not open Maps.');
+          return const ChittiActionResult(
+            success: false,
+            text: 'Could not open Maps.',
+          );
         }
         return ChittiActionResult(
           text: 'Opened Maps with directions to $destination.',
@@ -1341,7 +1352,10 @@ class ChittiActionExecutor {
         final uri =
             phone.isNotEmpty ? Uri.parse('tel:$phone') : Uri.parse('tel:');
         if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-          return const ChittiActionResult(text: 'Could not open the dialer.');
+          return const ChittiActionResult(
+            success: false,
+            text: 'Could not open the dialer.',
+          );
         }
         return ChittiActionResult(
           text: phone.isNotEmpty

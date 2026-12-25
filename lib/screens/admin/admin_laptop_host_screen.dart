@@ -20,6 +20,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../services/chitti/chitti_screen_loop.dart';
+import '../../services/chitti/windows_uia_bridge.dart';
+
 const String _sessionId = 'nizam_laptop';
 const Color _green = Color(0xFF4ADE80);
 const Color _amber = Color(0xFFFFB020);
@@ -64,6 +67,10 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
   String _sessionPin = '';
   String _status = 'Ready to share this Windows desktop to Admin Mobile.';
   String _lastEvent = '—';
+  bool _uiaBusy = false;
+  String _uiaOutput = '';
+  bool? _uiaProofPassed;
+  Completer<bool>? _pendingPhoneConfirmation;
 
   bool get _isWindowsDesktop =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -83,6 +90,55 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
   String _generatePin() {
     final rng = Random.secure();
     return (1000 + rng.nextInt(9000)).toString();
+  }
+
+  Future<void> _readWindowsScreen() async {
+    if (_uiaBusy) return;
+    setState(() {
+      _uiaBusy = true;
+      _uiaOutput = 'Reading active Windows UIA tree...';
+    });
+    final snap = await WindowsUiaBridge.instance.readWindow();
+    if (!mounted) return;
+    setState(() {
+      _uiaBusy = false;
+      if (!snap.found) {
+        _uiaOutput = snap.error.isNotEmpty
+            ? 'Read failed: ${snap.error}'
+            : 'No readable window found.';
+      } else {
+        final notes = <String>[
+          'Window: ${snap.title} (${snap.processName}, pid=${snap.pid}, elevated=${snap.elevated})',
+          'Elements: ${snap.elements.length} | sparseTree=${snap.isTreeSparse}',
+          '---',
+          snap.plainTextSummary().trim(),
+        ];
+        _uiaOutput = notes.join('\n');
+      }
+    });
+  }
+
+  Future<void> _runPhaseZeroCalculatorProof() async {
+    if (_uiaBusy) return;
+    setState(() {
+      _uiaBusy = true;
+      _uiaProofPassed = null;
+      _uiaOutput = 'Running Phase-0 Calculator UIA proof (2 + 2 = 4)...';
+    });
+    final res = await WindowsUiaBridge.instance.runCalculatorTwoPlusTwoProof();
+    if (!mounted) return;
+    setState(() {
+      _uiaBusy = false;
+      _uiaProofPassed = res.passed;
+      final lines = <String>[
+        'Phase-0 Proof: ${res.passed ? "PASSED" : "FAILED"} (${res.elapsedMs}ms)',
+        if (res.resultDisplay.isNotEmpty) 'Result UIA Element: ${res.resultDisplay}',
+        if (res.error.isNotEmpty) 'Error: ${res.error}',
+        '--- Steps ---',
+        ...res.steps,
+      ];
+      _uiaOutput = lines.join('\n');
+    });
   }
 
   Future<void> _clearSubcollection(String name) async {
@@ -278,6 +334,10 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
   Future<void> _sendStatusToViewer({
     bool authRejected = false,
     bool pinRotated = false,
+    String? needsConfirmation,
+    String? screenSummary,
+    String? actionReport,
+    bool? actionChanged,
   }) async {
     final dc = _controlChannel;
     if (dc == null || dc.state != RTCDataChannelState.RTCDataChannelOpen) return;
@@ -289,9 +349,29 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
           'pinAuthorized': _pinAuthorized,
           if (authRejected) 'authRejected': true,
           if (pinRotated) 'pinRotated': true,
+          if (needsConfirmation != null) 'needsConfirmation': needsConfirmation,
+          if (screenSummary != null) 'screenSummary': screenSummary,
+          if (actionReport != null) 'actionReport': actionReport,
+          if (actionChanged != null) 'actionChanged': actionChanged,
         }),
       ),
     );
+  }
+
+  Future<bool> _waitForPhoneApproval(String reason) async {
+    final prev = _pendingPhoneConfirmation;
+    if (prev != null && !prev.isCompleted) {
+      prev.complete(false);
+    }
+    final completer = Completer<bool>();
+    _pendingPhoneConfirmation = completer;
+    await _sendStatusToViewer(needsConfirmation: reason);
+    final approved = await completer.future
+        .timeout(const Duration(seconds: 30), onTimeout: () => false);
+    if (identical(_pendingPhoneConfirmation, completer)) {
+      _pendingPhoneConfirmation = null;
+    }
+    return approved;
   }
 
   Future<void> _handleRemoteCommand(String raw) async {
@@ -342,6 +422,117 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
 
     try {
       switch (type) {
+        case 'confirm_response':
+          final pending = _pendingPhoneConfirmation;
+          if (pending != null && !pending.isCompleted) {
+            pending.complete(cmd['approved'] == true);
+          }
+          break;
+        case 'read_screen':
+          final windowFilter = (cmd['window'] as String? ?? '').trim();
+          final snap = await WindowsUiaBridge.instance
+              .readWindow(titleContains: windowFilter);
+          final summary = snap.found
+              ? snap.plainTextSummary().trim()
+              : (snap.error.isNotEmpty ? snap.error : 'Window not found.');
+          await _sendStatusToViewer(
+            screenSummary: summary,
+            actionReport: snap.found
+                ? 'UIA read "${snap.title}" (${snap.elements.length} controls)'
+                : summary,
+          );
+          break;
+        case 'smart_click':
+          final smartRes =
+              await WindowsUiaBridge.instance.smartClickWithFeedback(
+            label: (cmd['label'] as String? ?? '').trim(),
+            automationId: (cmd['automationId'] as String? ?? '').trim(),
+            titleContains: (cmd['window'] as String? ?? '').trim(),
+            mappedToolName: cmd['tool'] as String?,
+            onConfirmationRequired: _waitForPhoneApproval,
+          );
+          await _sendStatusToViewer(
+            screenSummary: smartRes.afterSummary,
+            actionReport: smartRes.actionResult.message,
+            actionChanged: smartRes.screenChanged,
+          );
+          break;
+        case 'launch_app':
+          final appKey = (cmd['app'] as String? ?? '').trim().toLowerCase();
+          final launched =
+              await WindowsUiaBridge.instance.launchAllowlistedApp(appKey);
+          WindowsUiaWindowSnapshot? launchedSnap;
+          final expectedTitle = appKey == 'calculator'
+              ? 'Calculator'
+              : (appKey == 'notepad' ? 'Notepad' : '');
+          for (var i = 0; launched && i < 12; i++) {
+            final snap = await WindowsUiaBridge.instance
+                .readWindow(titleContains: expectedTitle);
+            if (snap.found && snap.elements.isNotEmpty) {
+              launchedSnap = snap;
+              if (!snap.elevated) {
+                await WindowsUiaBridge.instance.focusWindow(snap.hwnd);
+              }
+              break;
+            }
+            await Future<void>.delayed(const Duration(milliseconds: 220));
+          }
+          await _sendStatusToViewer(
+            screenSummary: launchedSnap?.plainTextSummary().trim() ?? '',
+            actionReport: launched
+                ? 'Launched $appKey (${launchedSnap?.elements.length ?? 0} controls)'
+                : 'Could not launch allowlisted app "$appKey".',
+            actionChanged: launchedSnap?.found ?? false,
+          );
+          break;
+        case 'uia_goal':
+          final goal = (cmd['goal'] as String? ?? '').trim();
+          if (goal.isEmpty) break;
+          final beforeSnap = await WindowsUiaBridge.instance.readWindow();
+          var loopRes = await ChittiScreenLoop.run(goal);
+          if (loopRes.ending == ChittiLoopEnding.awaitingConfirmation &&
+              loopRes.pendingStep != null) {
+            final approved = await _waitForPhoneApproval(loopRes.pendingReason);
+            if (approved) {
+              final step = loopRes.pendingStep!;
+              if (step.action == 'click') {
+                final clickRes = await WindowsUiaBridge.instance.clickByLabel(
+                  label: step.target,
+                  exact: false,
+                  onConfirmationRequired: (_) async => true,
+                );
+                loopRes = ChittiLoopResult(
+                  ending: clickRes.success
+                      ? ChittiLoopEnding.goalReached
+                      : ChittiLoopEnding.actionFailed,
+                  stepsTaken: loopRes.stepsTaken + 1,
+                  transcript: <String>[...loopRes.transcript, clickRes.message],
+                );
+              } else {
+                final ok = await ChittiScreenLoop.performApproved(
+                  step,
+                  approvedScreen: loopRes.pendingScreen,
+                );
+                loopRes = ChittiLoopResult(
+                  ending: ok
+                      ? ChittiLoopEnding.goalReached
+                      : ChittiLoopEnding.actionFailed,
+                  stepsTaken: loopRes.stepsTaken + 1,
+                  transcript: loopRes.transcript,
+                );
+              }
+            }
+          }
+          final afterSnap = await WindowsUiaBridge.instance.readWindow();
+          final afterSummary =
+              afterSnap.found ? afterSnap.plainTextSummary().trim() : '';
+          await _sendStatusToViewer(
+            screenSummary: afterSummary,
+            actionReport: loopRes.summaryFor(),
+            actionChanged: afterSnap.found &&
+                afterSummary != beforeSnap.plainTextSummary().trim(),
+          );
+          break;
         case 'move':
           await _inputChannel.invokeMethod('move', {
             'x': (cmd['x'] as num?)?.toDouble() ?? 0.0,
@@ -371,6 +562,17 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
           });
           break;
       }
+      if (cmd['verifyUia'] == true &&
+          type != 'read_screen' &&
+          type != 'smart_click' &&
+          type != 'confirm_response') {
+        final snap = await WindowsUiaBridge.instance.readWindow();
+        if (snap.found) {
+          await _sendStatusToViewer(
+            screenSummary: snap.plainTextSummary().trim(),
+          );
+        }
+      }
       if (mounted) {
         setState(() => _lastEvent = type);
       }
@@ -382,8 +584,13 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
   }
 
   Future<void> _stopSharing({bool updateUi = true}) async {
-    // Revoke input before asynchronous connection cleanup can yield.
+    // Revoke input and fail-close any waiting remote confirmation before teardown.
     _pinAuthorized = false;
+    final pendingConfirm = _pendingPhoneConfirmation;
+    _pendingPhoneConfirmation = null;
+    if (pendingConfirm != null && !pendingConfirm.isCompleted) {
+      pendingConfirm.complete(false);
+    }
     _sessionPin = _generatePin();
     await _sessionSub?.cancel();
     _sessionSub = null;
@@ -596,6 +803,116 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
                 icon: const Icon(Icons.stop_circle_outlined),
                 label: const Text('Stop Sharing'),
               ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: _surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.visibility_rounded, color: _accent, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Windows UIA Eyes (Phase-0 Proof)',
+                          style: GoogleFonts.outfit(
+                            color: _text,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                      ),
+                      if (_uiaProofPassed != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (_uiaProofPassed! ? _green : _red)
+                                .withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            _uiaProofPassed! ? 'PASSED' : 'FAILED',
+                            style: GoogleFonts.outfit(
+                              color: _uiaProofPassed! ? _green : _red,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Reads native Windows controls via UI Automation and tests label-based Calculator 2 + 2 = 4 (dual safety gated, no hardcoded coordinates).',
+                    style: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed:
+                            (!_isWindowsDesktop || _uiaBusy)
+                                ? null
+                                : _readWindowsScreen,
+                        icon: const Icon(Icons.document_scanner_outlined, size: 17),
+                        label: const Text('Read Screen'),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed:
+                            (!_isWindowsDesktop || _uiaBusy)
+                                ? null
+                                : _runPhaseZeroCalculatorProof,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _accent,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: _uiaBusy
+                            ? const SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.calculate_outlined, size: 17),
+                        label: const Text('Run Phase-0 Proof'),
+                      ),
+                    ],
+                  ),
+                  if (_uiaOutput.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: theme.scaffoldBackgroundColor,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: _border),
+                      ),
+                      child: SelectableText(
+                        _uiaOutput,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11.5,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ],
         ),
       ),

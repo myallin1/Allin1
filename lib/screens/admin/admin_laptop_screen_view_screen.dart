@@ -18,6 +18,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+
+import '../../services/chitti/laptop_remote_bridge.dart';
+import '../../services/guru_overlay_service.dart';
 
 const Color _green = Color(0xFF4ADE80);
 const Color _amber = Color(0xFFFFB020);
@@ -44,6 +48,8 @@ class _AdminLaptopScreenViewScreenState
   final RTCVideoRenderer _remoteRenderer = RTCVideoRenderer();
   final TextEditingController _pinController = TextEditingController();
   final TextEditingController _textController = TextEditingController();
+  final TextEditingController _smartLabelController = TextEditingController();
+  final stt.SpeechToText _speech = stt.SpeechToText();
   RTCPeerConnection? _pc;
   RTCDataChannel? _controlChannel;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _offerIceSub;
@@ -53,7 +59,11 @@ class _AdminLaptopScreenViewScreenState
   bool _hostAllowsControl = false;
   bool _pinAuthorized = false;
   bool _lockScrollForMouse = false;
+  bool _confirmationOpen = false;
+  bool _isListeningVoice = false;
+  bool _keepConnectedInBackground = false;
   String? _authError;
+  String _uiaFeedback = '';
 
   DocumentReference<Map<String, dynamic>> get _sessionRef => FirebaseFirestore
       .instance
@@ -68,16 +78,34 @@ class _AdminLaptopScreenViewScreenState
 
   @override
   void dispose() {
+    unawaited(_speech.stop());
     _pinController.dispose();
     _textController.dispose();
-    unawaited(_teardown());
+    _smartLabelController.dispose();
+    if (_keepConnectedInBackground && _pc != null && _controlChannel != null) {
+      LaptopRemoteBridge.instance.updateOwnedPeer(_pc);
+      _pc = null;
+      _controlChannel = null;
+      unawaited(_offerIceSub?.cancel());
+      _offerIceSub = null;
+    } else {
+      unawaited(_teardown());
+    }
     _remoteRenderer.dispose();
     super.dispose();
   }
 
   Future<void> _teardown() async {
+    _connected = false;
+    _hostAllowsControl = false;
+    _pinAuthorized = false;
     await _offerIceSub?.cancel();
     _offerIceSub = null;
+    final dc = _controlChannel;
+    if (dc != null) {
+      LaptopRemoteBridge.instance.detachChannel(dc);
+    }
+    await LaptopRemoteBridge.instance.releaseOwnedPeer();
     await _controlChannel?.close();
     _controlChannel = null;
     await _pc?.close();
@@ -94,11 +122,20 @@ class _AdminLaptopScreenViewScreenState
 
   void _attachControlChannel(RTCDataChannel dc) {
     _controlChannel = dc;
+    LaptopRemoteBridge.instance.attachChannel(
+      dc,
+      ownedPc: _keepConnectedInBackground ? _pc : null,
+    );
     dc.onMessage = (msg) {
       if (msg.isBinary) return;
       try {
         final data = jsonDecode(msg.text) as Map<String, dynamic>;
+        LaptopRemoteBridge.instance.handleHostStatusMessage(data);
         if (data['type'] == 'status' && mounted) {
+          final needsConfirm = data['needsConfirmation'] as String?;
+          final screenSummary = data['screenSummary'] as String?;
+          final actionReport = data['actionReport'] as String?;
+          final actionChanged = data['actionChanged'] as bool?;
           setState(() {
             _hostAllowsControl = data['controlEnabled'] == true;
             _pinAuthorized = data['pinAuthorized'] == true;
@@ -109,21 +146,122 @@ class _AdminLaptopScreenViewScreenState
             } else if (data['authRejected'] == true) {
               _authError = 'Wrong PIN. Check the Windows Host screen and try again.';
             }
+            if (actionReport != null || screenSummary != null) {
+              final lines = <String>[
+                if (actionReport != null && actionReport.isNotEmpty)
+                  actionChanged == null
+                      ? actionReport
+                      : '$actionReport (changed=$actionChanged)',
+                if (screenSummary != null && screenSummary.isNotEmpty)
+                  screenSummary,
+              ];
+              _uiaFeedback = lines.join('\n');
+            }
           });
+          if (needsConfirm != null &&
+              needsConfirm.trim().isNotEmpty &&
+              !_confirmationOpen) {
+            unawaited(_promptConfirmation(needsConfirm));
+          }
         }
       } catch (_) {}
     };
     dc.onDataChannelState = (state) {
-      if (state == RTCDataChannelState.RTCDataChannelClosed && mounted) {
-        setState(() {
-          _hostAllowsControl = false;
-          _pinAuthorized = false;
-        });
+      if (state == RTCDataChannelState.RTCDataChannelClosed) {
+        LaptopRemoteBridge.instance.detachChannel(dc);
+        if (mounted) {
+          setState(() {
+            _hostAllowsControl = false;
+            _pinAuthorized = false;
+          });
+        }
       }
     };
   }
 
+  Future<void> _toggleViewerVoice() async {
+    if (_isListeningVoice) {
+      await _speech.stop();
+      if (mounted) setState(() => _isListeningVoice = false);
+      return;
+    }
+    unawaited(GuruOverlayService.instance.stopSpeaking());
+    final ok = await _speech.initialize(
+      onError: (_) {
+        unawaited(_speech.stop());
+        if (mounted) setState(() => _isListeningVoice = false);
+      },
+      onStatus: (status) {
+        if ((status == 'done' || status == 'notListening') && mounted) {
+          setState(() => _isListeningVoice = false);
+        }
+      },
+    );
+    if (!ok || !mounted) return;
+    setState(() => _isListeningVoice = true);
+    var handled = false;
+    await _speech.listen(
+      onResult: (result) {
+        final words = result.recognizedWords.trim();
+        if (words.isEmpty || !mounted || !result.finalResult || handled) return;
+        handled = true;
+        unawaited(_speech.stop());
+        setState(() => _isListeningVoice = false);
+        unawaited(_dispatchViewerVoiceCommand(words));
+      },
+    );
+  }
+
+  Future<void> _dispatchViewerVoiceCommand(String spoken) async {
+    final parsed = LaptopRemoteCommandParser.stripLaptopPrefix(spoken);
+    final payload =
+        LaptopRemoteCommandParser.parseVoiceCommand(parsed.innerCommand);
+    final outcome =
+        await LaptopRemoteBridge.instance.sendCommandWithFeedback(payload);
+    final spokenReply = outcome.toSpokenSummary();
+    if (mounted) {
+      setState(() {
+        _uiaFeedback = 'Voice: "$spoken"\n$spokenReply';
+      });
+    }
+    if (spokenReply.isNotEmpty) {
+      unawaited(GuruOverlayService.instance.speakAssistantMessage(spokenReply));
+    }
+  }
+
   bool get _controlReady => _hostAllowsControl && _pinAuthorized;
+
+  Future<void> _promptConfirmation(String reason) async {
+    if (!mounted) return;
+    _confirmationOpen = true;
+    var approved = false;
+    try {
+      approved = await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Confirm Laptop Action'),
+              content: Text(reason),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('Deny'),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('Approve'),
+                ),
+              ],
+            ),
+          ) ??
+          false;
+    } finally {
+      _confirmationOpen = false;
+    }
+    unawaited(
+      LaptopRemoteBridge.instance.sendConfirmationDecision(approved: approved),
+    );
+  }
 
   void _handlePointerClick(
     Offset localPos,
@@ -536,8 +674,95 @@ class _AdminLaptopScreenViewScreenState
                       label: Text('Scroll ↓', style: GoogleFonts.outfit(color: _text, fontSize: 11.5)),
                       onPressed: () => _sendControl({'type': 'scroll', 'dy': -240}),
                     ),
+                    ActionChip(
+                      label: Text('Read Laptop Screen', style: GoogleFonts.outfit(color: _text, fontSize: 11.5)),
+                      onPressed: () => _sendControl({'type': 'read_screen'}),
+                    ),
+                    FilterChip(
+                      label: Text(
+                        'Keep Active in Chitti Chat',
+                        style: GoogleFonts.outfit(color: _text, fontSize: 11.5),
+                      ),
+                      selected: _keepConnectedInBackground,
+                      onSelected: (v) {
+                        setState(() => _keepConnectedInBackground = v);
+                        LaptopRemoteBridge.instance.updateOwnedPeer(
+                          v ? _pc : null,
+                          notify: true,
+                        );
+                      },
+                    ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    IconButton.filledTonal(
+                      tooltip: _isListeningVoice
+                          ? 'Stop Laptop Voice Command'
+                          : 'Speak Laptop Command',
+                      onPressed: _toggleViewerVoice,
+                      icon: Icon(
+                        _isListeningVoice ? Icons.mic : Icons.mic_none_rounded,
+                        color: _isListeningVoice ? Colors.redAccent : _accent,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _smartLabelController,
+                        style: GoogleFonts.outfit(color: _text, fontSize: 13),
+                        decoration: InputDecoration(
+                          hintText: 'Smart UIA click label (e.g. Two, Equals)...',
+                          hintStyle: GoogleFonts.outfit(color: _muted, fontSize: 12),
+                          filled: true,
+                          fillColor: _surface,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        final label = _smartLabelController.text.trim();
+                        if (label.isEmpty) return;
+                        _sendControl({
+                          'type': 'smart_click',
+                          'label': label,
+                        });
+                        _smartLabelController.clear();
+                      },
+                      icon: const Icon(Icons.ads_click_rounded, size: 17),
+                      label: const Text('Click'),
+                    ),
+                  ],
+                ),
+                if (_uiaFeedback.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: _border),
+                    ),
+                    child: SelectableText(
+                      _uiaFeedback,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
               ],
               const SizedBox(height: 12),
               ElevatedButton.icon(

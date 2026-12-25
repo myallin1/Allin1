@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <windows.h>
+#include <shellapi.h>
 
 #include <cmath>
 #include <flutter/standard_method_codec.h>
@@ -34,7 +35,75 @@ std::string GetStringArg(const flutter::EncodableMap& args, const char* key) {
   return "";
 }
 
-void MoveCursorNormalized(double nx, double ny) {
+int GetIntArg(const flutter::EncodableMap& args, const char* key,
+              int fallback = 0) {
+  auto it = args.find(flutter::EncodableValue(key));
+  if (it == args.end()) return fallback;
+  if (const auto* i = std::get_if<int32_t>(&it->second)) return *i;
+  if (const auto* l = std::get_if<int64_t>(&it->second)) {
+    return static_cast<int>(*l);
+  }
+  if (const auto* d = std::get_if<double>(&it->second)) {
+    return static_cast<int>(std::lround(*d));
+  }
+  return fallback;
+}
+
+int64_t GetInt64Arg(const flutter::EncodableMap& args, const char* key,
+                    int64_t fallback = 0) {
+  auto it = args.find(flutter::EncodableValue(key));
+  if (it == args.end()) return fallback;
+  if (const auto* l = std::get_if<int64_t>(&it->second)) return *l;
+  if (const auto* i = std::get_if<int32_t>(&it->second)) {
+    return static_cast<int64_t>(*i);
+  }
+  return fallback;
+}
+
+bool GetBoolArg(const flutter::EncodableMap& args, const char* key,
+                bool fallback = false) {
+  auto it = args.find(flutter::EncodableValue(key));
+  if (it == args.end()) return fallback;
+  if (const auto* b = std::get_if<bool>(&it->second)) return *b;
+  return fallback;
+}
+
+bool HasNumericArg(const flutter::EncodableMap& args, const char* key) {
+  auto it = args.find(flutter::EncodableValue(key));
+  if (it == args.end()) return false;
+  return std::holds_alternative<int32_t>(it->second) ||
+         std::holds_alternative<int64_t>(it->second) ||
+         std::holds_alternative<double>(it->second);
+}
+
+flutter::EncodableMap ElementToMap(const WinUiaElementInfo& elem) {
+  flutter::EncodableMap m;
+  m[flutter::EncodableValue("name")] = flutter::EncodableValue(elem.name);
+  m[flutter::EncodableValue("automationId")] =
+      flutter::EncodableValue(elem.automation_id);
+  m[flutter::EncodableValue("controlType")] =
+      flutter::EncodableValue(elem.control_type);
+  m[flutter::EncodableValue("value")] = flutter::EncodableValue(elem.value);
+  m[flutter::EncodableValue("left")] = flutter::EncodableValue(elem.left);
+  m[flutter::EncodableValue("top")] = flutter::EncodableValue(elem.top);
+  m[flutter::EncodableValue("right")] = flutter::EncodableValue(elem.right);
+  m[flutter::EncodableValue("bottom")] = flutter::EncodableValue(elem.bottom);
+  m[flutter::EncodableValue("enabled")] =
+      flutter::EncodableValue(elem.enabled);
+  m[flutter::EncodableValue("offscreen")] =
+      flutter::EncodableValue(elem.offscreen);
+  return m;
+}
+
+void MoveCursorFromArgs(const flutter::EncodableMap& map) {
+  if (HasNumericArg(map, "screenX") && HasNumericArg(map, "screenY")) {
+    int sx = GetIntArg(map, "screenX");
+    int sy = GetIntArg(map, "screenY");
+    SetCursorPos(sx, sy);
+    return;
+  }
+  double nx = GetDoubleArg(map, "x");
+  double ny = GetDoubleArg(map, "y");
   if (nx < 0.0) nx = 0.0;
   if (nx > 1.0) nx = 1.0;
   if (ny < 0.0) ny = 0.0;
@@ -44,6 +113,20 @@ void MoveCursorNormalized(double nx, double ny) {
   int x = static_cast<int>(std::lround(nx * (screen_w > 1 ? screen_w - 1 : 0)));
   int y = static_cast<int>(std::lround(ny * (screen_h > 1 ? screen_h - 1 : 0)));
   SetCursorPos(x, y);
+}
+
+bool LaunchAllowlistedApp(const std::string& app_name) {
+  std::wstring exe;
+  if (app_name == "calculator") {
+    exe = L"calc.exe";
+  } else if (app_name == "notepad") {
+    exe = L"notepad.exe";
+  } else {
+    return false;
+  }
+  HINSTANCE res = ::ShellExecuteW(nullptr, L"open", exe.c_str(), nullptr,
+                                  nullptr, SW_SHOWNORMAL);
+  return reinterpret_cast<intptr_t>(res) > 32;
 }
 
 bool SendMouseButton(DWORD down_flag, DWORD up_flag) {
@@ -155,10 +238,10 @@ bool FlutterWindow::OnCreate() {
         const std::string& method = call.method_name();
 
         if (method == "move") {
-          MoveCursorNormalized(GetDoubleArg(map, "x"), GetDoubleArg(map, "y"));
+          MoveCursorFromArgs(map);
           result->Success(flutter::EncodableValue(true));
         } else if (method == "click") {
-          MoveCursorNormalized(GetDoubleArg(map, "x"), GetDoubleArg(map, "y"));
+          MoveCursorFromArgs(map);
           std::string button = GetStringArg(map, "button");
           bool ok = false;
           if (button == "right") {
@@ -173,6 +256,31 @@ bool FlutterWindow::OnCreate() {
             result->Success(flutter::EncodableValue(true));
           } else {
             result->Error("UIPI_BLOCKED", "SendInput blocked (elevated window or lock screen)");
+          }
+        } else if (method == "focusWindow") {
+          int64_t raw_hwnd = GetInt64Arg(map, "hwnd");
+          HWND target = reinterpret_cast<HWND>(raw_hwnd);
+          if (target == nullptr || !IsWindow(target)) {
+            result->Error("INVALID_WINDOW", "Target window handle is invalid");
+          } else if (WinUiaReader::IsHwndElevated(target)) {
+            result->Error("UIPI_BLOCKED",
+                          "Target window is elevated (UIPI blocks focus/input)");
+          } else {
+            if (IsIconic(target)) {
+              ShowWindow(target, SW_RESTORE);
+            }
+            bool ok = SetForegroundWindow(target) != FALSE;
+            result->Success(flutter::EncodableValue(ok));
+          }
+        } else if (method == "launchApp") {
+          std::string app_name = GetStringArg(map, "app");
+          if (app_name != "calculator" && app_name != "notepad") {
+            result->Error("UNSUPPORTED_APP",
+                          "Only allowlisted apps (calculator, notepad) can be launched");
+          } else if (LaunchAllowlistedApp(app_name)) {
+            result->Success(flutter::EncodableValue(true));
+          } else {
+            result->Error("LAUNCH_FAILED", "Failed to launch allowlisted app");
           }
         } else if (method == "scroll") {
           int delta = static_cast<int>(std::lround(GetDoubleArg(map, "dy")));
@@ -223,6 +331,98 @@ bool FlutterWindow::OnCreate() {
         }
       });
 
+  remote_read_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "com.allin1.admin/remote_read",
+          &flutter::StandardMethodCodec::GetInstance());
+  remote_read_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        const auto* args =
+            std::get_if<flutter::EncodableMap>(call.arguments());
+        flutter::EncodableMap empty;
+        const flutter::EncodableMap& map = args ? *args : empty;
+        const std::string& method = call.method_name();
+
+        if (method == "readWindow") {
+          const std::string title_contains = GetStringArg(map, "titleContains");
+          const int max_depth = GetIntArg(map, "maxDepth", 8);
+          const int max_elements = GetIntArg(map, "maxElements", 160);
+          const WinUiaWindowSnapshot snap =
+              uia_reader_.ReadWindow(title_contains, max_depth, max_elements);
+
+          flutter::EncodableMap out;
+          out[flutter::EncodableValue("found")] =
+              flutter::EncodableValue(snap.found);
+          out[flutter::EncodableValue("elevated")] =
+              flutter::EncodableValue(snap.elevated);
+          out[flutter::EncodableValue("hwnd")] =
+              flutter::EncodableValue(snap.hwnd);
+          out[flutter::EncodableValue("pid")] =
+              flutter::EncodableValue(static_cast<int64_t>(snap.pid));
+          out[flutter::EncodableValue("title")] =
+              flutter::EncodableValue(snap.title);
+          out[flutter::EncodableValue("processName")] =
+              flutter::EncodableValue(snap.process_name);
+          out[flutter::EncodableValue("error")] =
+              flutter::EncodableValue(snap.error);
+          out[flutter::EncodableValue("screenWidth")] =
+              flutter::EncodableValue(snap.screen_width);
+          out[flutter::EncodableValue("screenHeight")] =
+              flutter::EncodableValue(snap.screen_height);
+          out[flutter::EncodableValue("virtualLeft")] =
+              flutter::EncodableValue(snap.virtual_left);
+          out[flutter::EncodableValue("virtualTop")] =
+              flutter::EncodableValue(snap.virtual_top);
+          out[flutter::EncodableValue("virtualWidth")] =
+              flutter::EncodableValue(snap.virtual_width);
+          out[flutter::EncodableValue("virtualHeight")] =
+              flutter::EncodableValue(snap.virtual_height);
+          flutter::EncodableList list;
+          list.reserve(snap.elements.size());
+          for (const auto& elem : snap.elements) {
+            list.push_back(flutter::EncodableValue(ElementToMap(elem)));
+          }
+          out[flutter::EncodableValue("elements")] =
+              flutter::EncodableValue(std::move(list));
+          result->Success(flutter::EncodableValue(std::move(out)));
+        } else if (method == "findElement") {
+          const std::string label = GetStringArg(map, "label");
+          const std::string automation_id = GetStringArg(map, "automationId");
+          const std::string title_contains = GetStringArg(map, "titleContains");
+          const bool exact = GetBoolArg(map, "exact", false);
+          const WinUiaMatchResult match = uia_reader_.FindElement(
+              label, automation_id, title_contains, exact);
+
+          flutter::EncodableMap out;
+          out[flutter::EncodableValue("found")] =
+              flutter::EncodableValue(match.found);
+          out[flutter::EncodableValue("elevated")] =
+              flutter::EncodableValue(match.elevated);
+          out[flutter::EncodableValue("hwnd")] =
+              flutter::EncodableValue(match.hwnd);
+          out[flutter::EncodableValue("pid")] =
+              flutter::EncodableValue(static_cast<int64_t>(match.pid));
+          out[flutter::EncodableValue("windowTitle")] =
+              flutter::EncodableValue(match.window_title);
+          out[flutter::EncodableValue("processName")] =
+              flutter::EncodableValue(match.process_name);
+          out[flutter::EncodableValue("error")] =
+              flutter::EncodableValue(match.error);
+          out[flutter::EncodableValue("centerX")] =
+              flutter::EncodableValue(match.center_x);
+          out[flutter::EncodableValue("centerY")] =
+              flutter::EncodableValue(match.center_y);
+          out[flutter::EncodableValue("element")] =
+              flutter::EncodableValue(ElementToMap(match.element));
+          result->Success(flutter::EncodableValue(std::move(out)));
+        } else {
+          result->NotImplemented();
+        }
+      });
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -238,6 +438,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  remote_read_channel_.reset();
   remote_input_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;

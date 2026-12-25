@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'chitti_knowledge_graph_service.dart';
+import 'chitti_screen_loop.dart';
+import 'windows_uia_bridge.dart';
 
 /// Lifecycle states for each sub-agent slot managed by [ChittiOrchestratorService].
 enum ChittiSubAgentStatus {
@@ -191,6 +193,50 @@ class ChittiOrchestratorService extends ChangeNotifier {
 
   // Serializes UI/Accessibility actions so only one agent touches the screen.
   Future<void> _screenLockChain = Future<void>.value();
+
+  bool get isWindowsDesktop =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  Future<WindowsUiaWindowSnapshot> readDesktopScreenSnapshot({
+    String titleContains = '',
+  }) =>
+      WindowsUiaBridge.instance.readWindow(titleContains: titleContains);
+
+  /// Dispatches a screen-locked desktop automation task through UIA when
+  /// running on Windows, or falls back to the standard screen loop elsewhere.
+  Future<int> dispatchDesktopUiaTask({
+    required String goal,
+    void Function(int slot)? onAssigned,
+  }) =>
+      dispatch(
+        goal: goal,
+        kind: ChittiSubAgentKind.uiAutomation,
+        needsScreenLock: true,
+        onAssigned: onAssigned,
+        runner: (isCancelled, reportProgress) async {
+          if (isWindowsDesktop) {
+            reportProgress('Reading desktop UIA tree for "$goal"...');
+            if (goal.trim().toLowerCase() == 'phase0_calculator_proof') {
+              final proof =
+                  await WindowsUiaBridge.instance.runCalculatorTwoPlusTwoProof();
+              return proof.passed
+                  ? 'Phase-0 Calculator Proof PASSED (${proof.resultDisplay}, ${proof.elapsedMs}ms)'
+                  : 'Phase-0 Calculator Proof FAILED: ${proof.error}';
+            }
+            final res = await ChittiScreenLoop.run(
+              goal,
+              isCancelled: isCancelled,
+            );
+            return res.summaryFor();
+          }
+          reportProgress('Running mobile Accessibility loop for "$goal"...');
+          final res = await ChittiScreenLoop.run(
+            goal,
+            isCancelled: isCancelled,
+          );
+          return res.summaryFor();
+        },
+      );
 
   /// Unmodifiable snapshot of all 4 slots (index 0 = Agent 1 .. index 3 = Agent 4).
   List<ChittiSubAgentTask> get slots =>

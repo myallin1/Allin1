@@ -2,6 +2,15 @@ import 'package:erode_superapp/services/chitti/chitti_voice_dispatch_guard.dart'
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('late callbacks cannot dispatch across ten turns', () {
+    final guard = ChittiVoiceDispatchGuard();
+    for (var i = 0; i < 10; i++) {
+      final id = guard.beginSession();
+      expect(guard.claimFinal(id - 1), isFalse);
+      expect(guard.claimFinal(id), isTrue);
+      expect(guard.claimFinal(id), isFalse);
+    }
+  });
   test('claims one final callback per listening session', () {
     final guard = ChittiVoiceDispatchGuard();
     final session = guard.beginSession();

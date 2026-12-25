@@ -59,11 +59,15 @@ void main() {
         'system_perform_action',
         'propose_write_action',
         'send_sms',
+        'send_whatsapp',
         'create_dev_task',
         'propose_dev_plan',
         'approve_dev_plan',
         'create_dev_task_from_error',
         'rearrange_admin_layout',
+        'share_work_item',
+        'rename_work_item',
+        'archive_work_item',
       });
     });
   });
