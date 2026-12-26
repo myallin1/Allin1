@@ -79,7 +79,9 @@ import 'chitti/chitti_speech_text_service.dart';
 import 'chitti/chitti_task_chain.dart';
 import 'chitti/chitti_tool_registry.dart';
 import 'chitti/chitti_video_service.dart';
+import 'chitti/chitti_voice_dispatch_guard.dart';
 import 'chitti/chitti_voice_service.dart';
+import 'chitti/laptop_remote_bridge.dart';
 import 'chitti_audio_cache_service.dart';
 import 'chitti_chat_history_service.dart';
 import 'chitti_overlay_service.dart';
@@ -482,6 +484,20 @@ class GuruOverlayService extends ChangeNotifier {
 
   void toggleMinimized() {
     _minimized = !_minimized;
+    notifyListeners();
+  }
+
+  bool _suppressed = false;
+  bool get isSuppressed => _suppressed;
+
+  /// Suppresses the floating Chitti bubble & launcher FAB while a dedicated
+  /// full-screen Chitti workspace (such as Multi-Chat) is active.
+  void setSuppressed({required bool suppressed}) {
+    if (_suppressed == suppressed) return;
+    _suppressed = suppressed;
+    if (suppressed && _entry != null && !_minimized) {
+      _minimized = true;
+    }
     notifyListeners();
   }
 
@@ -976,6 +992,49 @@ class GuruOverlayService extends ChangeNotifier {
       // Unclear -- drop the stale pending action, fall through and
       // treat this as a brand-new message instead.
       _pendingAgentAction = null;
+    }
+
+    if (currentAppVariant == 'admin') {
+      final bridge = LaptopRemoteBridge.instance;
+      if (bridge.hasPendingConfirmation) {
+        final decision = _voiceIntent.classifyYesNo(trimmed);
+        if (decision != VoiceYesNo.unclear) {
+          final approved = decision == VoiceYesNo.yes;
+          await bridge.sendConfirmationDecision(approved: approved);
+          final reply = approved
+              ? 'Laptop action approved and sent.'
+              : 'Laptop action denied.';
+          messages.add(GuruChatTurn(role: 'assistant', text: reply));
+          _sending = false;
+          notifyListeners();
+          unawaited(_speak(reply));
+          return;
+        }
+      }
+      final laptopParsed = LaptopRemoteCommandParser.stripLaptopPrefix(trimmed);
+      if (laptopParsed.explicitLaptopTarget) {
+        if (!bridge.isReady) {
+          const reply =
+              'Laptop remote bridge connect ஆகல. Laptop Control -> View -> Keep Active ON + PIN unlock பண்ணுங்க.';
+          messages.add(const GuruChatTurn(role: 'assistant', text: reply));
+          _sending = false;
+          notifyListeners();
+          unawaited(_speak(reply));
+          return;
+        }
+        final payload = LaptopRemoteCommandParser.parseVoiceCommand(
+          laptopParsed.innerCommand,
+        );
+        final outcome = await bridge.sendCommandWithFeedback(payload);
+        final reply = outcome.toSpokenSummary().trim().isEmpty
+            ? 'Laptop command sent.'
+            : outcome.toSpokenSummary();
+        messages.add(GuruChatTurn(role: 'assistant', text: reply));
+        _sending = false;
+        notifyListeners();
+        unawaited(_speak(reply));
+        return;
+      }
     }
 
     // TIER 1 — the on-device intent engine (Aug 28 2026).
@@ -1897,10 +1956,11 @@ class GlobalGuruFab extends StatelessWidget {
     return AnimatedBuilder(
       animation: GuruOverlayService.instance,
       builder: (context, _) {
-        // Hide the launcher FAB while the panel itself is open/expanded
-        // so they don't visually stack on top of each other.
-        if (GuruOverlayService.instance.isShowing &&
-            !GuruOverlayService.instance.isMinimized) {
+        // Hide the launcher FAB while suppressed (e.g. inside Multi-Chat) or
+        // while the panel itself is open/expanded so they don't stack.
+        if (GuruOverlayService.instance.isSuppressed ||
+            (GuruOverlayService.instance.isShowing &&
+                !GuruOverlayService.instance.isMinimized)) {
           return const SizedBox.shrink();
         }
         return Positioned(
@@ -1963,6 +2023,8 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
   // patience settings as guru_chat_screen.dart's mic (see task #155),
   // and the same language-locale resolution used there.
   final stt.SpeechToText _speech = stt.SpeechToText();
+  final ChittiVoiceDispatchGuard _voiceDispatchGuard =
+      ChittiVoiceDispatchGuard();
   bool _speechReady = false;
   bool _isListening = false;
   bool _voiceResultHandled = false;
@@ -2182,11 +2244,15 @@ class _GuruOverlayPanelState extends State<_GuruOverlayPanel> {
       // the user sees a working mic icon with no transcript.
       await _speech.stop();
       if (!mounted || !_voiceSessionActive) return;
+      final sessionId = _voiceDispatchGuard.beginSession();
       await _speech.listen(
         onResult: (result) {
           if (!_voiceSessionActive) return;
           final words = result.recognizedWords.trim();
-          if (!result.finalResult) return;
+          if (!result.finalResult ||
+              !_voiceDispatchGuard.claimFinal(sessionId)) {
+            return;
+          }
 
           // Echo guard / barge-in — see the matching block in
           // guru_chat_screen.dart and RULE 1 in

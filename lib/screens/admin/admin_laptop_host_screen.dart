@@ -462,9 +462,15 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
           final launched =
               await WindowsUiaBridge.instance.launchAllowlistedApp(appKey);
           WindowsUiaWindowSnapshot? launchedSnap;
-          final expectedTitle = appKey == 'calculator'
-              ? 'Calculator'
-              : (appKey == 'notepad' ? 'Notepad' : '');
+          final expectedTitle = switch (appKey) {
+            'calculator' => 'Calculator',
+            'notepad' => 'Notepad',
+            'chrome' => 'Chrome',
+            'edge' => 'Edge',
+            'explorer' => 'File Explorer',
+            'settings' => 'Settings',
+            _ => '',
+          };
           for (var i = 0; launched && i < 12; i++) {
             final snap = await WindowsUiaBridge.instance
                 .readWindow(titleContains: expectedTitle);
@@ -495,30 +501,35 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
             final approved = await _waitForPhoneApproval(loopRes.pendingReason);
             if (approved) {
               final step = loopRes.pendingStep!;
+              var stepOk = false;
+              final nextTranscript = <String>[...loopRes.transcript];
               if (step.action == 'click') {
                 final clickRes = await WindowsUiaBridge.instance.clickByLabel(
                   label: step.target,
                   exact: false,
                   onConfirmationRequired: (_) async => true,
                 );
-                loopRes = ChittiLoopResult(
-                  ending: clickRes.success
-                      ? ChittiLoopEnding.goalReached
-                      : ChittiLoopEnding.actionFailed,
-                  stepsTaken: loopRes.stepsTaken + 1,
-                  transcript: <String>[...loopRes.transcript, clickRes.message],
-                );
+                stepOk = clickRes.success;
+                nextTranscript.add(clickRes.message);
               } else {
-                final ok = await ChittiScreenLoop.performApproved(
+                stepOk = await ChittiScreenLoop.performApproved(
                   step,
                   approvedScreen: loopRes.pendingScreen,
                 );
+                if (stepOk) {
+                  nextTranscript.add('Approved ${step.action} ${step.target}');
+                }
+              }
+              if (stepOk) {
+                loopRes = await ChittiScreenLoop.run(
+                  goal,
+                  previousSteps: nextTranscript,
+                );
+              } else {
                 loopRes = ChittiLoopResult(
-                  ending: ok
-                      ? ChittiLoopEnding.goalReached
-                      : ChittiLoopEnding.actionFailed,
+                  ending: ChittiLoopEnding.actionFailed,
                   stepsTaken: loopRes.stepsTaken + 1,
-                  transcript: loopRes.transcript,
+                  transcript: nextTranscript,
                 );
               }
             }
@@ -547,31 +558,41 @@ class _AdminLaptopHostScreenState extends State<AdminLaptopHostScreen> {
           });
           break;
         case 'scroll':
-          await _inputChannel.invokeMethod('scroll', {
-            'dy': (cmd['dy'] as num?)?.toDouble() ?? 0.0,
-          });
-          break;
         case 'text':
-          await _inputChannel.invokeMethod('typeText', {
-            'text': cmd['text'] as String? ?? '',
-          });
-          break;
         case 'key':
-          await _inputChannel.invokeMethod('key', {
-            'code': cmd['code'] as String? ?? '',
-          });
+          String beforeSummary = '';
+          if (cmd['verifyUia'] == true) {
+            final beforeSnap = await WindowsUiaBridge.instance.readWindow();
+            if (beforeSnap.found) {
+              beforeSummary = beforeSnap.plainTextSummary().trim();
+            }
+          }
+          if (type == 'scroll') {
+            await _inputChannel.invokeMethod('scroll', {
+              'dy': (cmd['dy'] as num?)?.toDouble() ?? 0.0,
+            });
+          } else if (type == 'text') {
+            await _inputChannel.invokeMethod('typeText', {
+              'text': cmd['text'] as String? ?? '',
+            });
+          } else {
+            await _inputChannel.invokeMethod('key', {
+              'code': cmd['code'] as String? ?? '',
+            });
+          }
+          if (cmd['verifyUia'] == true) {
+            await Future<void>.delayed(const Duration(milliseconds: 120));
+            final afterSnap = await WindowsUiaBridge.instance.readWindow();
+            if (afterSnap.found) {
+              final afterSummary = afterSnap.plainTextSummary().trim();
+              await _sendStatusToViewer(
+                screenSummary: afterSummary,
+                actionChanged:
+                    beforeSummary.isNotEmpty && afterSummary != beforeSummary,
+              );
+            }
+          }
           break;
-      }
-      if (cmd['verifyUia'] == true &&
-          type != 'read_screen' &&
-          type != 'smart_click' &&
-          type != 'confirm_response') {
-        final snap = await WindowsUiaBridge.instance.readWindow();
-        if (snap.found) {
-          await _sendStatusToViewer(
-            screenSummary: snap.plainTextSummary().trim(),
-          );
-        }
       }
       if (mounted) {
         setState(() => _lastEvent = type);

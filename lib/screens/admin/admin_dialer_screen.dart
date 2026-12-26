@@ -69,23 +69,52 @@ class AdminDialerScreen extends StatefulWidget {
 }
 
 class _AdminDialerScreenState extends State<AdminDialerScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final TabController _tabController;
   Timer? _callPollTimer;
   String _number = '';
   Map<String, dynamic>? _activeCall;
   bool _busy = false;
+  bool _isDefaultDialer = false;
   List<Contact> _allContacts = const [];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tabController = TabController(length: 3, vsync: this);
     _refreshActiveCall();
+    _checkDefaultDialer();
     _loadDialerContacts();
     _callPollTimer = Timer.periodic(
       const Duration(seconds: 1),
       (_) => _refreshActiveCall(),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkDefaultDialer();
+    }
+  }
+
+  Future<void> _checkDefaultDialer() async {
+    final isDefault =
+        await ChittiAccessibilityBridge.instance.isDefaultDialer();
+    if (mounted && isDefault != _isDefaultDialer) {
+      setState(() => _isDefaultDialer = isDefault);
+    }
+  }
+
+  Future<void> _openDefaultPhoneSettings() async {
+    final outcome =
+        await ChittiAccessibilityBridge.instance.requestDefaultDialerRole();
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await _checkDefaultDialer();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(outcome)),
     );
   }
 
@@ -94,10 +123,12 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
       final granted = await FlutterContacts.requestPermission(readonly: true);
       if (!granted) return;
       final names = await FlutterContacts.getContacts();
-      names.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+      names.sort((a, b) =>
+          a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
       if (mounted) setState(() => _allContacts = names);
       final full = await FlutterContacts.getContacts(withProperties: true);
-      full.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+      full.sort((a, b) =>
+          a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
       if (mounted) setState(() => _allContacts = full);
     } catch (_) {}
   }
@@ -158,6 +189,7 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _callPollTimer?.cancel();
     _tabController.dispose();
     super.dispose();
@@ -221,6 +253,54 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
     await _refreshActiveCall();
   }
 
+  Widget _buildDefaultDialerBanner() {
+    const amber = Color(0xFFFFB020);
+    return InkWell(
+      onTap: _openDefaultPhoneSettings,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: (_isDefaultDialer ? _green : amber).withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: (_isDefaultDialer ? _green : amber).withValues(alpha: 0.45),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              _isDefaultDialer
+                  ? Icons.verified_user_rounded
+                  : Icons.phone_forwarded_rounded,
+              color: _isDefaultDialer ? _green : amber,
+              size: 18,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _isDefaultDialer
+                    ? 'Default Phone App: Allin1 Admin (Tap to open Default Apps)'
+                    : 'Not default Phone app — Tap to set Allin1 Admin as Default',
+                style: GoogleFonts.outfit(
+                  color: _text,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.open_in_new_rounded,
+              color: _isDefaultDialer ? _green : amber,
+              size: 16,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -229,8 +309,13 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
         backgroundColor: context.colors.surface,
         elevation: 0,
         iconTheme: IconThemeData(color: context.colors.appBarForeground),
-        title: Text('Dialer',
-            style: GoogleFonts.outfit(color: context.colors.appBarForeground, fontWeight: FontWeight.w700, fontSize: 16),),
+        title: Text(
+          'Dialer',
+          style: GoogleFonts.outfit(
+              color: context.colors.appBarForeground,
+              fontWeight: FontWeight.w700,
+              fontSize: 16),
+        ),
         actions: [
           // NEW (Sep 2 2026 — Nizam: "call summary pakka ovvoru time
           // admin app pogama dialer laye monitor pandramari varanum").
@@ -257,7 +342,8 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
             icon: const Icon(Icons.summarize_outlined, color: _text),
             tooltip: 'Call summaries',
             onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const ChittiConversationsScreen()),
+              MaterialPageRoute<void>(
+                  builder: (_) => const ChittiConversationsScreen()),
             ),
           ),
           IconButton(
@@ -276,7 +362,8 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
           indicatorColor: _purple,
           labelColor: _purple,
           unselectedLabelColor: _muted,
-          labelStyle: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 12.5),
+          labelStyle:
+              GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 12.5),
           tabs: const [
             Tab(text: 'Keypad'),
             Tab(text: 'Recents'),
@@ -287,6 +374,7 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
       body: SafeArea(
         child: Column(
           children: [
+            _buildDefaultDialerBanner(),
             _buildActiveCallCard(),
             Expanded(
               child: TabBarView(
@@ -339,7 +427,8 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
               ActionChip(
                 backgroundColor: _purple.withValues(alpha: 0.15),
                 side: const BorderSide(color: _purple),
-                avatar: const Icon(Icons.bolt_rounded, color: _purple, size: 16),
+                avatar:
+                    const Icon(Icons.bolt_rounded, color: _purple, size: 16),
                 label: Text(
                   'Admin Phone (+91 9597879191)',
                   style: GoogleFonts.outfit(
@@ -375,7 +464,8 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               itemCount: _matchingKeypadContacts.length,
-              separatorBuilder: (_, __) => const Divider(color: _border, height: 1),
+              separatorBuilder: (_, __) =>
+                  const Divider(color: _border, height: 1),
               itemBuilder: (context, i) {
                 final c = _matchingKeypadContacts[i];
                 final phone = c.phones.first.number;
@@ -411,7 +501,8 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
                     style: GoogleFonts.outfit(color: _muted, fontSize: 11.5),
                   ),
                   trailing: IconButton(
-                    icon: const Icon(Icons.call_rounded, color: _green, size: 20),
+                    icon:
+                        const Icon(Icons.call_rounded, color: _green, size: 20),
                     onPressed: () {
                       setState(() => _number = phone);
                       _place();
@@ -432,17 +523,24 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
               onPressed: (_number.isEmpty || _busy) ? null : _place,
               icon: _busy
                   ? const SizedBox(
-                      width: 18, height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),)
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
                   : const Icon(Icons.call_rounded),
-              label: Text(_busy ? 'Calling…' : 'Call',
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 15),),
+              label: Text(
+                _busy ? 'Calling…' : 'Call',
+                style: GoogleFonts.outfit(
+                    fontWeight: FontWeight.w700, fontSize: 15),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _green,
                 foregroundColor: Colors.black,
                 disabledBackgroundColor: _card,
                 disabledForegroundColor: _muted,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
               ),
             ),
           ),
@@ -479,16 +577,25 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
           children: [
             Row(
               children: [
-                const Icon(Icons.phone_in_talk_rounded, color: _green, size: 18),
+                const Icon(Icons.phone_in_talk_rounded,
+                    color: _green, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    (number == null || number.isEmpty) ? 'Call in progress' : number,
-                    style: GoogleFonts.outfit(color: _text, fontSize: 15, fontWeight: FontWeight.w700),
+                    (number == null || number.isEmpty)
+                        ? 'Call in progress'
+                        : number,
+                    style: GoogleFonts.outfit(
+                        color: _text,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700),
                   ),
                 ),
-                Text(state,
-                    style: GoogleFonts.outfit(color: _green, fontSize: 11, fontWeight: FontWeight.w700),),
+                Text(
+                  state,
+                  style: GoogleFonts.outfit(
+                      color: _green, fontSize: 11, fontWeight: FontWeight.w700),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -516,7 +623,8 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
                       backgroundColor: _red,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ),
@@ -554,7 +662,8 @@ class _AdminDialerScreenState extends State<AdminDialerScreen>
                             _dialNumber('+919597879191');
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Speed dial 1: Admin Phone (+91 9597879191)'),
+                                content: Text(
+                                    'Speed dial 1: Admin Phone (+91 9597879191)'),
                                 duration: Duration(seconds: 1),
                               ),
                             );
@@ -681,12 +790,15 @@ class _CallSettingsSheetState extends State<_CallSettingsSheet> {
     if (_loading) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: _purple)),
+        child: Center(
+            child: CircularProgressIndicator(strokeWidth: 2, color: _purple)),
       );
     }
     return SingleChildScrollView(
       padding: EdgeInsets.only(
-        left: 20, right: 20, top: 14,
+        left: 20,
+        right: 20,
+        top: 14,
         bottom: 20 + MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Column(
@@ -695,18 +807,28 @@ class _CallSettingsSheetState extends State<_CallSettingsSheet> {
         children: [
           Center(
             child: Container(
-              width: 36, height: 4,
-              decoration: BoxDecoration(color: _border, borderRadius: BorderRadius.circular(2)),
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                  color: _border, borderRadius: BorderRadius.circular(2)),
             ),
           ),
           const SizedBox(height: 16),
-          Text('Call handling', style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w800, fontSize: 15)),
+          Text('Call handling',
+              style: GoogleFonts.outfit(
+                  color: _text, fontWeight: FontWeight.w800, fontSize: 15)),
           const SizedBox(height: 14),
-          Text('WHEN CHITTI ANSWERS', style: GoogleFonts.outfit(color: _muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
+          Text('WHEN CHITTI ANSWERS',
+              style: GoogleFonts.outfit(
+                  color: _muted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1)),
           const SizedBox(height: 8),
           _ModeOption(
             title: 'Quick greeting + record',
-            subtitle: 'Chitti plays one greeting and a beep, then just records — no live back-and-forth',
+            subtitle:
+                'Chitti plays one greeting and a beep, then just records — no live back-and-forth',
             selected: _mode == 'quick_record',
             onTap: () => _setMode('quick_record'),
           ),
@@ -721,7 +843,11 @@ class _CallSettingsSheetState extends State<_CallSettingsSheet> {
           Row(
             children: [
               Expanded(
-                child: Text('Record calls', style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                child: Text('Record calls',
+                    style: GoogleFonts.outfit(
+                        color: _text,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5)),
               ),
               Switch(
                 value: _recordingEnabled,
@@ -735,7 +861,12 @@ class _CallSettingsSheetState extends State<_CallSettingsSheet> {
             style: GoogleFonts.outfit(color: _muted, fontSize: 11, height: 1.3),
           ),
           const SizedBox(height: 20),
-          Text('CUSTOM GREETING', style: GoogleFonts.outfit(color: _muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
+          Text('CUSTOM GREETING',
+              style: GoogleFonts.outfit(
+                  color: _muted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1)),
           const SizedBox(height: 8),
           TextField(
             controller: _greetingCtrl,
@@ -747,7 +878,9 @@ class _CallSettingsSheetState extends State<_CallSettingsSheet> {
               hintStyle: const TextStyle(color: _muted, fontSize: 12),
               filled: true,
               fillColor: _bg,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none),
             ),
           ),
           const SizedBox(height: 8),
@@ -755,12 +888,19 @@ class _CallSettingsSheetState extends State<_CallSettingsSheet> {
             width: double.infinity,
             child: OutlinedButton(
               onPressed: _saveGreeting,
-              style: OutlinedButton.styleFrom(foregroundColor: _purple, side: const BorderSide(color: _purple)),
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: _purple,
+                  side: const BorderSide(color: _purple)),
               child: const Text('Save greeting'),
             ),
           ),
           const SizedBox(height: 20),
-          Text('AUTO-ANSWER AFTER', style: GoogleFonts.outfit(color: _muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
+          Text('AUTO-ANSWER AFTER',
+              style: GoogleFonts.outfit(
+                  color: _muted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1)),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -776,7 +916,9 @@ class _CallSettingsSheetState extends State<_CallSettingsSheet> {
                     suffixStyle: const TextStyle(color: _muted),
                     filled: true,
                     fillColor: _bg,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none),
                   ),
                 ),
               ),
@@ -784,7 +926,9 @@ class _CallSettingsSheetState extends State<_CallSettingsSheet> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: _saveDelay,
-                  style: OutlinedButton.styleFrom(foregroundColor: _purple, side: const BorderSide(color: _purple)),
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: _purple,
+                      side: const BorderSide(color: _purple)),
                   child: const Text('Save'),
                 ),
               ),
@@ -829,17 +973,26 @@ class _ModeOption extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-              color: selected ? _purple : _muted, size: 18,
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: selected ? _purple : _muted,
+              size: 18,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w700, fontSize: 13)),
+                  Text(title,
+                      style: GoogleFonts.outfit(
+                          color: _text,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13)),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: GoogleFonts.outfit(color: _muted, fontSize: 11, height: 1.3)),
+                  Text(subtitle,
+                      style: GoogleFonts.outfit(
+                          color: _muted, fontSize: 11, height: 1.3)),
                 ],
               ),
             ),
@@ -886,7 +1039,9 @@ class _RecentsTabState extends State<_RecentsTab> {
       // which is the actual slow part on a phone with years of calls.
       // query()'s dateFrom filter cuts that at the source instead.
       final entries = await android_call_log.CallLog.query(
-        dateFrom: DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch,
+        dateFrom: DateTime.now()
+            .subtract(const Duration(days: 30))
+            .millisecondsSinceEpoch,
       );
       if (!mounted) return;
       setState(() => _entries = entries.take(100).toList());
@@ -919,10 +1074,22 @@ class _RecentsTabState extends State<_RecentsTab> {
           final e = entries[i];
           final number = e.number ?? '';
           final (IconData icon, Color color) = switch (e.callType) {
-            android_call_log.CallType.incoming => (Icons.call_received_rounded, _green),
-            android_call_log.CallType.outgoing => (Icons.call_made_rounded, _purple),
-            android_call_log.CallType.missed => (Icons.call_missed_rounded, _red),
-            android_call_log.CallType.rejected => (Icons.call_end_rounded, _red),
+            android_call_log.CallType.incoming => (
+                Icons.call_received_rounded,
+                _green
+              ),
+            android_call_log.CallType.outgoing => (
+                Icons.call_made_rounded,
+                _purple
+              ),
+            android_call_log.CallType.missed => (
+                Icons.call_missed_rounded,
+                _red
+              ),
+            android_call_log.CallType.rejected => (
+                Icons.call_end_rounded,
+                _red
+              ),
             _ => (Icons.call_rounded, _muted),
           };
           final when = e.timestamp != null
@@ -931,11 +1098,15 @@ class _RecentsTabState extends State<_RecentsTab> {
           final tile = ListTile(
             leading: Icon(icon, color: color, size: 22),
             title: Text(
-              (e.name != null && e.name!.isNotEmpty) ? e.name! : (number.isEmpty ? 'Unknown' : number),
-              style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600, fontSize: 14),
+              (e.name != null && e.name!.isNotEmpty)
+                  ? e.name!
+                  : (number.isEmpty ? 'Unknown' : number),
+              style: GoogleFonts.outfit(
+                  color: _text, fontWeight: FontWeight.w600, fontSize: 14),
             ),
             subtitle: when != null
-                ? Text(_formatWhen(when), style: GoogleFonts.outfit(color: _muted, fontSize: 11.5))
+                ? Text(_formatWhen(when),
+                    style: GoogleFonts.outfit(color: _muted, fontSize: 11.5))
                 : null,
             trailing: IconButton(
               icon: const Icon(Icons.call_rounded, color: _green),
@@ -986,7 +1157,8 @@ class _RecentsTabState extends State<_RecentsTab> {
       );
       if (!ok && mounted) {
         messenger?.showSnackBar(
-          const SnackBar(content: Text('No messaging app found on this phone.')),
+          const SnackBar(
+              content: Text('No messaging app found on this phone.')),
         );
       }
     } catch (e) {
@@ -1059,7 +1231,8 @@ class _ContactsTabState extends State<_ContactsTab> {
     }
     try {
       final names = await FlutterContacts.getContacts();
-      names.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+      names.sort((a, b) =>
+          a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
       if (!mounted) return;
       setState(() => _contacts = names);
     } catch (e) {
@@ -1068,7 +1241,8 @@ class _ContactsTabState extends State<_ContactsTab> {
     }
     try {
       final full = await FlutterContacts.getContacts(withProperties: true);
-      full.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+      full.sort((a, b) =>
+          a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
       if (mounted) setState(() => _contacts = full);
     } catch (_) {
       // Names-only list from phase 1 is still shown — full properties
@@ -1076,14 +1250,102 @@ class _ContactsTabState extends State<_ContactsTab> {
     }
   }
 
+  Future<String?> _resolveContactNumber(Contact c) async {
+    if (c.phones.isNotEmpty) return c.phones.first.number;
+    final full = await FlutterContacts.getContact(c.id);
+    return (full?.phones.isNotEmpty ?? false)
+        ? full!.phones.first.number
+        : null;
+  }
+
   Future<void> _callContact(Contact c) async {
-    if (c.phones.isNotEmpty) {
-      widget.onCall(c.phones.first.number);
+    final phone = await _resolveContactNumber(c);
+    if (phone != null) widget.onCall(phone);
+  }
+
+  Future<void> _openContactActions(Contact c) async {
+    final phone = await _resolveContactNumber(c);
+    if (!mounted) return;
+    if (phone == null || phone.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No phone number found for this contact')),
+      );
       return;
     }
-    final full = await FlutterContacts.getContact(c.id);
-    final phone = full?.phones.isNotEmpty ?? false ? full!.phones.first.number : null;
-    if (phone != null) widget.onCall(phone);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                c.displayName,
+                style: GoogleFonts.outfit(
+                  color: _text,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                phone,
+                style: GoogleFonts.outfit(color: _muted, fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _ContactActionChip(
+                    icon: Icons.call_rounded,
+                    label: 'Call',
+                    color: _green,
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      widget.onCall(phone);
+                    },
+                  ),
+                  _ContactActionChip(
+                    icon: Icons.message_rounded,
+                    label: 'Message',
+                    color: _purple,
+                    onTap: () async {
+                      Navigator.pop(sheetCtx);
+                      await launchUrl(
+                        Uri(scheme: 'sms', path: phone.trim()),
+                        mode: LaunchMode.externalApplication,
+                      );
+                    },
+                  ),
+                  _ContactActionChip(
+                    icon: Icons.chat_rounded,
+                    label: 'WhatsApp',
+                    color: _green,
+                    onTap: () async {
+                      Navigator.pop(sheetCtx);
+                      var digits = phone.replaceAll(RegExp('[^0-9]'), '');
+                      if (digits.length == 10) digits = '91$digits';
+                      if (digits.isNotEmpty) {
+                        await launchUrl(
+                          Uri.parse('https://wa.me/$digits'),
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   List<Contact> get _filtered {
@@ -1095,7 +1357,8 @@ class _ContactsTabState extends State<_ContactsTab> {
     return all.where((c) {
       if (c.displayName.toLowerCase().contains(q)) return true;
       if (isDigit && cleanQ.isNotEmpty) {
-        return c.phones.any((p) => p.number.replaceAll(RegExp('[^0-9]'), '').contains(cleanQ));
+        return c.phones.any(
+            (p) => p.number.replaceAll(RegExp('[^0-9]'), '').contains(cleanQ));
       }
       return false;
     }).toList();
@@ -1104,7 +1367,8 @@ class _ContactsTabState extends State<_ContactsTab> {
   @override
   Widget build(BuildContext context) {
     if (_denied) {
-      return _permissionMessage('Contacts permission was denied. Grant "Contacts" '
+      return _permissionMessage(
+          'Contacts permission was denied. Grant "Contacts" '
           'permission to search contacts here.');
     }
     if (_contacts == null) {
@@ -1130,7 +1394,9 @@ class _ContactsTabState extends State<_ContactsTab> {
               prefixIcon: const Icon(Icons.search_rounded, color: _muted),
               filled: true,
               fillColor: _card,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none),
             ),
           ),
         ),
@@ -1142,28 +1408,51 @@ class _ContactsTabState extends State<_ContactsTab> {
                   itemCount: filtered.length,
                   itemBuilder: (context, i) {
                     final c = filtered[i];
-                    final phone = c.phones.isNotEmpty ? c.phones.first.number : null;
+                    final phone =
+                        c.phones.isNotEmpty ? c.phones.first.number : null;
                     return ListTile(
                       leading: CircleAvatar(
                         backgroundColor: _purple.withValues(alpha: 0.15),
                         child: Text(
-                          c.displayName.isNotEmpty ? c.displayName[0].toUpperCase() : '?',
-                          style: const TextStyle(color: _purple, fontWeight: FontWeight.w700),
+                          c.displayName.isNotEmpty
+                              ? c.displayName[0].toUpperCase()
+                              : '?',
+                          style: const TextStyle(
+                              color: _purple, fontWeight: FontWeight.w700),
                         ),
                       ),
-                      title: Text(c.displayName,
-                          style: GoogleFonts.outfit(color: _text, fontWeight: FontWeight.w600, fontSize: 14),),
+                      title: Text(
+                        c.displayName,
+                        style: GoogleFonts.outfit(
+                            color: _text,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14),
+                      ),
                       subtitle: phone != null
-                          ? Text(phone, style: GoogleFonts.outfit(color: _muted, fontSize: 11.5))
+                          ? Text(phone,
+                              style: GoogleFonts.outfit(
+                                  color: _muted, fontSize: 11.5))
                           : null,
                       // Always tappable, even before phase 2's full
                       // properties land — _callContact() fetches this
                       // one contact's number on demand when needed.
-                      trailing: IconButton(
-                        icon: const Icon(Icons.call_rounded, color: _green),
-                        onPressed: () => _callContact(c),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.chat_rounded,
+                                color: _green, size: 20),
+                            tooltip: 'Options (Call / SMS / WhatsApp)',
+                            onPressed: () => _openContactActions(c),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.call_rounded, color: _green),
+                            tooltip: 'Call',
+                            onPressed: () => _callContact(c),
+                          ),
+                        ],
                       ),
-                      onTap: () => _callContact(c),
+                      onTap: () => _openContactActions(c),
                     );
                   },
                 ),
@@ -1184,4 +1473,50 @@ Widget _permissionMessage(String message) {
       ),
     ),
   );
+}
+
+class _ContactActionChip extends StatelessWidget {
+  const _ContactActionChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: 92,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: color, size: 24),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: GoogleFonts.outfit(
+                color: _text,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

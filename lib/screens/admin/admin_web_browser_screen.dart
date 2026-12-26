@@ -267,9 +267,10 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
     // the delegate closes over THIS State's setState, and a second
     // instance driven by the first (disposed) State would sit on a
     // spinner that never turns off.
-    _controller
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setNavigationDelegate(
+    if (isFresh) {
+      _controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+    }
+    _controller.setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (url) {
             if (!mounted) return;
@@ -281,6 +282,7 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
             });
           },
           onProgress: (p) {
+            if ((p - _progress).abs() < 10 && p < 100) return;
             if (mounted) setState(() => _progress = p);
           },
           onPageFinished: (url) {
@@ -589,8 +591,11 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Row(
               children: [
-                const Icon(Icons.error_outline_rounded,
-                    color: Color(0xFFFF9A9A), size: 15),
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: Color(0xFFFF9A9A),
+                  size: 15,
+                ),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
@@ -598,7 +603,9 @@ class _AdminWebBrowserScreenState extends State<AdminWebBrowserScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.outfit(
-                        color: const Color(0xFFFFD7D7), fontSize: 11),
+                      color: const Color(0xFFFFD7D7),
+                      fontSize: 11,
+                    ),
                   ),
                 ),
                 TextButton(

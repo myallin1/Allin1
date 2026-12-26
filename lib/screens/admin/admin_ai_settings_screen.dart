@@ -1259,9 +1259,12 @@ class _AdminAiSettingsScreenState extends State<AdminAiSettingsScreen>
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: GoogleFonts.outfit(color: _text, fontSize: 12.5),
+        Expanded(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.outfit(color: _text, fontSize: 12.5),
+          ),
         ),
         Row(
           children: [

@@ -3,6 +3,8 @@ package com.allin1
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
@@ -16,6 +18,8 @@ internal class ChittiAudioPipe(private val live: ((ByteArray) -> Unit)? = null, 
     private val sink = ParcelFileDescriptor.AutoCloseOutputStream(ends[1])
     @Volatile private var closed = false
     private var source: AudioRecord? = null
+    private var aec: AcousticEchoCanceler? = null
+    private var ns: NoiseSuppressor? = null
 
     @android.annotation.SuppressLint("MissingPermission")
     fun start() {
@@ -23,9 +27,33 @@ internal class ChittiAudioPipe(private val live: ((ByteArray) -> Unit)? = null, 
         Os.fcntlInt(fd, OsConstants.F_SETFL, Os.fcntlInt(fd, OsConstants.F_GETFL, 0) or OsConstants.O_NONBLOCK)
         val mono = AudioFormat.CHANNEL_IN_MONO
         val pcm = AudioFormat.ENCODING_PCM_16BIT
-        val recorder = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,
+        // In live duplex mode, VOICE_COMMUNICATION enables hardware echo
+        // cancellation so speaker playback of Gemini's voice does not feed
+        // back into the mic and trigger self-interruption ("cut-cut-cut").
+        val audioSource = if (live != null) {
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION
+        } else {
+            MediaRecorder.AudioSource.VOICE_RECOGNITION
+        }
+        val recorder = AudioRecord(audioSource,
             16000, mono, pcm, maxOf(6400, AudioRecord.getMinBufferSize(16000, mono, pcm)))
         source = recorder
+        if (live != null) {
+            runCatching {
+                if (AcousticEchoCanceler.isAvailable()) {
+                    aec = AcousticEchoCanceler.create(recorder.audioSessionId)?.apply {
+                        enabled = true
+                    }
+                }
+            }
+            runCatching {
+                if (NoiseSuppressor.isAvailable()) {
+                    ns = NoiseSuppressor.create(recorder.audioSessionId)?.apply {
+                        enabled = true
+                    }
+                }
+            }
+        }
         recorder.startRecording()
         check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
         kotlin.concurrent.thread(name = "ChittiVoicePCM", isDaemon = true) {
@@ -48,6 +76,10 @@ internal class ChittiAudioPipe(private val live: ((ByteArray) -> Unit)? = null, 
     @Synchronized override fun close() {
         if (closed) return
         closed = true
+        runCatching { aec?.release() }
+        aec = null
+        runCatching { ns?.release() }
+        ns = null
         runCatching { source?.stop() }
         source?.release()
         runCatching { sink.close() }

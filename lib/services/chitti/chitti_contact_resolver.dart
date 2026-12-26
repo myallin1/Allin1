@@ -39,10 +39,37 @@ class ChittiContactResolver {
 
   static String _compact(String value) => value.replaceAll(' ', '');
 
+  static String _transliterateTamilToLatin(String input) {
+    // Lightweight phonetic mapping so Tamil-script STT of English contact names
+    // (e.g. "டியூட்ராப்" -> "dudrop") matches Latin phonebook contacts.
+    const map = <String, String>{
+      'அ': 'a', 'ஆ': 'a', 'இ': 'i', 'ஈ': 'i', 'உ': 'u', 'ஊ': 'u',
+      'எ': 'e', 'ஏ': 'e', 'ஐ': 'ai', 'ஒ': 'o', 'ஓ': 'o', 'ஔ': 'au',
+      'க': 'k', 'ங': 'ng', 'ச': 's', 'ஞ': 'nj', 'ட': 'd', 'ண': 'n',
+      'த': 't', 'ந': 'n', 'ப': 'p', 'ம': 'm', 'ய': 'y', 'ர': 'r',
+      'ல': 'l', 'வ': 'v', 'ழ': 'zh', 'ள': 'l', 'ற': 'r', 'ன': 'n',
+      'ஜ': 'j', 'ஷ': 'sh', 'ஸ': 's', 'ஹ': 'h',
+      'ா': 'a', 'ி': 'i', 'ீ': 'i', 'ு': 'u', 'ூ': 'u',
+      'ெ': 'e', 'ே': 'e', 'ை': 'ai', 'ொ': 'o', 'ோ': 'o', 'ௌ': 'au',
+      '்': '',
+    };
+    final buf = StringBuffer();
+    for (final rune in input.runes) {
+      final ch = String.fromCharCode(rune);
+      buf.write(map[ch] ?? ch);
+    }
+    return buf.toString();
+  }
+
   /// Simple phonetic normalizer so speech-to-text variants like
   /// `due drop`, `dew drop`, `dewdrop`, and `dudrop` converge to the same key.
   static String _phonetic(String value) {
-    final s = _compact(value)
+    final latin = _transliterateTamilToLatin(_compact(value));
+    final s = latin
+        .replaceAll('iyu', 'u')
+        .replaceAll('iy', 'i')
+        .replaceAll('yu', 'u')
+        .replaceAll('iu', 'u')
         .replaceAll('ew', 'u')
         .replaceAll('ue', 'u')
         .replaceAll('oo', 'u')
@@ -145,14 +172,24 @@ class ChittiContactResolver {
       } else if (name.contains(query) ||
           query.contains(name) ||
           nameCompact.contains(queryCompact) ||
+          (queryPhonetic.length >= 3 && namePhonetic.contains(queryPhonetic)) ||
           (nameCompact.length >= 3 && queryCompact.contains(nameCompact))) {
         score = 0.9;
       } else if (overlap > 0) {
         score = overlap / queryTokens.length;
         if (nameTokens.length == overlap) score += 0.12;
       } else {
-        // Fuzzy fallback for slight STT typos (e.g. "dewdrob" vs "dewdrop").
-        final sim = _similarity(namePhonetic, queryPhonetic);
+        // Fuzzy fallback for slight STT typos (e.g. "dewdrob" vs "dewdrop")
+        // or when a filler like "my" was stripped from the query but kept in
+        // the saved contact name (e.g. "My Dew Drop").
+        var sim = _similarity(namePhonetic, queryPhonetic);
+        if (nameTokens.length > 1) {
+          final tailSim = _similarity(
+            _phonetic(nameTokens.skip(1).join(' ')),
+            queryPhonetic,
+          );
+          if (tailSim > sim) sim = tailSim;
+        }
         if (sim >= 0.72) {
           score = sim * 0.85;
         }

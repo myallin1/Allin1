@@ -121,6 +121,14 @@ bool LaunchAllowlistedApp(const std::string& app_name) {
     exe = L"calc.exe";
   } else if (app_name == "notepad") {
     exe = L"notepad.exe";
+  } else if (app_name == "chrome") {
+    exe = L"chrome.exe";
+  } else if (app_name == "edge") {
+    exe = L"msedge.exe";
+  } else if (app_name == "explorer") {
+    exe = L"explorer.exe";
+  } else if (app_name == "settings") {
+    exe = L"ms-settings:";
   } else {
     return false;
   }
@@ -274,9 +282,14 @@ bool FlutterWindow::OnCreate() {
           }
         } else if (method == "launchApp") {
           std::string app_name = GetStringArg(map, "app");
-          if (app_name != "calculator" && app_name != "notepad") {
-            result->Error("UNSUPPORTED_APP",
-                          "Only allowlisted apps (calculator, notepad) can be launched");
+          const bool allowed =
+              app_name == "calculator" || app_name == "notepad" ||
+              app_name == "chrome" || app_name == "edge" ||
+              app_name == "explorer" || app_name == "settings";
+          if (!allowed) {
+            result->Error(
+                "UNSUPPORTED_APP",
+                "Only allowlisted apps (calculator, notepad, chrome, edge, explorer, settings) can be launched");
           } else if (LaunchAllowlistedApp(app_name)) {
             result->Success(flutter::EncodableValue(true));
           } else {

@@ -257,6 +257,9 @@ class ChittiScreenLoop {
     const knownApps = <String, String>{
       'whatsapp': 'WhatsApp',
       'chrome': 'Chrome',
+      'edge': 'Edge',
+      'explorer': 'File Explorer',
+      'notepad': 'Notepad',
       'calculator': 'Calculator',
       'settings': 'Settings',
       'youtube': 'YouTube',
@@ -270,8 +273,15 @@ class ChittiScreenLoop {
       final appLabel = knownApps[appKey];
       if (appLabel != null) {
         if (_isWindows) {
-          final winKey =
-              (appKey == 'calculator' || appKey == 'notepad') ? appKey : '';
+          const winAllowed = {
+            'calculator',
+            'notepad',
+            'chrome',
+            'edge',
+            'explorer',
+            'settings',
+          };
+          final winKey = winAllowed.contains(appKey) ? appKey : '';
           if (winKey.isNotEmpty) {
             final launched =
                 await WindowsUiaBridge.instance.launchAllowlistedApp(winKey);

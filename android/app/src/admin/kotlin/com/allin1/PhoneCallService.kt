@@ -144,7 +144,8 @@ object PhoneCallService {
         // onCallStateChanged channel now gives Flutter an actual
         // "ringing" event to show an incoming-call screen from — see
         // AdminIncomingCallScreen.
-        launchMainActivity(context)
+        // Do not force-launch MainActivity on incoming call — showInCallNotification()
+        // posts the heads-up CATEGORY_CALL pop-up (Answer/Decline + tap-to-open).
         triggerFlutterCallState("ringing", number)
     }
 
@@ -778,22 +779,11 @@ object PhoneCallService {
             })
         } catch (_: Exception) {}
         showInCallNotification(context, call)
-        if (call.state == Call.STATE_RINGING) {
-            try {
-                val number = call.details?.handle?.schemeSpecificPart ?: "Unknown"
-                val wakeIntent = context.packageManager
-                    .getLaunchIntentForPackage(context.packageName)
-                    ?.apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        putExtra("open_incoming_call", true)
-                        putExtra("assist_wake", true)
-                        putExtra("incoming_number", number)
-                    }
-                if (wakeIntent != null) {
-                    context.startActivity(wakeIntent)
-                }
-            } catch (_: Exception) {}
-        }
+        // Do not force-launch MainActivity when a call rings while unlocked —
+        // showInCallNotification() already posts a heads-up CATEGORY_CALL
+        // notification with Answer/Decline actions and contentIntent (tapping
+        // opens the dialer/in-call UI). Full-screen wake on lock screen is
+        // handled by Android via setFullScreenIntent().
     }
 
     fun onTelecomCallRemoved(context: Context, call: Call) {

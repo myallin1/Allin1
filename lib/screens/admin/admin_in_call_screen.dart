@@ -91,12 +91,10 @@ class _AdminInCallScreenState extends State<AdminInCallScreen> {
     // the framework has finished tearing the Call object down.
     final state = info?['state'] as String?;
     if (info == null || state == 'ended') {
-      // The call ended (by either side). Close the screen rather than
-      // leaving a dead in-call UI on top of the app.
+      // The call ended (by either side). Keep the screen open in post-call
+      // mode (Samsung Dialer style) so the admin can Redial, SMS, or WhatsApp.
       if (!_callGone) setState(() => _callGone = true);
       _poll?.cancel();
-      await Future<void>.delayed(const Duration(milliseconds: 900));
-      if (mounted) Navigator.of(context).maybePop();
       return;
     }
     setState(() {
@@ -138,6 +136,39 @@ class _AdminInCallScreenState extends State<AdminInCallScreen> {
     }
   }
 
+  Future<void> _openSms() async {
+    final clean = _number.trim();
+    if (clean.isEmpty) {
+      _snack('No number available for this call');
+      return;
+    }
+    final uri = Uri(scheme: 'sms', path: clean);
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok) _snack('Could not open Messages');
+    } catch (e) {
+      _snack('Could not open Messages: $e');
+    }
+  }
+
+  Future<void> _redial() async {
+    final clean = _number.trim();
+    if (clean.isEmpty) {
+      _snack('No number available to redial');
+      return;
+    }
+    setState(() {
+      _callGone = false;
+      _state = 'dialing';
+      _connectedAt = null;
+    });
+    final res = await ChittiAccessibilityBridge.instance.placeCall(clean);
+    if (!mounted) return;
+    _snack(res);
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
+  }
+
   void _snack(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -169,7 +200,7 @@ class _AdminInCallScreenState extends State<AdminInCallScreen> {
                 shape: BoxShape.circle,
                 border: Border.all(color: _purple.withValues(alpha: 0.4), width: 2),
               ),
-              child: Icon(Icons.person_rounded, color: _purple, size: 48),
+              child: const Icon(Icons.person_rounded, color: _purple, size: 48),
             ),
             const SizedBox(height: 20),
             Text(
@@ -207,9 +238,39 @@ class _AdminInCallScreenState extends State<AdminInCallScreen> {
             const Spacer(),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 30),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
+              child: _callGone
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _RoundAction(
+                          icon: Icons.call_rounded,
+                          label: 'Redial',
+                          active: false,
+                          activeColor: _green,
+                          iconColor: _green,
+                          onTap: _redial,
+                        ),
+                        _RoundAction(
+                          icon: Icons.message_rounded,
+                          label: 'Message',
+                          active: false,
+                          activeColor: _purple,
+                          iconColor: _purple,
+                          onTap: _openSms,
+                        ),
+                        _RoundAction(
+                          icon: Icons.chat_rounded,
+                          label: 'WhatsApp',
+                          active: false,
+                          activeColor: _green,
+                          iconColor: _green,
+                          onTap: _openWhatsApp,
+                        ),
+                      ],
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
                   _RoundAction(
                     icon: _recording ? Icons.fiber_manual_record_rounded : Icons.radio_button_unchecked_rounded,
                     label: _recording ? 'Recording' : 'Record',
@@ -303,26 +364,37 @@ class _AdminInCallScreenState extends State<AdminInCallScreen> {
               child: SizedBox(
                 width: double.infinity,
                 height: 60,
-                child: ElevatedButton.icon(
-                  onPressed: _callGone
-                      ? null
-                      : () async {
+                child: _callGone
+                    ? OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.close_rounded, size: 22),
+                        label: Text(
+                          'Close',
+                          style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _text,
+                          side: BorderSide(color: _muted.withValues(alpha: 0.4)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                        ),
+                      )
+                    : ElevatedButton.icon(
+                        onPressed: () async {
                           await ChittiAccessibilityBridge.instance.hangUpCall();
                           if (!mounted) return;
-                          Navigator.of(context).maybePop();
+                          await _refresh();
                         },
-                  icon: const Icon(Icons.call_end_rounded, size: 26),
-                  label: Text(
-                    'End Call',
-                    style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _red,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: _red.withValues(alpha: 0.3),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                  ),
-                ),
+                        icon: const Icon(Icons.call_end_rounded, size: 26),
+                        label: Text(
+                          'End Call',
+                          style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _red,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                        ),
+                      ),
               ),
             ),
             const SizedBox(height: 30),

@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:erode_superapp/config/app_variant.dart';
 import 'package:erode_superapp/screens/admin/chitti_multi_chat_screen.dart';
-import 'package:erode_superapp/services/localization_service.dart';
 import 'package:erode_superapp/services/chitti/chitti_action_executor.dart';
+import 'package:erode_superapp/services/localization_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -290,7 +290,7 @@ void main() {
     );
 
     testWidgets(
-      'gates Gemini function_call type with LLM text key and executes real inputText',
+      'auto-executes non-sensitive Gemini function_call type immediately without approval gate',
       (tester) async {
         void Function(Map<String, dynamic>)? injectGeminiEvent;
 
@@ -315,14 +315,9 @@ void main() {
             },
           },
         });
-        await tester.pumpAndSettle();
-
-        expect(accessibilityCalls, isEmpty);
-        expect(find.text('Approve & Execute'), findsOneWidget);
-
-        await tester.tap(find.text('Approve & Execute'));
         await flushRealIo(tester);
 
+        expect(find.text('Approve & Execute'), findsNothing);
         expect(
           accessibilityCalls.map((c) => c.method).toList(),
           <String>['isPermissionGranted', 'inputText'],
@@ -452,6 +447,142 @@ void main() {
         expect(toolResponses.last['id'], 'call_reject_2');
         expect(toolResponses.last['name'], 'system_perform_action');
         expect(toolResponses.last['success'], isFalse);
+      },
+    );
+
+    testWidgets(
+      'expires stale pending Gemini action after TTL and allows subsequent tool call to execute',
+      (tester) async {
+        void Function(Map<String, dynamic>)? injectGeminiEvent;
+        final toolResponses = <Map<String, dynamic>>[];
+
+        await tester.pumpWidget(
+          withAdminContext(
+            ChittiMultiChatScreen(
+              disablePersistenceForTest: true,
+              pendingActionTtlForTest: const Duration(milliseconds: 60),
+              onBindGeminiEventForTest: (fn) => injectGeminiEvent = fn,
+              onGeminiToolResponseForTest: toolResponses.add,
+            ),
+          ),
+        );
+        await flushRealIo(tester);
+
+        injectGeminiEvent!(<String, dynamic>{
+          'event_type': 'function_call',
+          'function_call': <String, dynamic>{
+            'id': 'stale_pay_1',
+            'name': 'system_perform_action',
+            'args': <String, dynamic>{
+              'actionType': 'click',
+              'targetText': 'Confirm Payment',
+            },
+          },
+        });
+        await tester.pump();
+        expect(find.text('Status: awaiting_approval'), findsOneWidget);
+
+        // Wait past the short TTL so the unapproved action expires cleanly.
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Status: cancelled'), findsOneWidget);
+        expect(toolResponses, hasLength(1));
+        expect(toolResponses.single['id'], 'stale_pay_1');
+        expect(toolResponses.single['success'], isFalse);
+
+        // A fresh system_perform_action must now be accepted & executable.
+        injectGeminiEvent!(<String, dynamic>{
+          'event_type': 'function_call',
+          'function_call': <String, dynamic>{
+            'id': 'fresh_click_2',
+            'name': 'system_perform_action',
+            'args': <String, dynamic>{
+              'actionType': 'click',
+              'targetText': 'Confirm Order',
+            },
+          },
+        });
+        // The replacement proposal is synchronous. Avoid pumpAndSettle here:
+        // the test intentionally uses a 60ms TTL and pumpAndSettle can advance
+        // fake time past the new proposal's expiry before the approval tap.
+        await tester.pump();
+        expect(find.text('Approve & Execute'), findsOneWidget);
+
+        await tester.tap(find.text('Approve & Execute'));
+        await flushRealIo(tester);
+
+        expect(
+          accessibilityCalls.map((c) => c.method).toList(),
+          <String>['isPermissionGranted', 'clickElement'],
+        );
+        expect(toolResponses.last['id'], 'fresh_click_2');
+        expect(toolResponses.last['success'], isTrue);
+      },
+    );
+
+    testWidgets(
+      'supersedes older pending Gemini action when a fresh tool call arrives after guard window',
+      (tester) async {
+        void Function(Map<String, dynamic>)? injectGeminiEvent;
+        final toolResponses = <Map<String, dynamic>>[];
+
+        await tester.pumpWidget(
+          withAdminContext(
+            ChittiMultiChatScreen(
+              disablePersistenceForTest: true,
+              pendingActionTtlForTest: const Duration(seconds: 25),
+              pendingActionSupersedeGuardForTest: Duration.zero,
+              onBindGeminiEventForTest: (fn) => injectGeminiEvent = fn,
+              onGeminiToolResponseForTest: toolResponses.add,
+            ),
+          ),
+        );
+        await flushRealIo(tester);
+
+        injectGeminiEvent!(<String, dynamic>{
+          'event_type': 'function_call',
+          'function_call': <String, dynamic>{
+            'id': 'old_pay_1',
+            'name': 'system_perform_action',
+            'args': <String, dynamic>{
+              'actionType': 'click',
+              'targetText': 'Confirm Payment',
+            },
+          },
+        });
+        await tester.pumpAndSettle();
+        expect(find.text('Status: awaiting_approval'), findsOneWidget);
+
+        // Fresh sensitive tool call supersedes the old unapproved proposal.
+        injectGeminiEvent!(<String, dynamic>{
+          'event_type': 'function_call',
+          'function_call': <String, dynamic>{
+            'id': 'new_click_2',
+            'name': 'system_perform_action',
+            'args': <String, dynamic>{
+              'actionType': 'click',
+              'targetText': 'Send WhatsApp Bulk',
+            },
+          },
+        });
+        await tester.pumpAndSettle();
+
+        expect(toolResponses, hasLength(1));
+        expect(toolResponses.single['id'], 'old_pay_1');
+        expect(toolResponses.single['success'], isFalse);
+
+        await tester.tap(find.text('Approve & Execute'));
+        await flushRealIo(tester);
+
+        expect(
+          accessibilityCalls.map((c) => c.method).toList(),
+          <String>['isPermissionGranted', 'clickElement'],
+        );
+        expect(
+          accessibilityCalls.last.arguments,
+          <String, dynamic>{'text': 'Send WhatsApp Bulk'},
+        );
+        expect(toolResponses.last['id'], 'new_click_2');
+        expect(toolResponses.last['success'], isTrue);
       },
     );
   });

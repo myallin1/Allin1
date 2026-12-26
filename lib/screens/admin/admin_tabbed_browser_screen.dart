@@ -163,13 +163,27 @@ class AdminTabbedBrowserScreen extends StatefulWidget {
           controller: controller,
         );
         _tabs.add(tab);
-        _setupTabController(tab);
-        unawaited(_configureAndLoadUrl(controller, url));
       }
       if (_tabs.isEmpty) return false;
 
       final savedActive = (data['activeIndex'] as num?)?.toInt() ?? 0;
       _activeTabIndex = savedActive.clamp(0, _tabs.length - 1);
+      for (var i = 0; i < _tabs.length; i++) {
+        final tab = _tabs[i];
+        _setupTabController(tab);
+        if (i == _activeTabIndex) {
+          unawaited(_configureAndLoadUrl(tab.controller, tab.url));
+        } else {
+          final delay = Duration(milliseconds: 350 * (i + 1));
+          unawaited(
+            Future<void>.delayed(delay, () {
+              if (_tabs.contains(tab)) {
+                return _configureAndLoadUrl(tab.controller, tab.url);
+              }
+            }),
+          );
+        }
+      }
       return true;
     } catch (e) {
       debugPrint('[AdminTabbedBrowserScreen] restore tabs failed: $e');
@@ -255,6 +269,7 @@ class AdminTabbedBrowserScreen extends StatefulWidget {
           _live?._refreshUI();
         },
         onProgress: (progress) {
+          if ((progress - tab.progress).abs() < 10 && progress < 100) return;
           tab.progress = progress;
           _live?._refreshUI();
         },

@@ -56,6 +56,18 @@ void main() {
       final m3 = ChittiContactResolver.rank(contacts, 'call dewdrob');
       expect(m3, isNotEmpty);
       expect(m3.first.displayName, 'Dewdrop');
+
+      final tamil = ChittiContactResolver.rank(
+        [
+          Contact(
+            displayName: 'My Dew Drop',
+            phones: [Phone('9843269091')],
+          ),
+        ],
+        'டேய் சிட்டி என் டியூட்ராப் கால் பண்ணு',
+      );
+      expect(tamil, isNotEmpty);
+      expect(tamil.first.displayName, 'My Dew Drop');
     });
   });
 }

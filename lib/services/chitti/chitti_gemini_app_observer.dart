@@ -46,6 +46,15 @@ class ChittiGeminiAppObserver {
     'ask gemini',
     'gemini',
     'gemini live',
+    'gemini helium',
+    'gemini is ai and can make mistakes.',
+    'open gemini live',
+    'open sidebar',
+    'list of conversations',
+    'add attachments',
+    'more options',
+    'response complete',
+    "what's next?",
     'live',
     'send',
     'stop',
@@ -179,7 +188,10 @@ class ChittiGeminiAppObserver {
   static bool _looksLikeGeminiScreen(String rawScreen) {
     final lower = rawScreen.toLowerCase();
     return lower.contains('gemini') ||
+        lower.contains('ஜெமினி') ||
         lower.contains('ask gemini') ||
+        lower.contains('open gemini live') ||
+        lower.contains('response complete') ||
         lower.contains('gemini live');
   }
 

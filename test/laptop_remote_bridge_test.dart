@@ -37,6 +37,14 @@ void main() {
         <String, dynamic>{'type': 'launch_app', 'app': 'calculator'},
       );
       expect(
+        LaptopRemoteCommandParser.parseVoiceCommand('open chrome'),
+        <String, dynamic>{'type': 'launch_app', 'app': 'chrome'},
+      );
+      expect(
+        LaptopRemoteCommandParser.parseVoiceCommand('settings open pannu'),
+        <String, dynamic>{'type': 'launch_app', 'app': 'settings'},
+      );
+      expect(
         LaptopRemoteCommandParser.parseVoiceCommand('click Two'),
         <String, dynamic>{
           'type': 'smart_click',

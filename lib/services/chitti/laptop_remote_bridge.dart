@@ -122,6 +122,16 @@ class LaptopRemoteCommandParser {
       return <String, dynamic>{'type': 'launch_app', 'app': 'notepad'};
     }
 
+    final desktopAppMatch = RegExp(
+      r'^(?:open|launch|start)\s+(chrome|edge|explorer|settings)\b|^(chrome|edge|explorer|settings)\s+(?:open|open\s*pannu|திற)\b',
+      caseSensitive: false,
+    ).firstMatch(lower);
+    if (desktopAppMatch != null) {
+      final app = (desktopAppMatch.group(1) ?? desktopAppMatch.group(2))!
+          .toLowerCase();
+      return <String, dynamic>{'type': 'launch_app', 'app': app};
+    }
+
     if (lower == 'scroll down' || lower == 'down' || lower == 'கீழே போ') {
       return <String, dynamic>{
         'type': 'scroll',

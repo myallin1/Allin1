@@ -44,6 +44,8 @@ class ChittiMultiChatScreen extends StatefulWidget {
     @visibleForTesting this.actionExecutorForTest,
     @visibleForTesting this.onBindGeminiEventForTest,
     @visibleForTesting this.onGeminiToolResponseForTest,
+    @visibleForTesting this.pendingActionTtlForTest,
+    @visibleForTesting this.pendingActionSupersedeGuardForTest,
     @visibleForTesting this.disablePersistenceForTest = false,
   });
 
@@ -67,7 +69,14 @@ class ChittiMultiChatScreen extends StatefulWidget {
 
   /// Optional test hook observing two-way Gemini tool responses sent when an
   /// admin approves or rejects a proposed tool call.
-  final void Function(Map<String, dynamic> response)? onGeminiToolResponseForTest;
+  final void Function(Map<String, dynamic> response)?
+      onGeminiToolResponseForTest;
+
+  /// Optional override for pending local-action confirmation TTL in tests.
+  final Duration? pendingActionTtlForTest;
+
+  /// Optional override for rapid-burst supersede guard in tests.
+  final Duration? pendingActionSupersedeGuardForTest;
 
   /// Disables Hive persistence & Firestore listeners during widget tests.
   final bool disablePersistenceForTest;
@@ -118,6 +127,7 @@ class _ChittiTaskTab {
   // Transient confirmation-gated local tool call. It is intentionally not
   // persisted: a sensitive action must be re-issued after an app restart.
   Map<String, dynamic>? pendingLocalAction;
+  DateTime? pendingLocalActionAt;
   // Transient Gemini Live call metadata for two-way toolResponse reporting.
   String? pendingGeminiCallId;
   String? pendingGeminiToolName;
@@ -212,10 +222,21 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
   final _echo = ChittiConversationController();
   String _speakingText = '';
 
+  bool _geminiSpeaking = false;
+  Timer? _geminiSpeakTimer;
+  final List<({String text, int? epoch})> _pendingChittiSpeech = [];
+
   Future<void> _say(String text, int? epoch) async {
     if (!mounted ||
         !_voiceModeEnabled ||
         (epoch != null && epoch != _epoch)) {
+      return;
+    }
+    // Turn-taking gate: if Gemini Live (female voice) is currently speaking,
+    // queue Chitti's speech so both voices speak cleanly one-by-one without
+    // AudioFocus collision or cutting off Gemini mid-sentence.
+    if (_geminiSpeaking) {
+      _pendingChittiSpeech.add((text: text, epoch: epoch));
       return;
     }
     _speakingText = text.toLowerCase();
@@ -225,6 +246,33 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
     } finally {
       _echo.markSpokenDone();
       _speakingText = '';
+    }
+  }
+
+  void _onGeminiAudioFinished({bool flushNative = false}) {
+    if (flushNative && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(_mic.invokeMethod<void>('pcmFlush').catchError((Object _) {}));
+    }
+    _geminiSpeakTimer?.cancel();
+    _geminiSpeakTimer = Timer(const Duration(milliseconds: 350), () {
+      _geminiSpeaking = false;
+      if (!mounted || _pendingChittiSpeech.isEmpty) return;
+      final queued = List<({String text, int? epoch})>.from(_pendingChittiSpeech);
+      _pendingChittiSpeech.clear();
+      unawaited(() async {
+        for (final item in queued) {
+          if (!mounted || _geminiSpeaking) break;
+          await _say(item.text, item.epoch);
+        }
+      }());
+    });
+  }
+
+  void _onGeminiAudioInterrupted() {
+    _geminiSpeakTimer?.cancel();
+    _geminiSpeaking = false;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(_mic.invokeMethod<void>('pcmStop').catchError((Object _) {}));
     }
   }
 
@@ -263,6 +311,15 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
           );
         });
         unawaited(_persistTabs());
+        final localIntent = ChittiLocalIntentEngine.resolve(text);
+        if (localIntent != null &&
+            !tab.isLoading &&
+            tab.status != 'awaiting_approval') {
+          debugPrint(
+            '[ChittiGeminiObserver] intent=${localIntent.action} -> dispatching to Chitti',
+          );
+          unawaited(_handleSend(tab, overridePrompt: text));
+        }
       },
       onStatusChanged: (status) {
         debugPrint('[ChittiGeminiObserver] status=$status');
@@ -282,6 +339,27 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
 
   void _playLivePcm(Uint8List pcm, int sampleRate) {
     if (!mounted || pcm.isEmpty) return;
+    if (!_geminiSpeaking && _echo.isSpeaking) {
+      // Yield AudioFocus cleanly to Gemini Live so female voice never stutters.
+      unawaited(GuruOverlayService.instance.stopSpeaking());
+    }
+    _geminiSpeaking = true;
+    _geminiSpeakTimer?.cancel();
+    _geminiSpeakTimer = Timer(const Duration(milliseconds: 2200), () {
+      _onGeminiAudioFinished(flushNative: true);
+    });
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _liveAudioQueue = _liveAudioQueue.then((_) async {
+        if (!mounted || _live == null) return;
+        await _mic.invokeMethod<void>('pcmOut', {
+          'pcm': pcm,
+          'sampleRate': sampleRate,
+        });
+      }).catchError((Object error) {
+        debugPrint('[ChittiLiveAudio] pcmOut failed ${error.runtimeType}');
+      });
+      return;
+    }
     final wav = _pcmWav(pcm, sampleRate);
     _liveAudioQueue = _liveAudioQueue.then((_) async {
       if (!mounted || _live == null) return;
@@ -326,15 +404,164 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
     return bytes.buffer.asUint8List();
   }
 
+  static const Duration _defaultPendingActionTtl = Duration(seconds: 25);
+  static const Duration _defaultSupersedeGuard = Duration(seconds: 5);
+  Timer? _pendingActionExpiry;
+
+  Duration get _pendingActionTtl =>
+      widget.pendingActionTtlForTest ?? _defaultPendingActionTtl;
+
+  Duration get _supersedeGuard =>
+      widget.pendingActionSupersedeGuardForTest ?? _defaultSupersedeGuard;
+
+  bool _isVoiceApprovePhrase(String lower) {
+    const exact = {
+      'approve',
+      'yes',
+      'ok',
+      'okay',
+      'confirm',
+      'yes confirm',
+      'approve and execute',
+      'go ahead',
+      'do it',
+      'உறுதி செய்',
+      'ஓகே',
+      'சரி',
+      'பண்ணு',
+      'செய்',
+    };
+    if (exact.contains(lower)) return true;
+    return lower.contains('approve') ||
+        lower.contains('confirm') ||
+        lower.contains('உறுதி செய்');
+  }
+
+  bool _isVoiceRejectPhrase(String lower) {
+    const exact = {
+      'reject',
+      'cancel',
+      'no',
+      'deny',
+      'skip',
+      'வேண்டாம்',
+      'ரத்து செய்',
+      'கேன்சல்',
+    };
+    if (exact.contains(lower)) return true;
+    return lower.contains('reject') ||
+        lower.contains('cancel') ||
+        lower.contains('ரத்து செய்');
+  }
+
+  void _armPendingActionExpiry(_ChittiTaskTab tab) {
+    _pendingActionExpiry?.cancel();
+    final armedAt = DateTime.now();
+    tab.pendingLocalActionAt = armedAt;
+    _pendingActionExpiry = Timer(_pendingActionTtl, () {
+      if (!mounted || !_tabs.contains(tab)) return;
+      if (tab.isLoading || tab.pendingLocalAction == null) return;
+      if (tab.pendingLocalActionAt != armedAt) return;
+      final toolName = tab.pendingGeminiToolName ??
+          (tab.pendingLocalAction?['action'] as String?);
+      final callId = tab.pendingGeminiCallId;
+      if (toolName != null && toolName.isNotEmpty) {
+        _sendGeminiToolResponse(
+          name: toolName,
+          success: false,
+          message: 'Confirmation timed out without approval.',
+          callId: callId,
+        );
+      }
+      debugPrint(
+        '[ChittiPipeline] gemini_function=${toolName ?? 'unknown'} -> expired (ttl)',
+      );
+      setState(() {
+        tab.pendingLocalAction = null;
+        tab.pendingLocalActionAt = null;
+        tab.pendingGeminiCallId = null;
+        tab.pendingGeminiToolName = null;
+        if (tab.status == 'awaiting_approval') {
+          tab.status = 'cancelled';
+        }
+        tab.messages.add(
+          _ChatMessage(
+            isUser: false,
+            text: toolName != null
+                ? 'Pending $toolName expired without confirmation.'
+                : 'Pending action expired without confirmation.',
+            at: DateTime.now(),
+          ),
+        );
+      });
+      unawaited(_persistTabs());
+    });
+  }
+
+  void _resetPendingApprovals({required String reason, bool notifyUi = true}) {
+    _pendingActionExpiry?.cancel();
+    _pendingActionExpiry = null;
+    _approvalExpiry?.cancel();
+    _approvalTicket = null;
+    _pendingVoiceStep = null;
+    _approvalScreen = '';
+    _approvalPackage = null;
+    var changed = false;
+    for (final t in _tabs) {
+      if (t.pendingLocalAction != null || t.status == 'awaiting_approval') {
+        final toolName = t.pendingGeminiToolName ??
+            (t.pendingLocalAction?['action'] as String?);
+        final callId = t.pendingGeminiCallId;
+        if (toolName != null && toolName.isNotEmpty) {
+          _sendGeminiToolResponse(
+            name: toolName,
+            success: false,
+            message: reason,
+            callId: callId,
+          );
+        }
+        t.pendingLocalAction = null;
+        t.pendingLocalActionAt = null;
+        t.pendingGeminiCallId = null;
+        t.pendingGeminiToolName = null;
+        t.pendingAgentSlot = null;
+        if (t.status == 'awaiting_approval') {
+          t.status = 'cancelled';
+        }
+        changed = true;
+      }
+    }
+    if (changed && notifyUi && mounted) {
+      setState(() {});
+      unawaited(_persistTabs());
+    }
+  }
+
   void _enqueueVoice(
     _ChittiTaskTab tab,
     String words,
     int epoch, {
     String? observation,
   }) {
-    if (_pendingVoiceStep != null && _approvalTicket == null) return;
+    if (_pendingVoiceStep != null && _approvalTicket == null) {
+      debugPrint('[ChittiVoice] cleared orphaned _pendingVoiceStep (no ticket)');
+      _pendingVoiceStep = null;
+    }
     ++_voiceTurn;
-    final lowerWords = words.toLowerCase();
+    final lowerWords = words.trim().toLowerCase();
+    if (tab.status == 'awaiting_approval' &&
+        (tab.pendingLocalAction != null || tab.pendingAgentSlot != null)) {
+      if (_isVoiceApprovePhrase(lowerWords)) {
+        debugPrint('[ChittiPipeline] voice_confirmation=approve -> executing');
+        unawaited(_executeApprovedTask(tab));
+        return;
+      }
+      if (_isVoiceRejectPhrase(lowerWords)) {
+        debugPrint('[ChittiPipeline] voice_confirmation=reject -> cancelling');
+        unawaited(_rejectPendingAction(tab));
+        return;
+      }
+    }
     final quick = const {
       'back': 'back',
       'go back': 'back',
@@ -392,10 +619,6 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
           (_pendingVoiceStep != null && approval == null)) {
         return;
       }
-      if (tab.status == 'awaiting_approval') {
-        _endVoice();
-        return;
-      }
       debugPrint('[ChittiVoice] queueMs=${queued.elapsedMilliseconds}');
       await _handleSend(
         tab,
@@ -403,9 +626,6 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
         voiceEpoch: epoch,
         observation: observation,
       );
-      if (mounted && epoch == _epoch && tab.status == 'awaiting_approval') {
-        _endVoice();
-      }
     }).catchError((Object error) {
       debugPrint('[ChittiVoice] dispatch failed ${error.runtimeType}');
       if (mounted && epoch == _epoch) _endVoice();
@@ -421,20 +641,25 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
   Timer? _retry;
 
   void _endVoice() {
+    _geminiSpeakTimer?.cancel();
+    _geminiSpeaking = false;
+    _pendingChittiSpeech.clear();
+    _resetPendingApprovals(
+      reason: 'Live session ended before confirmation.',
+      notifyUi: false,
+    );
     _directLive?.close();
     _directLive = null;
     _live?.close();
     _live = null;
     ++_epoch;
-    _approvalExpiry?.cancel();
-    _approvalTicket = null;
-    _pendingVoiceStep = null;
-    _approvalScreen = '';
-    _approvalPackage = null;
     _retry?.cancel();
     _allowAutoRelisten = false;
     _isListening = false;
     unawaited(GuruOverlayService.instance.stopSpeaking());
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(_mic.invokeMethod<void>('pcmStop').catchError((_) {}));
+    }
     unawaited(_speech.cancel());
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       unawaited(_mic.invokeMethod<void>('stop').catchError((Object _) {}));
@@ -543,6 +768,8 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
             gemini: gemini,
             onAudio: _playLivePcm,
             onToolCall: (event) => _handleGeminiEvent(tab, epoch, event),
+            onInterrupted: _onGeminiAudioInterrupted,
+            onTurnComplete: () => _onGeminiAudioFinished(flushNative: true),
             onTurn: (words, note) {
               if (!mounted || epoch != _epoch || !_tabs.contains(tab)) return;
               if (_echo.isSpeaking &&
@@ -597,13 +824,21 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
               );
               _directLive?.close();
               _directLive = null;
+              await view.releaseAudioTracks();
               await view.connectSocket();
+              if (!mounted || epoch != _epoch) return;
+              await _mic.invokeMethod<bool>(
+                'live',
+                {'epoch': epoch, 'track': track, 'videoOnly': false},
+              );
+              view.armVideoWatchdog();
             }
           } else {
             await _mic.invokeMethod<bool>(
               'live',
               {'epoch': epoch, 'track': track, 'videoOnly': true},
             );
+            view.armVideoWatchdog();
           }
           if (!mounted || epoch != _epoch) return;
           setState(() {});
@@ -649,7 +884,9 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
     final name = rawName.trim();
     final rawArgs = call['args'];
     if (rawArgs is! Map) {
-      debugPrint('[ChittiPipeline] gemini_function=$name -> invalid_args -> ignored');
+      debugPrint(
+        '[ChittiPipeline] gemini_function=$name -> invalid_args -> ignored',
+      );
       return;
     }
     final typedArgs = <String, dynamic>{};
@@ -662,22 +899,73 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
       }
       typedArgs[entry.key as String] = entry.value;
     }
-    if (tab.pendingLocalAction != null || tab.status == 'awaiting_approval') {
-      debugPrint(
-        '[ChittiPipeline] gemini_function=$name -> ignored (already awaiting_approval)',
-      );
-      return;
-    }
     final normalized = _normalizeAdminAgentAction(<String, dynamic>{
       ...typedArgs,
       'action': name,
     });
+    final rawId = call['id'];
+    final callId =
+        rawId is String && rawId.trim().isNotEmpty ? rawId.trim() : null;
     if (normalized == null) {
-      debugPrint('[ChittiPipeline] gemini_function=$name -> unsupported -> ignored');
+      debugPrint(
+        '[ChittiPipeline] gemini_function=$name -> unsupported -> ignored',
+      );
+      _sendGeminiToolResponse(
+        name: name,
+        success: false,
+        message: 'Unsupported tool $name.',
+        callId: callId,
+      );
       return;
     }
-    final rawId = call['id'];
-    final callId = rawId is String && rawId.trim().isNotEmpty ? rawId.trim() : null;
+    if (!_requiresGeminiToolConfirmation(name, normalized) &&
+        tab.pendingLocalAction == null &&
+        tab.status != 'awaiting_approval') {
+      unawaited(
+        _executeGeminiToolImmediately(
+          tab,
+          name: name,
+          actionArgs: normalized,
+          callId: callId,
+        ),
+      );
+      return;
+    }
+    if (tab.pendingLocalAction != null || tab.status == 'awaiting_approval') {
+      if (tab.pendingLocalAction == null) {
+        tab.status = 'draft';
+      } else {
+        final age = tab.pendingLocalActionAt == null
+            ? _pendingActionTtl
+            : DateTime.now().difference(tab.pendingLocalActionAt!);
+        if (age < _supersedeGuard) {
+          debugPrint(
+            '[ChittiPipeline] gemini_function=$name -> ignored (already awaiting_approval)',
+          );
+          _sendGeminiToolResponse(
+            name: name,
+            success: false,
+            message: 'Another tool proposal is awaiting user confirmation.',
+            callId: callId,
+          );
+          return;
+        }
+        _pendingActionExpiry?.cancel();
+        final oldName = tab.pendingGeminiToolName ??
+            (tab.pendingLocalAction?['action'] as String?) ??
+            'previous_action';
+        final oldCallId = tab.pendingGeminiCallId;
+        _sendGeminiToolResponse(
+          name: oldName,
+          success: false,
+          message: 'Superseded by newer Gemini tool call ($name).',
+          callId: oldCallId,
+        );
+        debugPrint(
+          '[ChittiPipeline] gemini_function=$oldName -> superseded by $name',
+        );
+      }
+    }
     setState(() {
       tab.pendingLocalAction = normalized;
       tab.pendingGeminiCallId = callId;
@@ -691,8 +979,105 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
         ),
       );
     });
+    _armPendingActionExpiry(tab);
     unawaited(_persistTabs());
-    debugPrint('[ChittiPipeline] gemini_function=$name -> awaiting_confirmation');
+    debugPrint(
+      '[ChittiPipeline] gemini_function=$name -> awaiting_confirmation',
+    );
+  }
+
+  static final RegExp _kSensitiveGeminiToolPattern = RegExp(
+    r'\b(pay|payment|upi|transfer|checkout|password|pin|otp|confirm|send|approve|delete|remove|reset|logout|whatsapp|bulk|broadcast)\b',
+    caseSensitive: false,
+  );
+
+  bool _requiresGeminiToolConfirmation(
+    String name,
+    Map<String, dynamic> normalized,
+  ) {
+    if (name == 'navigate_to_admin_section' || name == 'open_external_app') {
+      return false;
+    }
+    final actionType =
+        (normalized['actionType'] ?? normalized['action'] ?? '').toString();
+    if (actionType == 'scroll' ||
+        actionType == 'go_back' ||
+        actionType == 'go_home' ||
+        actionType == 'read_screen' ||
+        actionType == 'launch_app') {
+      return false;
+    }
+    final combined = [
+      normalized['targetText']?.toString() ?? '',
+      normalized['text']?.toString() ?? '',
+      normalized['target']?.toString() ?? '',
+      normalized['section']?.toString() ?? '',
+    ].join(' ');
+    return _kSensitiveGeminiToolPattern.hasMatch(combined);
+  }
+
+  Future<void> _executeGeminiToolImmediately(
+    _ChittiTaskTab tab, {
+    required String name,
+    required Map<String, dynamic> actionArgs,
+    String? callId,
+  }) async {
+    if (!mounted || !_tabs.contains(tab)) return;
+    debugPrint(
+      '[ChittiPipeline] gemini_function=$name -> auto_executing (non-sensitive)',
+    );
+    setState(() => tab.isLoading = true);
+    try {
+      final result = widget.actionExecutorForTest != null
+          ? await widget.actionExecutorForTest!(actionArgs, context)
+          : await ChittiActionExecutor.execute(
+              actionArgs,
+              context: context,
+            );
+      if (!mounted || !_tabs.contains(tab)) return;
+      final reply = result.text.isEmpty
+          ? (result.success ? 'Done.' : 'That action did not complete.')
+          : result.text;
+      setState(() {
+        tab.isLoading = false;
+        tab.status = result.success ? 'completed' : 'failed';
+        tab.messages.add(
+          _ChatMessage(
+            isUser: false,
+            text: reply,
+            at: DateTime.now(),
+            isError: !result.success,
+          ),
+        );
+      });
+      _sendGeminiToolResponse(
+        name: name,
+        success: result.success,
+        message: reply,
+        callId: callId,
+      );
+      final open = result.openScreen;
+      if (open != null && mounted) {
+        unawaited(
+          Navigator.of(context).push(
+            ChittiNav.routeForBuilder<void>(open, result.openScreenLabel),
+          ),
+        );
+      }
+      unawaited(_persistTabs());
+    } catch (e) {
+      if (!mounted || !_tabs.contains(tab)) return;
+      setState(() {
+        tab.isLoading = false;
+        tab.status = 'failed';
+      });
+      _sendGeminiToolResponse(
+        name: name,
+        success: false,
+        message: 'Action failed: ${e.runtimeType}',
+        callId: callId,
+      );
+    }
   }
 
   void _sendGeminiToolResponse({
@@ -799,6 +1184,11 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
     } else {
       unawaited(ChittiOrchestratorService.instance.init());
       _initHive();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          GuruOverlayService.instance.setSuppressed(suppressed: true);
+        }
+      });
     }
     widget.onBindGeminiEventForTest?.call((event) {
       if (_tabs.isEmpty) return;
@@ -857,6 +1247,16 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
 
   @override
   void dispose() {
+    if (!widget.disablePersistenceForTest) {
+      GuruOverlayService.instance.setSuppressed(suppressed: false);
+    }
+    _geminiSpeakTimer?.cancel();
+    _geminiSpeaking = false;
+    _pendingChittiSpeech.clear();
+    _resetPendingApprovals(
+      reason: 'Screen disposed before confirmation.',
+      notifyUi: false,
+    );
     unawaited(_geminiAppObserver?.stop() ?? Future<void>.value());
     _geminiAppObserver = null;
     _directLive?.close();
@@ -865,7 +1265,6 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
     _live = null;
     unawaited(_livePlayer?.dispose() ?? Future<void>.value());
     _mic.setMethodCallHandler(null);
-    _approvalExpiry?.cancel();
     ++_epoch;
     _retry?.cancel();
     unawaited(_speech.cancel());
@@ -980,6 +1379,137 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
         await _say(reply, voiceEpoch);
         return;
       }
+    }
+
+    if (tab.status == 'awaiting_approval' &&
+        (tab.pendingLocalAction != null || tab.pendingAgentSlot != null)) {
+      const approveWords = {
+        'approve',
+        'yes',
+        'ok',
+        'confirm',
+        'yes confirm',
+        'approve and execute',
+        'உறுதி செய்',
+        'ஓகே',
+        'சரி',
+      };
+      const rejectWords = {
+        'reject',
+        'cancel',
+        'no',
+        'deny',
+        'வேண்டாம்',
+        'ரத்து செய்',
+      };
+      if (approveWords.contains(lower)) {
+        await _executeApprovedTask(tab);
+        return;
+      }
+      if (rejectWords.contains(lower)) {
+        await _rejectPendingAction(tab);
+        return;
+      }
+      if (voiceEpoch != null) {
+        const prompt =
+            'Pending action is awaiting approval. Say "approve" or "reject".';
+        setState(() {
+          tab.messages.add(
+            _ChatMessage(isUser: false, text: prompt, at: DateTime.now()),
+          );
+        });
+        await _persistTabs();
+        await _say(prompt, voiceEpoch);
+        return;
+      }
+    }
+
+    // Route to remote Windows laptop when Laptop Mode is enabled or command
+    // carries an explicit laptop prefix (e.g. "on laptop ...", "laptop-ல ...").
+    // Checked BEFORE phone external-app ScreenLoop so Laptop Mode ON never
+    // hijacks "open ..." / "scroll ..." / "tap ..." onto the phone.
+    final laptopParsed = LaptopRemoteCommandParser.stripLaptopPrefix(raw);
+    if (_laptopMode || laptopParsed.explicitLaptopTarget) {
+      final bridge = LaptopRemoteBridge.instance;
+      if (bridge.hasPendingConfirmation) {
+        final approved = const {
+          'approve',
+          'yes',
+          'ok',
+          'confirm',
+          'உறுதி செய்',
+        }.contains(lower);
+        await bridge.sendConfirmationDecision(approved: approved);
+        final reply = approved
+            ? 'Laptop action approved and sent.'
+            : 'Laptop action denied.';
+        if (mounted && _tabs.contains(tab)) {
+          setState(() {
+            tab.status = approved ? 'completed' : 'cancelled';
+            tab.messages.add(
+              _ChatMessage(isUser: false, text: reply, at: DateTime.now()),
+            );
+          });
+          await _persistTabs();
+          await _say(reply, voiceEpoch);
+        }
+        return;
+      }
+
+      if (!bridge.isReady) {
+        const reply =
+            'Laptop remote bridge connect ஆகல பாஸ். Laptop Host share பண்ணி, Admin Viewer-ல் Keep Active ON + PIN unlock பண்ணுங்க.';
+        if (mounted && _tabs.contains(tab)) {
+          setState(() {
+            tab.status = 'failed';
+            tab.messages.add(
+              _ChatMessage(
+                isUser: false,
+                text: reply,
+                at: DateTime.now(),
+                isError: true,
+              ),
+            );
+          });
+          await _persistTabs();
+          await _say(reply, voiceEpoch);
+        }
+        return;
+      }
+
+      final payload = LaptopRemoteCommandParser.parseVoiceCommand(
+        laptopParsed.innerCommand,
+      );
+      final outcome = await bridge.sendCommandWithFeedback(payload);
+      final reply = outcome.toSpokenSummary();
+      debugPrint(
+        '[ChittiPipeline] laptop_route type=${payload['type']} sent=${outcome.sent} -> "$reply"',
+      );
+      if (!mounted || !_tabs.contains(tab)) return;
+      setState(() {
+        tab.status = outcome.needsConfirmation.isNotEmpty
+            ? 'voice_confirmation'
+            : (outcome.sent ? 'completed' : 'failed');
+        tab.messages.add(
+          _ChatMessage(
+            isUser: false,
+            text: reply.isEmpty ? 'Laptop command sent.' : reply,
+            at: DateTime.now(),
+            isError: !outcome.sent,
+          ),
+        );
+      });
+      await _persistTabs();
+      if (reply.isNotEmpty) {
+        await _say(reply, voiceEpoch);
+      }
+      return;
+    }
+
+    if (voiceEpoch != null && _allowAutoRelisten) {
+      final bridge = ChittiAccessibilityBridge.instance;
+      final pkg = await bridge.activePackageName();
+      if (!mounted || voiceEpoch != _epoch) return;
       if ((pkg != null && pkg.isNotEmpty && pkg != 'com.allin1.admin') ||
           RegExp(r'^(open|launch|scroll|tap) |^home$').hasMatch(lower)) {
         final goal = lower
@@ -1037,85 +1567,6 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
       }
     }
 
-    // Route to remote Windows laptop when Laptop Mode is enabled or command
-    // carries an explicit laptop prefix (e.g. "on laptop ...", "laptop-ல ...").
-    final laptopParsed = LaptopRemoteCommandParser.stripLaptopPrefix(raw);
-    if (_laptopMode || laptopParsed.explicitLaptopTarget) {
-      final bridge = LaptopRemoteBridge.instance;
-      if (bridge.hasPendingConfirmation) {
-        final approved = const {
-          'approve',
-          'yes',
-          'ok',
-          'confirm',
-          'உறுதி செய்',
-        }.contains(lower);
-        await bridge.sendConfirmationDecision(approved: approved);
-        final reply = approved
-            ? 'Laptop action approved and sent.'
-            : 'Laptop action denied.';
-        if (mounted && _tabs.contains(tab)) {
-          setState(() {
-            tab.status = approved ? 'completed' : 'cancelled';
-            tab.messages.add(
-              _ChatMessage(isUser: false, text: reply, at: DateTime.now()),
-            );
-          });
-          await _persistTabs();
-          await _say(reply, voiceEpoch);
-        }
-        return;
-      }
-
-      if (!bridge.isReady) {
-        const reply =
-            'Laptop remote bridge connect ஆகல பாஸ். Laptop Host share பண்ணி, Admin Viewer-ல் Keep Active ON + PIN unlock பண்ணுங்க.';
-        if (mounted && _tabs.contains(tab)) {
-          setState(() {
-            tab.status = 'failed';
-            tab.messages.add(
-              _ChatMessage(
-                isUser: false,
-                text: reply,
-                at: DateTime.now(),
-                isError: true,
-              ),
-            );
-          });
-          await _persistTabs();
-          await _say(reply, voiceEpoch);
-        }
-        return;
-      }
-
-      final payload =
-          LaptopRemoteCommandParser.parseVoiceCommand(laptopParsed.innerCommand);
-      final outcome = await bridge.sendCommandWithFeedback(payload);
-      final reply = outcome.toSpokenSummary();
-      debugPrint(
-        '[ChittiPipeline] laptop_route type=${payload['type']} sent=${outcome.sent} -> "$reply"',
-      );
-      if (!mounted || !_tabs.contains(tab)) return;
-      setState(() {
-        tab.status = outcome.needsConfirmation.isNotEmpty
-            ? 'voice_confirmation'
-            : (outcome.sent ? 'completed' : 'failed');
-        tab.messages.add(
-          _ChatMessage(
-            isUser: false,
-            text: reply.isEmpty ? 'Laptop command sent.' : reply,
-            at: DateTime.now(),
-            isError: !outcome.sent,
-          ),
-        );
-      });
-      await _persistTabs();
-      if (reply.isNotEmpty) {
-        await _say(reply, voiceEpoch);
-      }
-      return;
-    }
-
     // 0. Instant Follow-up Navigation (Back / Next) & Sub-Agent Controls
     if (lower == 'status' ||
         lower == 'agents' ||
@@ -1166,7 +1617,8 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
         widget.actionExtractorForTest == null) {
       final quickRes = await ChittiScreenLoop.run(
         lower,
-        isCancelled: () => !mounted || (voiceEpoch != null && voiceEpoch != _epoch),
+        isCancelled: () =>
+            !mounted || (voiceEpoch != null && voiceEpoch != _epoch),
       );
       if (!mounted) return;
       final summary = quickRes.summaryFor();
@@ -1739,10 +2191,10 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
         return;
       }
       final contacts = await FlutterContacts.getContacts(withProperties: true);
-      final q = target.toLowerCase();
-      final match = contacts.where((c) {
-        return c.phones.isNotEmpty && c.displayName.toLowerCase().contains(q);
-      }).toList();
+      // Use the same phonetic/fuzzy resolver as the normal action executor.
+      // The old contains-only lookup rejected natural STT variants such as
+      // “my dewdrop” for a saved contact named “My Dew Drop”.
+      final match = ChittiContactResolver.rank(contacts, target);
 
       if (match.isEmpty) {
         if (mounted) {
@@ -1947,6 +2399,7 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
 
   Future<void> _rejectPendingAction(_ChittiTaskTab tab) async {
     if (tab.isLoading) return;
+    _pendingActionExpiry?.cancel();
     final toolName = tab.pendingGeminiToolName ??
         (tab.pendingLocalAction?['action'] as String?);
     final callId = tab.pendingGeminiCallId;
@@ -1966,6 +2419,7 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
 
     setState(() {
       tab.pendingLocalAction = null;
+      tab.pendingLocalActionAt = null;
       tab.pendingGeminiCallId = null;
       tab.pendingGeminiToolName = null;
       tab.pendingAgentSlot = null;
@@ -1985,8 +2439,10 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
 
   Future<void> _executeApprovedTask(_ChittiTaskTab tab) async {
     if (tab.isLoading) return;
+    _pendingActionExpiry?.cancel();
     final pendingLocalAction = tab.pendingLocalAction;
     if (pendingLocalAction != null) {
+      tab.pendingLocalActionAt = null;
       final geminiCallId = tab.pendingGeminiCallId;
       final geminiToolName = tab.pendingGeminiToolName;
       setState(() => tab.isLoading = true);
@@ -2074,7 +2530,8 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
     final pendingSlot = tab.pendingAgentSlot;
     if (pendingSlot != null) {
       setState(() => tab.isLoading = true);
-      final ok = await ChittiOrchestratorService.instance.approveAgent(pendingSlot);
+      final ok =
+          await ChittiOrchestratorService.instance.approveAgent(pendingSlot);
       if (!mounted) return;
       setState(() {
         tab.isLoading = false;
@@ -2228,80 +2685,129 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
         title: const Text('Chitti Multi-Chat'),
         actions: [
           if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-            IconButton(
-              tooltip: _observingGeminiApp
-                  ? 'Stop observing Google Gemini app'
-                  : 'Observe Google Gemini app',
-              icon: Icon(
-                _observingGeminiApp
-                    ? Icons.visibility
-                    : Icons.visibility_outlined,
-                color: _observingGeminiApp ? Colors.greenAccent : null,
+            _TopActionIcon(
+              icon: _observingGeminiApp
+                  ? Icons.visibility
+                  : Icons.visibility_outlined,
+              label: 'Gemini',
+              color: _observingGeminiApp ? Colors.greenAccent : null,
+              onTap: () => unawaited(_toggleGeminiAppObserver(activeTab)),
+              onLongPress: () => _showActionHelp(
+                title: 'Observe Google Gemini App',
+                description:
+                    'Chitti watches the Google Gemini app screen in the background via Accessibility and captures Gemini responses directly into this chat.',
+                steps: const [
+                  '1. Tap "Gemini" (eye icon) to turn ON (turns green).',
+                  '2. Open the Google Gemini app on your phone and ask or use Gemini Live.',
+                  '3. Switch back to Allin1 Admin — Chitti automatically captures Gemini updates.',
+                ],
               ),
-              onPressed: () => unawaited(_toggleGeminiAppObserver(activeTab)),
             ),
           if (!kIsWeb &&
               defaultTargetPlatform == TargetPlatform.android &&
               _voiceModeEnabled)
             if (_live != null)
-              IconButton(
-                tooltip: 'Stop live sharing',
-                onPressed: _endVoice,
-                icon: const Icon(
-                  Icons.stop_screen_share,
-                  color: Colors.redAccent,
+              _TopActionIcon(
+                icon: Icons.stop_screen_share,
+                label: 'Stop',
+                color: Colors.redAccent,
+                onTap: _endVoice,
+                onLongPress: () => _showActionHelp(
+                  title: 'Stop Live Sharing',
+                  description:
+                      'Stops sharing your phone screen and microphone with Gemini Live / DeepSeek.',
+                  steps: const ['Tap "Stop" anytime to end live screen sharing.'],
                 ),
               )
             else
-              PopupMenuButton<bool>(
-                enabled: !_isListening && !_allowAutoRelisten,
-                tooltip: 'Live screen & voice',
-                icon: const Icon(Icons.screen_share_outlined),
-                onSelected: (gemini) =>
-                    unawaited(_toggleTabMic(activeTab, gemini: gemini)),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: true,
-                    child: Text('Share screen + mic with Gemini Live'),
-                  ),
-                  PopupMenuItem(
-                    value: false,
-                    child: Text(
-                      'Share screen frames with DeepSeek + Android speech',
+              GestureDetector(
+                onLongPress: () => _showActionHelp(
+                  title: 'Live Screen & Voice',
+                  description:
+                      'Streams your phone screen and microphone live to Gemini Live (or DeepSeek + Android speech) so AI can see what is on your screen and respond in real time.',
+                  steps: const [
+                    '1. Tap "Live" and pick "Share screen + mic with Gemini Live".',
+                    '2. Choose "Share entire screen" in the Android permission popup.',
+                    '3. Speak naturally — AI sees your screen and replies.',
+                  ],
+                ),
+                child: PopupMenuButton<bool>(
+                  enabled: !_isListening && !_allowAutoRelisten,
+                  tooltip: 'Live screen & voice',
+                  onSelected: (gemini) =>
+                      unawaited(_toggleTabMic(activeTab, gemini: gemini)),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: true,
+                      child: Text('Share screen + mic with Gemini Live'),
+                    ),
+                    PopupMenuItem(
+                      value: false,
+                      child: Text(
+                        'Share screen frames with DeepSeek + Android speech',
+                      ),
+                    ),
+                  ],
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.screen_share_outlined, size: 20),
+                        SizedBox(height: 1),
+                        Text('Live', style: TextStyle(fontSize: 9)),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
-          IconButton(
-            tooltip: _laptopMode
-                ? 'Laptop Mode ON (voice/chat routes to laptop)'
-                : 'Laptop Mode OFF (local device)',
-            icon: Icon(
-              Icons.laptop_mac_rounded,
-              color: _laptopMode ? Colors.cyanAccent : null,
-            ),
-            onPressed: () {
+          _TopActionIcon(
+            icon: Icons.laptop_mac_rounded,
+            label: 'Laptop',
+            color: _laptopMode ? Colors.cyanAccent : null,
+            onTap: () {
               final next = !_laptopMode;
               setState(() => _laptopMode = next);
               if (!widget.disablePersistenceForTest) {
-                unawaited(_box?.put('laptopMode', next) ?? Future<void>.value());
+                unawaited(
+                  _box?.put('laptopMode', next) ?? Future<void>.value(),
+                );
               }
             },
-          ),
-          IconButton(
-            tooltip: _voiceModeEnabled ? 'Voice Mode ON' : 'Voice Mode OFF',
-            icon: Icon(
-              _voiceModeEnabled
-                  ? Icons.volume_up_rounded
-                  : Icons.volume_off_rounded,
-              color: _voiceModeEnabled ? Colors.greenAccent : null,
+            onLongPress: () => _showActionHelp(
+              title: 'Laptop Mode (Mobile -> Laptop Bridge)',
+              description:
+                  'Routes your voice and chat commands from this phone straight to your Windows Allin1 Admin app (allin1_admin.exe) over WebRTC/Firebase.',
+              steps: const [
+                '1. Open Allin1 Admin on your Windows laptop and start Laptop Host.',
+                '2. Tap "Laptop" here so it turns cyan (ON).',
+                '3. Say or type commands like "open chrome" or "scroll down".',
+                '4. Even when OFF, prefixing "on laptop ..." still routes to laptop.',
+              ],
             ),
-            onPressed: () => unawaited(_toggleVoiceMode()),
           ),
-          IconButton(
-            tooltip: 'Admin Dialer',
-            icon: const Icon(Icons.dialpad),
-            onPressed: () {
+          _TopActionIcon(
+            icon: _voiceModeEnabled
+                ? Icons.volume_up_rounded
+                : Icons.volume_off_rounded,
+            label: 'Voice',
+            color: _voiceModeEnabled ? Colors.greenAccent : null,
+            onTap: () => unawaited(_toggleVoiceMode()),
+            onLongPress: () => _showActionHelp(
+              title: 'Voice Mode (TTS + Auto-Listen)',
+              description:
+                  'Speaks Chitti replies aloud and keeps continuous voice listening active.',
+              steps: const [
+                '1. Tap "Voice" to toggle Voice Mode ON/OFF.',
+                '2. When ON, Chitti speaks answers and unlocks Live Screen Share.',
+              ],
+            ),
+          ),
+          _TopActionIcon(
+            icon: Icons.dialpad,
+            label: 'Dialer',
+            onTap: () {
               Navigator.push(
                 context,
                 MaterialPageRoute<void>(
@@ -2309,11 +2815,17 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
                 ),
               );
             },
+            onLongPress: () => _showActionHelp(
+              title: 'Admin Dialer',
+              description:
+                  'Built-in phone dialer with Call History, Contacts (Call / SMS / WhatsApp), and Default Phone App settings.',
+              steps: const ['Tap "Dialer" to place calls or manage default dialer.'],
+            ),
           ),
-          IconButton(
-            tooltip: 'WhatsApp Multi-Send',
-            icon: const Icon(Icons.chat),
-            onPressed: () {
+          _TopActionIcon(
+            icon: Icons.chat,
+            label: 'WA',
+            onTap: () {
               Navigator.push(
                 context,
                 MaterialPageRoute<void>(
@@ -2321,11 +2833,23 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
                 ),
               );
             },
+            onLongPress: () => _showActionHelp(
+              title: 'WhatsApp Multi-Send',
+              description:
+                  'Send WhatsApp messages or broadcasts to multiple selected contacts one by one.',
+              steps: const ['Tap "WA" to open WhatsApp Multi-Send.'],
+            ),
           ),
-          IconButton(
-            tooltip: 'New Task Chat',
-            icon: const Icon(Icons.add_comment),
-            onPressed: _addNewTab,
+          _TopActionIcon(
+            icon: Icons.add_comment,
+            label: 'New',
+            onTap: _addNewTab,
+            onLongPress: () => _showActionHelp(
+              title: 'New Task Chat',
+              description:
+                  'Opens a fresh task tab so you can run another conversation or sub-agent task in parallel.',
+              steps: const ['Tap "New" to create a new task tab.'],
+            ),
           ),
         ],
       ),
@@ -2530,6 +3054,91 @@ class _ChittiMultiChatScreenState extends State<ChittiMultiChatScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showActionHelp({
+    required String title,
+    required String description,
+    required List<String> steps,
+  }) {
+    if (!mounted) return;
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(description),
+              if (steps.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'How to use:',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                for (final s in steps) ...[
+                  Text(s),
+                  const SizedBox(height: 4),
+                ],
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Got it'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopActionIcon extends StatelessWidget {
+  const _TopActionIcon({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    required this.onLongPress,
+    this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color? color;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(height: 1),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 9,
+                color: color,
+                fontWeight: color != null ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

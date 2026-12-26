@@ -90,8 +90,10 @@ class MainActivity : FlutterActivity() {
     // straight to the live call UI. Consumed on read so a later
     // resume does not re-open it.
     private fun maybeHandleOpenInCall(intent: Intent?) {
-        if (intent?.getBooleanExtra("open_in_call_screen", false) != true) return
-        intent.removeExtra("open_in_call_screen")
+        val openInCall = intent?.getBooleanExtra("open_in_call_screen", false) == true ||
+            intent?.getBooleanExtra("open_incoming_call", false) == true
+        if (!openInCall) return
+        intent?.removeExtra("open_in_call_screen")
         openInCallScreenCallback?.invoke()
     }
 
@@ -154,6 +156,11 @@ class MainActivity : FlutterActivity() {
             val stream = ChittiSegments(this, voice)
             var live: ChittiAudioPipe? = null
             var video: ChittiLiveVideo? = null
+            var pcmTrack: android.media.AudioTrack? = null
+            var pcmTrackRate = 0
+            var pcmBufferedBytes = 0
+            var pcmPlaying = false
+            val pcmWriter = java.util.concurrent.Executors.newSingleThreadExecutor()
             io.flutter.plugin.common.EventChannel(flutterEngine.dartExecutor.binaryMessenger,
                 "com.allin1/screen_events").setStreamHandler(ChittiScreenEvents)
             voice.setMethodCallHandler { call, result ->
@@ -200,12 +207,102 @@ class MainActivity : FlutterActivity() {
                             result.success(true)
                         }
                         "stream" -> result.success(stream.start(call.argument<Int>("epoch")!!))
+                        "pcmOut" -> {
+                            val pcm = call.argument<ByteArray>("pcm")
+                            val rate = call.argument<Int>("sampleRate") ?: 24000
+                            if (pcm != null && pcm.isNotEmpty()) {
+                                pcmWriter.execute {
+                                    try {
+                                        if (pcmTrack == null || pcmTrackRate != rate) {
+                                            runCatching { pcmTrack?.stop(); pcmTrack?.release() }
+                                            val minBuf = android.media.AudioTrack.getMinBufferSize(
+                                                rate,
+                                                android.media.AudioFormat.CHANNEL_OUT_MONO,
+                                                android.media.AudioFormat.ENCODING_PCM_16BIT
+                                            ).coerceAtLeast(4096)
+                                            val bufSize = maxOf(minBuf * 6, rate * 2)
+                                            pcmTrack = android.media.AudioTrack.Builder()
+                                                .setAudioAttributes(
+                                                    android.media.AudioAttributes.Builder()
+                                                        .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                                                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                                                        .build()
+                                                )
+                                                .setAudioFormat(
+                                                    android.media.AudioFormat.Builder()
+                                                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                                                        .setSampleRate(rate)
+                                                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                                                        .build()
+                                                )
+                                                .setBufferSizeInBytes(bufSize)
+                                                .setTransferMode(android.media.AudioTrack.MODE_STREAM)
+                                                .build()
+                                            pcmTrackRate = rate
+                                            pcmBufferedBytes = 0
+                                            pcmPlaying = false
+                                        }
+                                        val track = pcmTrack ?: return@execute
+                                        track.write(pcm, 0, pcm.size, android.media.AudioTrack.WRITE_BLOCKING)
+                                        if (!pcmPlaying) {
+                                            pcmBufferedBytes += pcm.size
+                                            // Pre-buffer ~150ms of 16-bit mono PCM before play() to prevent jitter stutter.
+                                            val prebufferBytes = (rate * 2 * 150) / 1000
+                                            if (pcmBufferedBytes >= prebufferBytes) {
+                                                track.play()
+                                                pcmPlaying = true
+                                            }
+                                        }
+                                    } catch (_: Exception) {}
+                                }
+                            }
+                            result.success(null)
+                        }
+                        "pcmFlush" -> {
+                            pcmWriter.execute {
+                                runCatching {
+                                    val track = pcmTrack
+                                    if (track != null && !pcmPlaying && pcmBufferedBytes > 0) {
+                                        track.play()
+                                        pcmPlaying = true
+                                    }
+                                }
+                            }
+                            result.success(null)
+                        }
+                        "pcmStop" -> {
+                            pcmWriter.execute {
+                                runCatching {
+                                    pcmTrack?.pause()
+                                    pcmTrack?.flush()
+                                    pcmTrack?.stop()
+                                    pcmTrack?.release()
+                                }
+                                pcmTrack = null
+                                pcmTrackRate = 0
+                                pcmBufferedBytes = 0
+                                pcmPlaying = false
+                            }
+                            result.success(null)
+                        }
                         "stop" -> {
                             video?.close()
                             video = null
                             live?.close()
                             live = null
                             stream.close()
+                            pcmWriter.execute {
+                                runCatching {
+                                    pcmTrack?.pause()
+                                    pcmTrack?.flush()
+                                    pcmTrack?.stop()
+                                    pcmTrack?.release()
+                                }
+                                pcmTrack = null
+                                pcmTrackRate = 0
+                                pcmBufferedBytes = 0
+                                pcmPlaying = false
+                            }
                             stopService(session)
                             result.success(null)
                         }
@@ -557,19 +654,26 @@ class MainActivity : FlutterActivity() {
                     // localized or duplicated by OEM/Business variants, so
                     // label-only lookup was not reliable for WhatsApp.
                     val explicitPackages = when (normalizedLabel) {
+                        "gemini", "google gemini", "bard" -> listOf(
+                            "com.google.android.apps.bard",
+                            "com.google.android.googlequicksearchbox",
+                        )
                         "whatsapp" -> listOf("com.whatsapp.w4b", "com.whatsapp")
                         "chrome" -> listOf("com.android.chrome")
                         "calculator" -> listOf(
+                            "com.sec.android.app.popupcalculator",
                             "com.vivo.calculator",
                             "com.android.calculator2",
                         )
                         "settings" -> listOf("com.android.settings")
                         "youtube" -> listOf("com.google.android.youtube")
                         "camera" -> listOf(
+                            "com.sec.android.app.camera",
                             "com.android.camera2",
                             "com.vivo.camera",
                         )
                         "gallery" -> listOf(
+                            "com.sec.android.gallery3d",
                             "com.google.android.apps.photos",
                             "com.android.gallery3d",
                         )
@@ -661,14 +765,17 @@ class MainActivity : FlutterActivity() {
                             val roleManager = getSystemService(android.app.role.RoleManager::class.java)
                             when {
                                 roleManager == null -> outcome = "RoleManager unavailable on this device"
-                                roleManager.isRoleHeld(android.app.role.RoleManager.ROLE_DIALER) -> outcome = "already held"
+                                roleManager.isRoleHeld(android.app.role.RoleManager.ROLE_DIALER) -> {
+                                    openDefaultAppsSettingsFallback()
+                                    outcome = "already held — opened Default Apps settings"
+                                }
                                 !roleManager.isRoleAvailable(android.app.role.RoleManager.ROLE_DIALER) -> {
                                     outcome = "ROLE_DIALER not available on this device — opened Default Apps settings instead"
                                     openDefaultAppsSettingsFallback()
                                 }
                                 else -> {
                                     val roleIntent = roleManager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_DIALER)
-                                    startActivity(roleIntent)
+                                    startActivityForResult(roleIntent, 9912)
                                     outcome = "role request dialog launched"
                                 }
                             }
